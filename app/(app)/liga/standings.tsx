@@ -6,27 +6,27 @@ export function Standings({ rows }: { rows: StandingRow[] | null }) {
   return (
     <section className="card">
       {rows ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[36rem] text-sm">
+        <div className="w-full min-w-0">
+          <table className="w-full table-fixed text-[10px] tabular-nums sm:text-xs">
             <thead className="text-muted">
               <tr className="text-right">
-                <th className="text-left">#</th>
+                <th className="w-4 text-left">#</th>
                 <th className="text-left">Equipo</th>
-                {["PJ", "G", "E", "P", "GF", "GC", "DG", "Pts"].map((h) => <th key={h}>{h}</th>)}
+                {["PJ", "G", "E", "P", "GF", "GC", "DG", "Pts"].map((h) => <th key={h} className="w-5 px-0 sm:w-6">{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.pos} className={`border-t border-line text-right ${r.isUs ? "font-bold text-accent" : ""}`}>
-                  <td className="text-left">{r.pos}</td>
-                  <td className="text-left">
-                    <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                      <TeamCrest name={r.name} size={28} />
-                      {r.name}
+                  <td className="py-1 pr-0 text-left">{r.pos}</td>
+                  <td className="min-w-0 py-1 pl-0 text-left">
+                    <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+                      <TeamCrest name={r.name} size={18} />
+                      <span className="min-w-0 truncate" title={r.name}>{r.name}</span>
                     </span>
                   </td>
-                  <td>{r.pj}</td><td>{r.g}</td><td>{r.e}</td><td>{r.p}</td>
-                  <td>{r.gf}</td><td>{r.gc}</td><td>{r.dg}</td><td>{r.pts}</td>
+                  <td className="px-0 py-1">{r.pj}</td><td className="px-0 py-1">{r.g}</td><td className="px-0 py-1">{r.e}</td><td className="px-0 py-1">{r.p}</td>
+                  <td className="px-0 py-1">{r.gf}</td><td className="px-0 py-1">{r.gc}</td><td className="px-0 py-1">{r.dg}</td><td className="px-0 py-1">{r.pts}</td>
                 </tr>
               ))}
             </tbody>
