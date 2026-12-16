@@ -7,7 +7,7 @@ import type { ActionState } from "../../../ui";
 
 export async function signupMatch(id: string, _: ActionState, form: FormData): Promise<ActionState> {
   const role = form.get("signup_role");
-  if (role !== "player" && role !== "coach") return { error: "Elige Jugador o DT." };
+  if (role !== "player" && role !== "coach" && role !== "spectator") return { error: "Elige Jugador, DT o Espectador." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("signup_match", { p_match: id, p_signup_role: role });
   if (error) return { error: rpcErrorMessage(error.message) };

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
-import { MATCH_COLS, fmtDate, isOpen, monthKey, todayMadrid, type Match } from "@/lib/matches";
+import { MATCH_COLS, SIGNUP_ROLES, VOTING_STATUS_LABEL, fmtDate, monthKey, todayMadrid, votingStatus, type Match, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm } from "../../ui";
 import { confirmAttendance, createInvite, createMatch, openMonthPoll, resetPassword, reviewSignup } from "./actions";
@@ -10,7 +10,7 @@ type Signup = {
   match_id: string;
   player_id: string;
   status: string;
-  signup_role: "player" | "coach";
+  signup_role: SignupRole;
   players: { display_name: string } | null;
   matches: { played_on: string; opponent: string } | null;
 };
@@ -46,8 +46,8 @@ export default async function AdminPage() {
               <li key={`${s.match_id}:${s.player_id}`} className="border-b border-line pb-3 last:border-0">
                 <p className="text-sm">
                   {s.status === "pending"
-                    ? `${s.players?.display_name} se apunta como ${s.signup_role === "coach" ? "DT" : "jugador"}`
-                    : `¿Acudió ${s.players?.display_name} como ${s.signup_role === "coach" ? "DT" : "jugador"}?`}
+                    ? `${s.players?.display_name} se apunta como ${SIGNUP_ROLES[s.signup_role]}`
+                    : `¿Acudió ${s.players?.display_name} como ${SIGNUP_ROLES[s.signup_role]}?`}
                   <span className="text-muted"> · {s.matches && `${fmtDate(s.matches.played_on)} vs ${s.matches.opponent}`}</span>
                 </p>
                 {s.signup_role === "coach" && s.status === "approved" && (
@@ -66,7 +66,7 @@ export default async function AdminPage() {
                   ) : (
                     <>
                       <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "played")}>
-                        <button className="btn">{s.signup_role === "coach" ? "Confirmar DT" : "Jugó"}</button>
+                        <button className="btn">{s.signup_role === "coach" ? "Confirmar DT" : s.signup_role === "spectator" ? "Asistió" : "Jugó"}</button>
                       </ActionForm>
                       {s.signup_role === "player" && (
                         <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "injured_bench")}>
@@ -90,6 +90,8 @@ export default async function AdminPage() {
         <ActionForm action={createMatch} className="flex flex-col gap-3">
           <label className="label" htmlFor="played_on">Fecha</label>
           <input id="played_on" name="played_on" type="date" required className="input" />
+          <label className="label" htmlFor="kickoff">Hora de inicio (Madrid)</label>
+          <input id="kickoff" name="kickoff" type="time" required className="input" />
           <label className="label" htmlFor="opponent">Rival</label>
           <input id="opponent" name="opponent" required className="input" />
           <div className="flex gap-2">
@@ -115,7 +117,7 @@ export default async function AdminPage() {
             <li key={m.id}>
               <Link href={`/admin/partidos/${m.id}`} className="flex min-h-11 items-center justify-between">
                 <span>{fmtDate(m.played_on)} · vs {m.opponent}</span>
-                <span className="text-xs text-muted">{!m.published ? "borrador" : isOpen(m) ? "abierta" : "cerrada"}</span>
+                <span className="text-xs text-muted">{VOTING_STATUS_LABEL[votingStatus(m)]}</span>
               </Link>
             </li>
           ))}

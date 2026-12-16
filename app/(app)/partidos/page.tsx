@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { after } from "next/server";
 import { requireMember } from "@/lib/session";
-import { MATCH_COLS, ResultChip, fmtDate, fmtTime, isOpen, seasonSummary, todayMadrid, type Match } from "@/lib/matches";
+import { MATCH_COLS, ResultChip, VOTING_STATUS_LABEL, fmtDate, fmtTime, seasonSummary, todayMadrid, votingStatus, type Match } from "@/lib/matches";
 import { syncCalendar } from "@/lib/sync-calendar";
 import { TeamCrest } from "../../ui";
 
@@ -72,7 +72,7 @@ export default async function PartidosPage() {
                 </span>
                 <span className="text-sm text-muted">
                   {fmtDate(m.played_on)}{m.kickoff ? ` · ${fmtTime(m.kickoff)}` : ""}
-                  {m.published && m.finished ? ` · ${isOpen(m) ? "votación abierta" : "cerrado"}` : ""}
+                  {m.published && m.finished ? ` · ${VOTING_STATUS_LABEL[votingStatus(m)].toLowerCase()}` : ""}
                 </span>
                 {player.is_admin && !m.published && <span className="ml-0 block text-xs text-accent">Sin publicar</span>}
               </span>

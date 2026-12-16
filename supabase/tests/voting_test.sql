@@ -1,6 +1,7 @@
 begin;
+set local time zone 'UTC';
 create extension if not exists pgtap with schema extensions;
-select plan(150);
+select plan(164);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -17,6 +18,7 @@ select ('b0000000-0000-0000-0000-00000000000' || n)::uuid, ('a0000000-0000-0000-
 insert into public.matches (id, played_on, opponent, coach_player_id, published, voting_closes_at, created_by) values
   ('c0000000-0000-0000-0000-000000000001', current_date, 'Rival', 'b0000000-0000-0000-0000-000000000005', true, now() + interval '1 day', 'b0000000-0000-0000-0000-000000000001'),
   ('c0000000-0000-0000-0000-000000000002', current_date, 'Rival2', null, true, now() - interval '1 day', 'b0000000-0000-0000-0000-000000000001');
+update public.matches set kickoff = '00:00' where id = 'c0000000-0000-0000-0000-000000000001';
 
 -- M1: jugaron p1,p2,p3,p6 (p6 sin perfil completo); p4 lesionado en banquillo; DT p5; p7 no asistio.
 insert into public.attendance (match_id, player_id, role) values
@@ -364,6 +366,7 @@ select throws_ok($$insert into public.ratings (match_id, target_id, kind, score)
 reset role;
 insert into public.matches (id, played_on, opponent, published, voting_closes_at, created_by) values
   ('c0000000-0000-0000-0000-000000000009', current_date, 'RivalM4', true, now() + interval '1 day', 'b0000000-0000-0000-0000-000000000001');
+update public.matches set kickoff = '00:00' where id = 'c0000000-0000-0000-0000-000000000009';
 insert into public.attendance (match_id, player_id, role)
 select 'c0000000-0000-0000-0000-000000000009', ('b0000000-0000-0000-0000-00000000000' || n)::uuid, 'played' from generate_series(1, 4) n;
 set local role authenticated;
@@ -458,6 +461,7 @@ insert into public.invites (code, player_id, expires_at, is_admin) values
 insert into public.matches (id, played_on, opponent, published, voting_closes_at, created_by) values
   ('c0000000-0000-0000-0000-00000000000b', current_date + 7, 'RivalM6', false, now() + interval '8 days', 'b0000000-0000-0000-0000-000000000001'),
   ('c0000000-0000-0000-0000-00000000000c', current_date - 1, 'RivalM7', true, now() + interval '1 day', 'b0000000-0000-0000-0000-000000000001');
+update public.matches set kickoff = '00:00' where id = 'c0000000-0000-0000-0000-00000000000c';
 insert into public.attendance (match_id, player_id, role) values
   ('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000003', 'played'),
   ('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000001', 'played'), ('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000002', 'played'), ('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000004', 'played');
@@ -477,7 +481,7 @@ select is((select is_admin from public.players where user_id = 'a0000000-0000-00
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select throws_ok($$insert into public.invites (code, expires_at, is_admin) values ('HACKCODE01', now() + interval '1 day', true)$$,
   '42501', null, 'no admin no crea invitaciones admin');
-select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b', 'admin')$$, 'P0001', 'Elige Jugador o DT.',
+select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b', 'admin')$$, 'P0001', 'Elige Jugador, DT o Espectador.',
   'inscripcion rechaza roles ajenos al partido');
 select lives_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b', 'coach')$$, 'miembro se apunta como DT a partido proximo');
 select is((select status from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000b' and player_id = 'b0000000-0000-0000-0000-000000000002'), 'pending',
@@ -569,7 +573,7 @@ select results_eq(
   $$values ('U2'::text, 'approved'::text)$$,
   'convocatoria muestra al DT aprobado y oculta la solicitud rechazada');
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-update public.matches set played_on = current_date - 1, finished = true
+update public.matches set played_on = current_date - 1, kickoff = '00:00', finished = true
   where id = 'c0000000-0000-0000-0000-00000000000b';
 update public.matches set published = true where id = 'c0000000-0000-0000-0000-00000000000b';
 select throws_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000002', 'played')$$,
@@ -603,6 +607,64 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 select throws_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000007', 'played')$$,
   'P0001', 'alineación cerrada: ya hay votos', 'despublicar no permite asignar un DT despues del primer recibo');
+reset role;
+
+-- 0013: espectadores, apertura de la papeleta y zona horaria.
+insert into public.matches (id, played_on, kickoff, opponent, published, voting_closes_at, created_by) values
+  ('c0000000-0000-0000-0000-00000000000d', current_date + 7, null, 'RivalM8', false, now() + interval '8 days', 'b0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-00000000000e', '2026-03-29', '01:30', 'Cambio de hora', false, '2026-04-02', 'b0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-00000000000f', '2026-07-14', '23:30', 'Partido nocturno', false, '2026-07-18', 'b0000000-0000-0000-0000-000000000001');
+select is((select voting_opens_at at time zone 'Europe/Madrid' from public.matches where id = 'c0000000-0000-0000-0000-00000000000e'),
+  '2026-03-29 03:30'::timestamp, 'una hora real aunque cambie la hora de Madrid');
+select is((select voting_opens_at at time zone 'Europe/Madrid' from public.matches where id = 'c0000000-0000-0000-0000-00000000000f'),
+  '2026-07-15 00:30'::timestamp, 'la apertura puede ser al día siguiente');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000007","role":"authenticated"}', true);
+select lives_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000d', 'spectator')$$, 'miembro se apunta como espectador');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select is((select signup_role from public.match_signup_roster('c0000000-0000-0000-0000-00000000000d')),
+  'spectator', 'la primera inscripción de espectador aparece en la convocatoria');
+select lives_ok($$select public.review_signup('c0000000-0000-0000-0000-00000000000d', 'b0000000-0000-0000-0000-000000000007', true)$$,
+  'admin aprueba al espectador');
+update public.matches
+   set played_on = current_date - 1, published = true
+ where id = 'c0000000-0000-0000-0000-00000000000d';
+select lives_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-00000000000d', 'b0000000-0000-0000-0000-000000000007', 'played')$$,
+  'admin confirma que asistió como espectador');
+select is((select status from public.match_signup_roster('c0000000-0000-0000-0000-00000000000d')),
+  'attended', 'espectador figura como asistido');
+select is((select count(*) from public.attendance where match_id = 'c0000000-0000-0000-0000-00000000000d'), 0::bigint,
+  'asistir como espectador no crea una fila elegible ni valorable');
+insert into public.attendance (match_id, player_id, role) values
+  ('c0000000-0000-0000-0000-00000000000d', 'b0000000-0000-0000-0000-000000000001', 'played'),
+  ('c0000000-0000-0000-0000-00000000000d', 'b0000000-0000-0000-0000-000000000004', 'played');
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-00000000000d', '[]', '{}')$$,
+  'P0001', 'Un administrador debe indicar la hora de inicio del partido.', 'sin hora de inicio, ni admin puede votar');
+update public.matches
+   set played_on = ((now() - interval '59 minutes') at time zone 'Europe/Madrid')::date,
+       kickoff = ((now() - interval '59 minutes') at time zone 'Europe/Madrid')::time
+ where id = 'c0000000-0000-0000-0000-00000000000d';
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-00000000000d', '[]', '{}')$$,
+  'P0001', 'La votación se abre una hora después del inicio del partido.', 'admin tampoco puede votar a los 59 minutos');
+update public.matches
+   set played_on = ((now() - interval '1 hour') at time zone 'Europe/Madrid')::date,
+       kickoff = ((now() - interval '1 hour') at time zone 'Europe/Madrid')::time, published = false
+ where id = 'c0000000-0000-0000-0000-00000000000d';
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-00000000000d', '[]', '{}')$$,
+  'P0001', 'partido no disponible', 'una hora después el partido aún requiere publicación');
+update public.matches set published = true where id = 'c0000000-0000-0000-0000-00000000000d';
+select lives_ok($$select public.submit_ballot('c0000000-0000-0000-0000-00000000000d',
+  '[{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":7,"comment":"Buen partido"}]',
+  '{"mvp":"b0000000-0000-0000-0000-000000000004","dandy":"b0000000-0000-0000-0000-000000000004","vaya_dia":"b0000000-0000-0000-0000-000000000004"}',
+  7)$$, 'al cumplir una hora se admiten valoración, comentario, premios y nota del rival sin puntuar al espectador');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000007","role":"authenticated"}', true);
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-00000000000d', '[]', '{}')$$,
+  'P0001', 'no asististe al partido', 'el espectador confirmado no vota aunque ya haya abierto la votación');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+update public.matches set voting_closes_at = now() where id = 'c0000000-0000-0000-0000-00000000000d';
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-00000000000d', '[]', '{}')$$,
+  'P0001', 'votacion cerrada', 'el límite de cierre se mantiene');
 reset role;
 
 -- anon

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
-import { MATCH_COLS, isOpen, type Match } from "@/lib/matches";
+import { MATCH_COLS, votingMessage, votingStatus, type Match } from "@/lib/matches";
 import { VoteFlow, type Target } from "./vote-flow";
+import { RefreshAtOpening } from "../refresh-at-opening";
 
 export default async function VotarPage({ params }: PageProps<"/partidos/[id]/votar">) {
   const { id } = await params;
@@ -10,28 +11,33 @@ export default async function VotarPage({ params }: PageProps<"/partidos/[id]/vo
   const { data: m } = await supabase.from("matches").select(MATCH_COLS).eq("id", id).eq("published", true).maybeSingle<Match>();
   if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: badges }, { data: coachRow }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: badges }, { data: coachRow }, { data: spectator }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.from("badges").select("key,label,emoji,kind").order("label"),
     m.coach_player_id
       ? supabase.from("players").select("id,display_name,avatar_path,positions").eq("id", m.coach_player_id).maybeSingle()
       : Promise.resolve({ data: null }),
+    supabase.from("match_signups").select("status").eq("match_id", id).eq("player_id", player.id)
+      .eq("signup_role", "spectator").in("status", ["pending", "approved", "attended"]).maybeSingle(),
   ]);
   type Att = { player_id: string; role: string; players: { display_name: string; avatar_path: string | null; positions: string[] } };
   const attendance = (att ?? []) as unknown as Att[];
+  const mine = attendance.some((a) => a.player_id === player.id);
 
-  const block = !isOpen(m)
-    ? "La votación está cerrada."
-    : ballot
-      ? "Ya has votado este partido."
-      : !attendance.some((a) => a.player_id === player.id)
-        ? "No estás convocado en este partido."
+  const status = votingStatus(m);
+  const block = ballot
+    ? "Ya has votado este partido."
+    : status !== "open"
+      ? votingMessage(m, status)
+      : !mine
+        ? spectator ? "La inscripción como espectador no permite votar." : "Necesitas tener la asistencia confirmada para votar."
         : null;
   if (block)
     return (
       <>
         <p className="card">{block}</p>
+        {status === "scheduled" && mine && !ballot && m.voting_opens_at && <RefreshAtOpening opensAt={m.voting_opens_at} />}
         <Link href={`/partidos/${id}`} className="btn-ghost">Volver al partido</Link>
       </>
     );

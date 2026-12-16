@@ -10,6 +10,7 @@ export type Match = {
   goals_against: number;
   coach_player_id: string | null;
   published: boolean;
+  voting_opens_at: string | null;
   voting_closes_at: string;
   jornada: number | null;
   kickoff: string | null; // HH:MM:SS
@@ -18,12 +19,44 @@ export type Match = {
   finished: boolean;
 };
 
-export const MATCH_COLS = "id,played_on,opponent,goals_for,goals_against,coach_player_id,published,voting_closes_at,jornada,kickoff,is_home,venue,finished";
+export const MATCH_COLS = "id,played_on,opponent,goals_for,goals_against,coach_player_id,published,voting_opens_at,voting_closes_at,jornada,kickoff,is_home,venue,finished";
 
 export const fmtDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("es-ES", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 
-export const isOpen = (m: Match) => new Date(m.voting_closes_at) > new Date();
+export const votingDeadlinePassed = (m: Match, now = Date.now()) => Date.parse(m.voting_closes_at) <= now;
+
+export function votingStatus(m: Match, now = Date.now()) {
+  if (!m.published) return "draft";
+  if (votingDeadlinePassed(m, now)) return "closed";
+  if (!m.voting_opens_at) return "unscheduled";
+  if (Date.parse(m.voting_opens_at) > now) return "scheduled";
+  return "open";
+}
+
+export const VOTING_STATUS_LABEL = {
+  draft: "Borrador",
+  unscheduled: "Falta la hora de inicio",
+  scheduled: "Votación aún no abierta",
+  open: "Votación abierta",
+  closed: "Votación cerrada",
+};
+
+const fmtVotingTime = (date: string) => new Date(date).toLocaleString("es-ES", {
+  timeZone: "Europe/Madrid",
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
+export function votingMessage(m: Match, status: ReturnType<typeof votingStatus>) {
+  if (status === "unscheduled") return "Un administrador debe indicar la hora de inicio del partido.";
+  if (status === "scheduled" && m.voting_opens_at) return `La votación se abre el ${fmtVotingTime(m.voting_opens_at)}.`;
+  if (status === "open") return `Votación abierta hasta el ${fmtVotingTime(m.voting_closes_at)}.`;
+  return VOTING_STATUS_LABEL[status];
+}
+
+export const SIGNUP_ROLES = { player: "Jugador", coach: "DT", spectator: "Espectador" } as const;
+export type SignupRole = keyof typeof SIGNUP_ROLES;
 
 // Partidos publicados y abiertos en los que estoy convocado y aún no he votado.
 export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
@@ -34,12 +67,14 @@ export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
   const voted = new Set((ballots ?? []).map((b) => b.match_id));
   const ids = (att ?? []).map((a) => a.match_id).filter((id) => !voted.has(id));
   if (!ids.length) return [];
+  const now = new Date().toISOString();
   const { data } = await supabase
     .from("matches")
     .select(MATCH_COLS)
     .in("id", ids)
     .eq("published", true)
-    .gt("voting_closes_at", new Date().toISOString())
+    .lte("voting_opens_at", now)
+    .gt("voting_closes_at", now)
     .order("played_on");
   return (data ?? []) as Match[];
 }

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
-import { MATCH_COLS, ResultsList, Score, fmtDate, isOpen, todayMadrid, type Match, type Result } from "@/lib/matches";
+import { MATCH_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type Result, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm, Avatar, TeamCrest } from "../../../ui";
 import { signupMatch } from "./actions";
+import { RefreshAtOpening } from "./refresh-at-opening";
 
 
 const SIGNUP_LABEL: Record<string, string> = {
@@ -15,7 +16,7 @@ const SIGNUP_LABEL: Record<string, string> = {
   absent: "no asististe",
 };
 
-type Signup = { signup_role: "player" | "coach"; status: string };
+type Signup = { signup_role: SignupRole; status: string };
 type SignupEntry = Signup & { player_id: string; display_name: string };
 
 export default async function PartidoPage({ params }: PageProps<"/partidos/[id]">) {
@@ -38,7 +39,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const attendance = (att ?? []) as unknown as Att[];
   const urls = await signAvatars(supabase, attendance.map((a) => a.players?.avatar_path));
   const mine = attendance.some((a) => a.player_id === player.id);
-  const open = m.published && isOpen(m);
+  const status = votingStatus(m);
   const res = (results ?? []) as Result[];
   const listed = new Set(attendance.map((a) => a.player_id));
   const applicants = ((roster ?? []) as SignupEntry[]).filter((entry) => !listed.has(entry.player_id));
@@ -51,24 +52,24 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         <p className="my-1 inline-flex items-center justify-center gap-2 text-lg font-semibold">vs <TeamCrest name={m.opponent} size={30} />{m.opponent}</p>
         <Score m={m} />
         <p className="mt-2 text-sm text-muted">
-          {!m.published ? "Borrador" : open ? `Votación abierta hasta ${new Date(m.voting_closes_at).toLocaleString("es-ES", { timeZone: "Europe/Madrid" })}` : "Votación cerrada"}
+          {votingMessage(m, status)}
         </p>
-        {open && mine && !ballot && (
+        {status === "scheduled" && mine && !ballot && m.voting_opens_at && <RefreshAtOpening opensAt={m.voting_opens_at} />}
+        {status === "open" && mine && !ballot && (
           <Link href={`/partidos/${id}/votar`} className="btn mt-3 w-full">Votar</Link>
         )}
         {ballot && <p className="mt-2 text-sm text-accent">Ya has votado ✓</p>}
 
         {!mine && !m.finished && m.played_on >= todayMadrid() && (signup ? (
           <p className="mt-2 text-sm text-muted">
-            Inscripción como {signup.signup_role === "coach" ? "DT" : "jugador"}: {SIGNUP_LABEL[signup.status] ?? signup.status}
+            Inscripción como {SIGNUP_ROLES[signup.signup_role]}: {SIGNUP_LABEL[signup.status] ?? signup.status}
           </p>
         ) : (
           <ActionForm action={signupMatch.bind(null, id)} className="mt-3 flex flex-col gap-2 text-left">
             <label htmlFor="signup-role" className="label">¿Cómo quieres apuntarte?</label>
             <select id="signup-role" name="signup_role" defaultValue="" required className="input">
               <option value="" disabled>Elige tu rol</option>
-              <option value="player">Jugador</option>
-              <option value="coach">DT</option>
+              {Object.entries(SIGNUP_ROLES).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
             </select>
             <button className="btn w-full">Apuntarme</button>
           </ActionForm>
@@ -96,7 +97,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
               <Avatar name={entry.display_name} size={36} />
               <span className="min-w-0 flex-1">
                 <span className="block">{entry.display_name}</span>
-                <span className="text-xs text-muted">{entry.signup_role === "coach" ? "DT" : "Jugador"}</span>
+                <span className="text-xs text-muted">{SIGNUP_ROLES[entry.signup_role]}</span>
               </span>
               <span className={entry.status === "pending" ? "text-xs text-muted" : "text-xs text-accent"}>
                 {entry.status === "pending" ? "Pendiente" : entry.status === "approved" ? "Confirmado" : "Asistió"}

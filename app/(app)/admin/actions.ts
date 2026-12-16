@@ -17,6 +17,24 @@ async function admin() {
 
 const fail = (e: unknown): ActionState => ({ error: e instanceof Error ? e.message : String(e) });
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
+const kickoffTime = (fd: FormData) => {
+  const value = str(fd, "kickoff");
+  if (value && !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value)) throw new Error("Hora de inicio inválida.");
+  return value || null;
+};
+function manualVotingDeadline(playedOn: string, kickoff: string, hours: number) {
+  const time = kickoff.length === 5 ? `${kickoff}:00` : kickoff;
+  const wallTime = `${playedOn} ${time}`;
+  const localAsUtc = Date.parse(`${playedOn}T${time}Z`);
+  const hourMs = 3_600_000;
+  // En el cambio de otoño, PostgreSQL usa la segunda aparición de la hora repetida.
+  const start = [1, 2]
+    .map((offset) => localAsUtc - offset * hourMs)
+    .find((candidate) => new Date(candidate).toLocaleString("sv-SE", { timeZone: "Europe/Madrid" }) === wallTime);
+  if (start === undefined) throw new Error("Indica una fecha y una hora de inicio válidas en Madrid.");
+  return new Date(Math.max(Date.now(), start + hourMs) + hours * hourMs).toISOString();
+}
+
 const goals = (v: string) => {
   const n = Number(v);
   if (!Number.isInteger(n) || n < 0 || n > 99) throw new Error("Goles inválidos.");
@@ -28,17 +46,21 @@ export async function createMatch(_: ActionState, fd: FormData): Promise<ActionS
   try {
     const { supabase, me } = await admin();
     const hours = Number(str(fd, "hours"));
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(str(fd, "played_on"))) throw new Error("Fecha inválida.");
+    const kickoff = kickoffTime(fd);
+    const playedOn = str(fd, "played_on");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(playedOn)) throw new Error("Fecha inválida.");
     if (!str(fd, "opponent")) throw new Error("Indica el rival.");
+    if (!kickoff) throw new Error("Indica la hora de inicio.");
     if (!(hours > 0 && hours <= 24 * 30)) throw new Error("Horas de votación: 1-720.");
     const { data, error } = await supabase
       .from("matches")
       .insert({
-        played_on: str(fd, "played_on"),
+        played_on: playedOn,
+        kickoff,
         opponent: str(fd, "opponent"),
         goals_for: goals(str(fd, "goals_for")),
         goals_against: goals(str(fd, "goals_against")),
-        voting_closes_at: new Date(Date.now() + hours * 3600_000).toISOString(),
+        voting_closes_at: manualVotingDeadline(playedOn, kickoff, hours),
         created_by: me,
       })
       .select("id")
@@ -58,6 +80,7 @@ export async function updateMatch(id: string, _: ActionState, fd: FormData): Pro
       .from("matches")
       .update({
         opponent: str(fd, "opponent"),
+        ...(fd.has("kickoff") ? { kickoff: kickoffTime(fd) } : {}),
         goals_for: goals(str(fd, "goals_for")),
         goals_against: goals(str(fd, "goals_against")),
         coach_player_id: str(fd, "coach") || null,
@@ -68,6 +91,8 @@ export async function updateMatch(id: string, _: ActionState, fd: FormData): Pro
     return fail(e);
   }
   revalidatePath(`/admin/partidos/${id}`);
+  revalidatePath(`/partidos/${id}`);
+  revalidatePath(`/partidos/${id}/votar`);
   return { ok: "Guardado." };
 }
 

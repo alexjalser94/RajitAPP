@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
-import { MATCH_COLS, fmtDate, isOpen, type Match } from "@/lib/matches";
+import { MATCH_COLS, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match } from "@/lib/matches";
 import { ActionForm } from "../../../../ui";
 import { setAttendance, setVoting, updateMatch } from "../../actions";
 
@@ -17,22 +17,23 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
   if (!m) notFound();
   const ps = (players ?? []) as Player[];
   const roles = Object.fromEntries((att ?? []).map((a) => [a.player_id, a.role]));
+  const deadlinePassed = votingDeadlinePassed(m);
 
   return (
     <>
       <Link href="/admin" className="text-sm text-muted">← Admin</Link>
       <h1 className="text-xl font-bold">{fmtDate(m.played_on)} · vs {m.opponent}</h1>
       <p className="text-sm text-muted">
-        {!m.published ? "Borrador" : isOpen(m) ? "Votación abierta" : "Votación cerrada"} · cierre{" "}
-        {new Date(m.voting_closes_at).toLocaleString("es-ES", { timeZone: "Europe/Madrid" })}
+        {votingMessage(m, votingStatus(m))}
       </p>
+      {!m.kickoff && <p className="text-sm text-muted">Indica la hora de inicio en Datos para habilitar la votación.</p>}
 
       <div className="grid grid-cols-2 gap-2">
         <ActionForm action={setVoting.bind(null, id, m.published ? "unpublish" : "publish")}>
           <button className="btn w-full">{m.published ? "Despublicar" : "Publicar"}</button>
         </ActionForm>
-        <ActionForm action={setVoting.bind(null, id, isOpen(m) ? "close" : "extend")}>
-          <button className="btn-ghost w-full">{isOpen(m) ? "Cerrar votación" : "Reabrir 24h"}</button>
+        <ActionForm action={setVoting.bind(null, id, deadlinePassed ? "extend" : "close")}>
+          <button className="btn-ghost w-full">{deadlinePassed ? "Reabrir 24h" : "Cerrar votación"}</button>
         </ActionForm>
       </div>
 
@@ -41,6 +42,8 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
         <ActionForm action={updateMatch.bind(null, id)} className="flex flex-col gap-3">
           <label className="label" htmlFor="opponent">Rival</label>
           <input id="opponent" name="opponent" required defaultValue={m.opponent} className="input" />
+          <label className="label" htmlFor="kickoff">Hora de inicio (Madrid)</label>
+          <input id="kickoff" name="kickoff" type="time" step={1} defaultValue={m.kickoff ?? ""} className="input" />
           <div className="flex gap-2">
             <div className="flex-1">
               <label className="label" htmlFor="goals_for">A favor</label>
