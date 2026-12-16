@@ -1,3 +1,5 @@
+import { cacheLife } from "next/cache";
+
 // Calendario y clasificacion de FF Videosistemas (juegosmunicipales.lasrozas.es). Solo servidor.
 export const TEAM_URL = "https://juegosmunicipales.lasrozas.es/es/team/view/9491";
 export const COMPETITION_URL = "https://juegosmunicipales.lasrozas.es/es/competition/view/129540-futbol-7-senior-primera-division-2627/results";
@@ -16,7 +18,7 @@ export type WebMatch = {
   finished: boolean;
   venue?: string;
 };
-export type StandingRow = { pos: number; name: string; logoUrl: string | null; pj: number; g: number; e: number; p: number; gf: number; gc: number; dg: number; pts: number; isUs: boolean };
+export type StandingRow = { pos: number; name: string; pj: number; g: number; e: number; p: number; gf: number; gc: number; dg: number; pts: number; isUs: boolean };
 export type Parsed<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const clean = (s: string) => s.replace(/&amp;/g, "&").replace(/&#0?39;/g, "'").replace(/\s+/g, " ").trim();
@@ -96,21 +98,15 @@ export function parseStandings(html: string): Parsed<StandingRow[]> {
   if (!table) return { ok: false, error: "no hay tabla standings-table" };
   const rows: StandingRow[] = [];
   for (const tr of table.split("<tr>").slice(1)) {
-    const pos = +(tr.match(/position-number"[^>]*>\s*<span>(\d+)<\/span>/)?.[1] ?? 0);
+    const pos = +(tr.match(/position-number[^\"]*\"[^>]*>\s*<span>(\d+)<\/span>/)?.[1] ?? 0);
     const name = tr.match(/<a\s+href='[^']*'\s+title='([^']+)'/)?.[1];
     const n = [...tr.matchAll(/<td>\s*(?:<strong>\s*)?(-?\d+)\s*(?:<\/strong>\s*)?<\/td>/g)].map((m) => +m[1]);
     if (!pos || !name || n.length !== 8) continue; // cabecera u otra fila
     const [pj, g, e, p, gf, gc, dg, pts] = n;
-    const logo = tr.match(/<img\b[^>]*\bsrc\s*=\s*(["'])(.*?)\1/i)?.[2];
-    let logoUrl: string | null = null;
-    if (logo) {
-      try {
-        logoUrl = new URL(clean(logo).replace(/&amp;/g, "&"), TEAM_URL).toString();
-      } catch {
-        logoUrl = null;
-      }
-    }
-    rows.push({ pos, name: clean(name), logoUrl, pj, g, e, p, gf, gc, dg, pts, isUs: norm(name) === TEAM });
+    rows.push({ pos, name: clean(name), pj, g, e, p, gf, gc, dg, pts, isUs: norm(name) === TEAM });
+  }
+  if (rows.length !== 14 || rows.some((row, i) => row.pos !== i + 1)) {
+    return { ok: false, error: `clasificacion incompleta: ${rows.length} equipos con posiciones no consecutivas de 1 a 14` };
   }
   if (!rows.some((r) => r.isUs)) return { ok: false, error: `no aparece ${TEAM} en la clasificacion` };
   return { ok: true, data: rows };
@@ -162,12 +158,44 @@ export async function fetchCompetitionHtml(attempts = 3, timeoutMs = 20000): Pro
   return { ok: true, data: html };
 }
 
+async function fetchCompleteStandings(): Promise<StandingRow[]> {
+  "use cache";
+  cacheLife("minutes");
+  // La página del equipo limita la tabla a tres puestos. La competición carga la clasificación completa
+  // bajo demanda mediante este POST público, usando el CSRF y la cookie efímeros de su propia página.
+  const first = await fetchRetry(COMPETITION_URL, { cache: "no-store" }, 1, 8000);
+  if (!first.ok) throw new Error(first.error);
+  const html = await first.data.text();
+  const tokenName = html.match(/'tokenName':\s*'([^']+)'/)?.[1];
+  const tokenHash = html.match(/'tokenHash':\s*'([^']+)'/)?.[1];
+  if (!tokenName || !tokenHash) {
+    throw new Error("la web oficial no proporcionó el token para la clasificación completa");
+  }
+  const body = new URLSearchParams({ [tokenName]: tokenHash, matchday: "0", group: "0" });
+  const cookie = first.data.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
+  const response = await fetchRetry("https://juegosmunicipales.lasrozas.es/es/competition/loadPublicTables/129540", {
+    method: "POST",
+    body,
+    cache: "no-store",
+    headers: { cookie, "x-requested-with": "XMLHttpRequest" },
+  }, 1, 8000);
+  if (!response.ok) throw new Error(response.error);
+  const payload = (await response.data.json().catch(() => null)) as { page?: string } | null;
+  if (!payload?.page) {
+    throw new Error("la web oficial no devolvió la clasificación completa");
+  }
+  const s = parseStandings(payload.page);
+  if (!s.ok) throw new Error(s.error);
+  return s.data;
+}
+
 export async function getStandings(): Promise<StandingRow[] | null> {
-  const h = await fetchTeamHtml(3600, 1, 5000); // ruta de usuario: no bloquear la pagina
-  if (!h.ok) return null;
-  const s = parseStandings(h.data);
-  if (!s.ok) console.error(`[league] standings: ${s.error}`);
-  return s.ok ? s.data : null;
+  try {
+    return await fetchCompleteStandings();
+  } catch (error) {
+    console.error(`[league] clasificación completa: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
 }
 
 // 00:00 Europe/Madrid de (fecha + 4 dias) como ISO UTC.

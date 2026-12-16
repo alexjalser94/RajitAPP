@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireMember } from "@/lib/session";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, monthKey, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import { getStandings } from "@/lib/league";
+import { TeamCrest } from "../ui";
 
 export default async function Home() {
   const { supabase, player } = await requireMember();
@@ -33,7 +34,7 @@ export default async function Home() {
       {next && (
         <Link href={`/partidos/${next.id}`} className="card block">
           <p className="text-sm text-muted">Próximo partido{next.jornada ? ` · Jornada ${next.jornada}` : ""}</p>
-          <p className="mt-1 text-lg font-semibold">{next.is_home ? "Local" : "Visitante"} vs {next.opponent}</p>
+          <p className="mt-1 inline-flex items-center gap-2 text-lg font-semibold">{next.is_home ? "Local" : "Visitante"} vs <TeamCrest name={next.opponent} size={28} />{next.opponent}</p>
           <p className="text-sm text-muted">
             {fmtDate(next.played_on)}{next.kickoff ? ` · ${fmtTime(next.kickoff)}` : ""}{next.venue ? ` · ${next.venue}` : ""}
           </p>
@@ -43,7 +44,7 @@ export default async function Home() {
         <Link href={`/partidos/${last.id}`} className="card block">
           <p className="text-sm text-muted">Último resultado · {fmtDate(last.played_on)}</p>
           <div className="mt-1 flex items-center justify-between">
-            <span className="text-lg font-semibold">vs {last.opponent}</span>
+            <span className="inline-flex items-center gap-2 text-lg font-semibold">vs <TeamCrest name={last.opponent} size={28} />{last.opponent}</span>
             <ResultChip m={last} />
           </div>
         </Link>
@@ -51,7 +52,7 @@ export default async function Home() {
         !next && <p className="card text-muted">Aún no hay partidos.</p>
       )}
       {us && (
-        <Link href="/partidos" className="card block">
+        <Link href="/liga" className="card block">
           <p className="text-sm text-muted">Clasificación de la liga</p>
           <p className="mt-1 font-semibold">
             {us.pos}º · {us.pts} pts <span className="text-sm font-normal text-muted">({us.pj} PJ · {us.g}G {us.e}E {us.p}P)</span>

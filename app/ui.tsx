@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { teamCrest } from "@/lib/team-crests";
 
 export type ActionState = { error?: string; ok?: string } | null;
 
@@ -80,6 +82,7 @@ export function TabBar({ isAdmin, pendingSignups = 0 }: { isAdmin: boolean; pend
   const tabs = [
     { href: "/", label: "Inicio", icon: "🏠" },
     { href: "/partidos", label: "Partidos", icon: "⚽" },
+    { href: "/liga", label: "Liga", icon: "📊" },
     { href: "/clasificacion", label: "Ranking", icon: "🏆" },
     { href: "/perfil", label: "Perfil", icon: "👤" },
     ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: "⚙️" }] : []),
@@ -108,6 +111,12 @@ export function TabBar({ isAdmin, pendingSignups = 0 }: { isAdmin: boolean; pend
       })}
     </nav>
   );
+}
+
+export function TeamCrest({ name, size = 28 }: { name: string; size?: number }) {
+  const src = teamCrest(name);
+  if (!src) return null;
+  return <Image src={src} alt="" width={size} height={size} unoptimized className="shrink-0 rounded-full object-contain" />;
 }
 
 export function SwRegister() {

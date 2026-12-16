@@ -2,10 +2,8 @@ import Link from "next/link";
 import { after } from "next/server";
 import { requireMember } from "@/lib/session";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, isOpen, seasonSummary, todayMadrid, type Match } from "@/lib/matches";
-import { getStandings } from "@/lib/league";
 import { syncCalendar } from "@/lib/sync-calendar";
-import { Standings } from "./standings";
-import { MatchTabs } from "./match-tabs";
+import { TeamCrest } from "../../ui";
 
 let lastLazy = 0; // por instancia: evita machacar la web si se abre /partidos muchas veces
 
@@ -32,10 +30,7 @@ function lazyResultSync(matches: Match[]) {
 export default async function PartidosPage() {
   const { supabase, player } = await requireMember();
   // Sin filtro published: la RLS ya limita a miembros a lo publicado y el admin ve todo.
-  const [{ data }, standings] = await Promise.all([
-    supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
-    getStandings(),
-  ]);
+  const { data } = await supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff");
   const allMatches = (data ?? []) as Match[];
   const dateKey = (m: Match) => `${m.played_on} ${m.kickoff ?? ""}`;
   const byRecent = (a: Match, b: Match) => dateKey(b).localeCompare(dateKey(a));
@@ -54,26 +49,26 @@ export default async function PartidosPage() {
     <>
       <h1>Partidos</h1>
       {!matches.length && <p className="text-muted">Aún no hay partidos.</p>}
-      <MatchTabs
-        matches={
-          <>
-            {s.pj > 0 && (
-              <section className="card">
-                <h2 className="mb-2 font-semibold">Temporada</h2>
-                <div className="grid grid-cols-6 gap-1 text-center text-sm">
+      {s.pj > 0 && (
+        <section className="card">
+          <h2 className="mb-2 font-semibold">Temporada</h2>
+          <div className="grid grid-cols-6 gap-1 text-center text-sm">
             {([["PJ", s.pj], ["G", s.g], ["E", s.e], ["P", s.p], ["GF", s.gf], ["GC", s.gc]] as const).map(([k, v]) => (
               <div key={k}><p className="text-muted">{k}</p><p className="font-mono text-lg font-bold">{v}</p></div>
             ))}
-                </div>
-              </section>
-            )}
-            <ul className="flex flex-col gap-3">
-              {matches.map((m) => (
-                <li key={m.id}>
+          </div>
+        </section>
+      )}
+      <ul className="flex flex-col gap-3">
+        {matches.map((m) => (
+          <li key={m.id}>
             <Link href={`/partidos/${m.id}`} className="card flex min-h-11 items-center justify-between gap-2">
               <span className="min-w-0">
                 <span className="block font-semibold">
-                  {m.jornada ? `J${m.jornada} · ` : ""}{m.is_home ? "Local" : "Visitante"} vs {m.opponent}
+                  {m.jornada ? `J${m.jornada} · ` : ""}{m.is_home ? "Local" : "Visitante"} vs
+                  <span className="inline-flex items-center gap-1 align-middle">
+                    <TeamCrest name={m.opponent} size={22} />{m.opponent}
+                  </span>
                 </span>
                 <span className="text-sm text-muted">
                   {fmtDate(m.played_on)}{m.kickoff ? ` · ${fmtTime(m.kickoff)}` : ""}
@@ -83,13 +78,9 @@ export default async function PartidosPage() {
               </span>
               <span className="shrink-0 whitespace-nowrap"><ResultChip m={m} /></span>
             </Link>
-                </li>
-              ))}
-            </ul>
-          </>
-        }
-        standings={<Standings rows={standings} />}
-      />
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

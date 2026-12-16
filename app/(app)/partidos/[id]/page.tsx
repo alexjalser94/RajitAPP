@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
 import { MATCH_COLS, ResultsList, Score, fmtDate, isOpen, todayMadrid, type Match, type Result } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
-import { ActionForm, Avatar } from "../../../ui";
+import { ActionForm, Avatar, TeamCrest } from "../../../ui";
 import { signupMatch } from "./actions";
 
 
@@ -48,7 +48,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
       <Link href="/partidos" className="text-sm text-muted">← Partidos</Link>
       <section className="card text-center">
         <p className="text-sm text-muted">{fmtDate(m.played_on)}</p>
-        <p className="my-1 text-lg font-semibold">vs {m.opponent}</p>
+        <p className="my-1 inline-flex items-center justify-center gap-2 text-lg font-semibold">vs <TeamCrest name={m.opponent} size={30} />{m.opponent}</p>
         <Score m={m} />
         <p className="mt-2 text-sm text-muted">
           {!m.published ? "Borrador" : open ? `Votación abierta hasta ${new Date(m.voting_closes_at).toLocaleString("es-ES", { timeZone: "Europe/Madrid" })}` : "Votación cerrada"}
