@@ -12,6 +12,7 @@ export function RajadaAlert() {
 
   const pathname = usePathname();
   const open = useRef(false);
+  const marking = useRef(false); // marcando como leida: no consultar (devolveria la misma)
   useEffect(() => {
     open.current = queue.length > 0;
   }, [queue]);
@@ -21,12 +22,12 @@ export function RajadaAlert() {
   useEffect(() => {
     let alive = true;
     function check() {
-      if (open.current || document.visibilityState !== "visible") return;
+      if (open.current || marking.current || document.visibilityState !== "visible") return;
       createClient()
         .rpc("my_notifications")
         .then(({ data, error }) => {
           if (error) console.error("my_notifications:", error.message);
-          else if (alive && !open.current) setQueue(((data ?? []) as Notif[]).filter((n) => n.kind === "rajada"));
+          else if (alive && !open.current && !marking.current) setQueue(((data ?? []) as Notif[]).filter((n) => n.kind === "rajada"));
         });
     }
     check();
@@ -41,9 +42,11 @@ export function RajadaAlert() {
   if (!n) return null;
 
   async function close() {
+    marking.current = true;
     setQueue((q) => q.slice(1));
     const { error } = await createClient().rpc("mark_notification_read", { p_id: n.id });
     if (error) console.error("mark_notification_read:", error.message);
+    marking.current = false;
   }
 
   return (
