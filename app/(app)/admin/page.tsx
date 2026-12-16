@@ -161,19 +161,18 @@ export default async function AdminPage() {
                 {!p.active && <span className="text-xs text-danger font-semibold"> · inactivo</span>}
                 {p.is_admin && <span className="text-xs text-accent"> · admin</span>}
               </p>
-              {p.user_id && (
-                <details className="mt-1">
-                  <summary className="min-h-11 cursor-pointer content-center text-sm text-muted">Restablecer contraseña</summary>
-                  <ActionForm action={resetPassword} className="flex gap-2">
-                    <input type="hidden" name="player" value={p.id} />
-                    <input name="password" type="text" minLength={8} required aria-label={`Nueva contraseña para ${p.display_name}`} placeholder="Nueva contraseña" autoComplete="off" className="input" />
-                    <button className="btn-ghost">Guardar</button>
-                  </ActionForm>
-                </details>
-              )}
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="card">
+        <h2 className="mb-2 font-semibold">Mi contraseña</h2>
+        <ActionForm action={resetPassword} className="flex flex-col gap-2">
+          <input name="password" type="password" minLength={8} required aria-label="Nueva contraseña" placeholder="Nueva contraseña" autoComplete="new-password" className="input" />
+          <input name="password2" type="password" minLength={8} required aria-label="Repite la nueva contraseña" placeholder="Repite la contraseña" autoComplete="new-password" className="input" />
+          <button className="btn-ghost">Guardar</button>
+        </ActionForm>
       </section>
     </>
   );

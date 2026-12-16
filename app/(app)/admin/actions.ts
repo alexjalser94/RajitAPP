@@ -1,7 +1,6 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
-import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -164,17 +163,12 @@ export async function createInvite(_: ActionState, fd: FormData): Promise<Action
 
 export async function resetPassword(_: ActionState, fd: FormData): Promise<ActionState> {
   try {
+    // Solo la propia: cambia la cuenta de la sesion; no se acepta ningun id de jugador del cliente.
     const { supabase } = await admin();
     const password = String(fd.get("password") ?? "");
     if (password.length < 8) throw new Error("Mínimo 8 caracteres.");
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!key) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY en el servidor.");
-    const { data: p } = await supabase.from("players").select("user_id").eq("id", str(fd, "player")).maybeSingle();
-    if (!p?.user_id) throw new Error("Jugador sin cuenta vinculada.");
-    const service = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { error } = await service.auth.admin.updateUserById(p.user_id, { password });
+    if (password !== String(fd.get("password2") ?? "")) throw new Error("Las contraseñas no coinciden.");
+    const { error } = await supabase.auth.updateUser({ password });
     if (error) throw new Error(error.message);
     return { ok: "Contraseña cambiada." };
   } catch (e) {

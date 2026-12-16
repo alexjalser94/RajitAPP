@@ -47,7 +47,7 @@ export function TabBar({ isAdmin }: { isAdmin: boolean }) {
   return (
     <nav
       aria-label="Principal"
-      className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-md border-t border-line bg-[var(--me-chrome)] pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-md border-t border-line tabbar pb-[env(safe-area-inset-bottom)]"
     >
       {tabs.map((t) => {
         const active = t.href === "/" ? path === "/" : path.startsWith(t.href);

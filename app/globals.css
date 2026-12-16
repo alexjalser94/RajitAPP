@@ -30,10 +30,15 @@
   --warning-bg: color-mix(in srgb, var(--me-warning-source) 14%, transparent);
   --danger-bg: color-mix(in srgb, var(--me-critical-source) 14%, transparent);
   --brand-tint: color-mix(in srgb, var(--me-brand) 10%, transparent);
+  /* Oscuro: brillo sutil en el borde superior en vez de sombra. */
+  --card-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 6px 18px -12px rgb(0 0 0 / 0.6);
+  --card-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 10px 24px -12px rgb(0 0 0 / 0.7);
 }
 /* Daybreak: el amarillo no tiene contraste como texto sobre claro. */
 [data-theme="light"] {
   --accent-text: #625000;
+  --card-shadow: 0 1px 2px rgb(23 23 19 / 0.05), 0 6px 18px -10px rgb(23 23 19 / 0.14);
+  --card-shadow-hover: 0 2px 4px rgb(23 23 19 / 0.06), 0 12px 26px -12px rgb(23 23 19 / 0.22);
 }
 
 body {
@@ -45,10 +50,10 @@ body {
 
 @layer base {
   h1 {
-    font-size: 26px;
-    line-height: 32px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
+    font-size: 28px;
+    line-height: 34px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
   }
   h2,
   h3 {
@@ -77,17 +82,23 @@ body {
     font: 600 16px/1 var(--me-font-ui);
     cursor: pointer;
     text-align: center;
-    transition: background var(--me-duration-fast), color var(--me-duration-fast), border-color var(--me-duration-fast);
+    transition: background var(--me-duration-fast), color var(--me-duration-fast), border-color var(--me-duration-fast),
+      transform var(--me-duration-fast), filter var(--me-duration-fast), box-shadow var(--me-duration-normal);
+  }
+  .btn:active:not(:disabled),
+  .btn-ghost:active:not(:disabled) {
+    transform: scale(0.97);
   }
   .btn {
-    background: var(--me-brand);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--me-brand) 82%, white) 0%, var(--me-brand) 55%);
     color: var(--me-on-brand);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.35) inset, 0 4px 14px -6px color-mix(in srgb, var(--me-brand) 70%, transparent);
   }
   .btn:hover {
-    filter: brightness(1.08);
+    filter: brightness(1.06);
   }
   .btn-ghost {
-    background: transparent;
+    background: color-mix(in srgb, var(--me-text) 4%, transparent);
     color: var(--me-text);
     border-color: var(--me-border-strong);
   }
@@ -100,6 +111,7 @@ body {
     color: var(--me-text-muted);
     border-color: transparent;
     filter: none;
+    box-shadow: none;
     cursor: not-allowed;
   }
   .input {
@@ -111,20 +123,34 @@ body {
     border: 1px solid var(--me-border-strong);
     border-radius: var(--me-radius-sm);
     font: 400 16px/24px var(--me-font-ui);
-    transition: border-color var(--me-duration-fast);
+    transition: border-color var(--me-duration-fast), box-shadow var(--me-duration-normal);
   }
   .input::placeholder {
     color: var(--me-text-muted);
   }
   .input:focus {
     border-color: var(--me-brand);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--me-brand) 30%, transparent);
   }
   .card {
     background: var(--me-surface);
     color: var(--me-text);
     border: 1px solid var(--me-border);
-    border-radius: var(--me-radius);
+    border-radius: 16px;
     padding: 18px var(--me-space-4);
+    box-shadow: var(--card-shadow);
+    transition: transform var(--me-duration-normal), box-shadow var(--me-duration-normal);
+  }
+  a.card:active,
+  button.card:active {
+    transform: scale(0.985);
+  }
+  @media (hover: hover) {
+    a.card:hover,
+    button.card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--card-shadow-hover);
+    }
   }
   .chip {
     display: inline-flex;
@@ -139,7 +165,16 @@ body {
     font: 500 14px/20px var(--me-font-ui);
     text-align: left;
     cursor: pointer;
-    transition: background var(--me-duration-fast), border-color var(--me-duration-fast);
+    transition: background var(--me-duration-fast), border-color var(--me-duration-fast), transform var(--me-duration-fast);
+  }
+  .chip:active {
+    transform: scale(0.96);
+  }
+  @media (hover: hover) {
+    .chip:hover {
+      border-color: var(--me-border-strong);
+      background: var(--me-surface-hover);
+    }
   }
   /* Seleccionado: borde amarillo + fondo amarillo muy tenue. */
   .chip[aria-pressed="true"],
@@ -217,7 +252,14 @@ body {
     background: var(--warning-bg);
     color: var(--me-warning-source);
   }
+  /* Barra inferior "glass". */
+  .tabbar {
+    background: color-mix(in srgb, var(--me-chrome) 78%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+  }
   .tab {
+    position: relative;
     display: flex;
     min-height: 56px;
     flex: 1;
@@ -225,24 +267,75 @@ body {
     align-items: center;
     justify-content: center;
     gap: 2px;
-    border-bottom: 2px solid transparent;
     font: 500 11px/14px var(--me-font-ui);
     color: var(--me-text-muted);
+    transition: color var(--me-duration-normal);
+  }
+  .tab::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 28px;
+    height: 3px;
+    margin-left: -14px;
+    border-radius: 0 0 var(--me-radius-pill) var(--me-radius-pill);
+    background: var(--me-brand);
+    transform: scaleX(0);
+    transition: transform var(--me-duration-normal);
+  }
+  .tab:active .tab-icon {
+    transform: scale(0.9);
   }
   .tab-icon {
     font-size: 20px;
     line-height: 24px;
     filter: grayscale(1);
     opacity: 0.7;
+    transition: transform var(--me-duration-normal), opacity var(--me-duration-normal);
   }
   .tab[aria-current="page"] {
     color: var(--me-text);
     font-weight: 600;
-    border-bottom-color: var(--me-brand);
+  }
+  .tab[aria-current="page"]::before {
+    transform: scaleX(1);
   }
   .tab[aria-current="page"] .tab-icon {
     filter: none;
     opacity: 1;
+    transform: translateY(-2px) scale(1.12);
+  }
+  /* Entrada de contenido: fade + 8px, escalonada en los primeros 6 hijos. */
+  .page-in > * {
+    animation: rise 220ms ease-out backwards;
+  }
+  .page-in > :nth-child(2) { animation-delay: 30ms; }
+  .page-in > :nth-child(3) { animation-delay: 60ms; }
+  .page-in > :nth-child(4) { animation-delay: 90ms; }
+  .page-in > :nth-child(5) { animation-delay: 120ms; }
+  .page-in > :nth-child(n + 6) { animation-delay: 150ms; }
+  /* Skeleton de carga. */
+  .shimmer {
+    background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--me-text) 8%, transparent), transparent);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
   }
 }
 
@@ -253,5 +346,8 @@ body {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .shimmer {
+    animation: none !important;
   }
 }

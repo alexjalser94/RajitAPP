@@ -16,7 +16,7 @@ PWA móvil para valorar a los jugadores de un equipo de liga municipal, al estil
 - **Resumen de partido** y resultados (medias, premios, comentarios) cuando la votación se cierra.
 - **Perfil** con posiciones (Portero, Defensa, Medio, Delantero) y **foto obligatoria**.
 - **Registro por invitación**: nadie entra sin un código.
-- **Panel de administración**: crear y editar partidos, asistencia (jugó / lesionado en banquillo), publicar, cerrar o ampliar la votación, generar invitaciones, restablecer contraseñas y abrir la votación del mes.
+- **Panel de administración**: crear y editar partidos, asistencia (jugó / lesionado en banquillo), publicar, cerrar o ampliar la votación, generar invitaciones, cambiar su propia contraseña y abrir la votación del mes.
 - **PWA instalable** en iOS y Android.
 
 ## Capturas
@@ -86,7 +86,7 @@ Requisitos: Node.js, npm y la [CLI de Supabase](https://supabase.com/docs/guides
    ```
 4. **Variables de entorno.** Copia `.env.local.example` a `.env.local` y rellena:
    - `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Project Settings > API).
-   - `SUPABASE_SERVICE_ROLE_KEY` (opcional): solo para que el admin restablezca contraseñas.
+   - `SUPABASE_SERVICE_ROLE_KEY` (opcional): solo para la sincronización del calendario.
 5. **Crea el primer admin.** Abre `supabase/bootstrap_admin.sql` en el SQL Editor de Supabase, cambia `username` y `display_name` y ejecútalo una vez. Devuelve un código de invitación (16 caracteres, 7 días) y la ruta `/invite/<codigo>`.
 6. **Arranca la app:**
    ```bash
@@ -103,7 +103,7 @@ Para desarrollo local con Docker puedes usar `supabase start` y `supabase db res
 2. Define las variables de entorno:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY`: **solo servidor**. Nunca con prefijo `NEXT_PUBLIC_`, porque llegaría al navegador. Sin ella, restablecer contraseñas devuelve error.
+   - `SUPABASE_SERVICE_ROLE_KEY`: **solo servidor**. Nunca con prefijo `NEXT_PUBLIC_`, porque llegaría al navegador. Sin ella, la sincronización del calendario responde 500.
 3. Despliega. El email interno `usuario@rajitapp.vercel.app` no depende del dominio real de la app.
 
 ## Instalar como app
