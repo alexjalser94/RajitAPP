@@ -1,12 +1,8 @@
 import { requireMember, signAvatars } from "@/lib/session";
 import { signOut } from "../../actions";
 import { ProfileForm } from "../../profile-form";
-<<<<<<< Updated upstream
-=======
-import { ThemeToggle } from "../../theme-toggle";
 import Link from "next/link";
 import { wrappedAvailable } from "@/lib/wrapped-availability";
->>>>>>> Stashed changes
 
 type Trophy = { key: string; label: string; emoji: string; descripcion: string; unlocked_at: string | null };
 
@@ -47,14 +43,10 @@ export default async function PerfilPage() {
           ))}
         </ul>
       </section>
-<<<<<<< Updated upstream
-=======
       <section className="card">
         <h2 className="font-semibold">Wrapped de temporada</h2>
         {canSeeWrapped ? <Link className="btn-ghost mt-2 block text-center" href={`/wrapped/${new Date().getFullYear()}`}>Ver mi Wrapped</Link> : <p className="mt-1 text-sm text-muted">Estará disponible cuando termine la temporada, se jueguen todos los partidos y cierren las votaciones.</p>}
       </section>
-      <ThemeToggle />
->>>>>>> Stashed changes
       <form action={signOut}>
         <button className="btn-ghost w-full">Cerrar sesión</button>
       </form>

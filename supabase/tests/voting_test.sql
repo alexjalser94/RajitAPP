@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(129);
+select plan(150);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -477,10 +477,14 @@ select is((select is_admin from public.players where user_id = 'a0000000-0000-00
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select throws_ok($$insert into public.invites (code, expires_at, is_admin) values ('HACKCODE01', now() + interval '1 day', true)$$,
   '42501', null, 'no admin no crea invitaciones admin');
-select lives_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b')$$, 'miembro se apunta a partido proximo');
+select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b', 'admin')$$, 'P0001', 'Elige Jugador o DT.',
+  'inscripcion rechaza roles ajenos al partido');
+select lives_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b', 'coach')$$, 'miembro se apunta como DT a partido proximo');
 select is((select status from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000b' and player_id = 'b0000000-0000-0000-0000-000000000002'), 'pending',
   'inscripcion queda pendiente');
 select lives_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b')$$, 'apuntarse dos veces no falla');
+select is((select signup_role from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000b'), 'coach',
+  'reintento con firma anterior conserva el rol elegido');
 select is((select count(*) from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000b'), 1::bigint, 'inscripcion idempotente');
 select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000c')$$, 'P0001', 'partido no disponible para inscripcion',
   'no se apunta a partido jugado');
@@ -534,6 +538,73 @@ select is((select count(*) from public.matches where id = 'c0000000-0000-0000-00
 reset role;
 select columns_are('public', 'ballots', array['match_id', 'voter_id'], 'ballots sigue sin vinculos con votos');
 
+-- 0012: una inscripcion visible solo para miembros con acceso al partido.
+insert into public.match_signups (match_id, player_id) values
+  ('c0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000007');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select results_eq(
+  $$select display_name, signup_role, status from public.match_signup_roster('c0000000-0000-0000-0000-00000000000b')$$,
+  $$values ('U2'::text, 'coach'::text, 'pending'::text)$$,
+  'un miembro ve la primera inscripcion pendiente de otro en un partido proximo');
+select is((select count(*) from public.match_signup_roster('c0000000-0000-0000-0000-000000000003')), 0::bigint,
+  'convocatoria oculta para un partido pasado sin publicar');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000012","role":"authenticated"}', true);
+select is((select count(*) from public.match_signup_roster('c0000000-0000-0000-0000-00000000000b')), 0::bigint,
+  'convocatoria oculta con perfil incompleto');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000007","role":"authenticated"}', true);
+select lives_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b', 'coach')$$, 'se pueden presentar dos solicitudes como DT');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select is((select count(*) from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000b' and status = 'pending'), 2::bigint,
+  'admin ve ambas solicitudes pendientes');
+select lives_ok($$select public.review_signup('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000002', true)$$, 'admin aprueba una solicitud DT');
+select throws_ok($$select public.review_signup('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000007', true)$$,
+  '23505', null, 'no se pueden aprobar dos DT para un mismo partido');
+select lives_ok($$select public.review_signup('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000007', false)$$, 'admin rechaza la otra solicitud DT');
+select is((select count(*) from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000b' and status = 'pending'), 0::bigint,
+  'solicitudes revisadas desaparecen del contador');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select results_eq(
+  $$select display_name, status from public.match_signup_roster('c0000000-0000-0000-0000-00000000000b')$$,
+  $$values ('U2'::text, 'approved'::text)$$,
+  'convocatoria muestra al DT aprobado y oculta la solicitud rechazada');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+update public.matches set played_on = current_date - 1, finished = true
+  where id = 'c0000000-0000-0000-0000-00000000000b';
+update public.matches set published = true where id = 'c0000000-0000-0000-0000-00000000000b';
+select throws_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000002', 'played')$$,
+  'P0001', 'Despublica la votación antes de asignar el DT.', 'no se asigna un DT con la votacion publicada');
+update public.matches set published = false where id = 'c0000000-0000-0000-0000-00000000000b';
+select lives_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000002', 'played')$$,
+  'admin confirma la asistencia como DT antes de publicar');
+select is((select coach_player_id from public.matches where id = 'c0000000-0000-0000-0000-00000000000b'),
+  'b0000000-0000-0000-0000-000000000002'::uuid, 'DT confirmado queda asignado al partido');
+select is((select role::text from public.attendance where match_id = 'c0000000-0000-0000-0000-00000000000b' and player_id = 'b0000000-0000-0000-0000-000000000002'), 'injured_bench',
+  'confirmar DT registra asistencia sin añadirlo a los jugadores que jugaron');
+insert into public.attendance (match_id, player_id, role) values
+  ('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000004', 'played');
+update public.matches set published = true where id = 'c0000000-0000-0000-0000-00000000000b';
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select lives_ok($$select public.submit_ballot('c0000000-0000-0000-0000-00000000000b',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000003","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$,
+  'DT confirmado puede votar');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select lives_ok($$select public.submit_ballot('c0000000-0000-0000-0000-00000000000b',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"coach","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000004","dandy":"b0000000-0000-0000-0000-000000000004","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$,
+  'el jugador puntua al DT solo en su rol de DT');
+reset role;
+update public.match_signups set signup_role = 'coach', status = 'approved'
+  where match_id = 'c0000000-0000-0000-0000-000000000003';
+insert into public.ballots values
+  ('c0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select throws_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000007', 'played')$$,
+  'P0001', 'alineación cerrada: ya hay votos', 'despublicar no permite asignar un DT despues del primer recibo');
+reset role;
+
 -- anon
 set local role anon;
 select throws_ok($$select * from public.season_rankings(2026)$$, '42501', null, 'anon no ejecuta season_rankings');
@@ -549,6 +620,8 @@ select throws_ok($$select * from public.match_rival('c0000000-0000-0000-0000-000
 select throws_ok($$select * from public.my_trophies(2026)$$, '42501', null, 'anon no ejecuta my_trophies');
 
 select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b')$$, '42501', null, 'anon no ejecuta signup_match');
+select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b', 'coach')$$, '42501', null, 'anon no se apunta como DT');
+select throws_ok($$select * from public.match_signup_roster('c0000000-0000-0000-0000-00000000000b')$$, '42501', null, 'anon no ejecuta la convocatoria');
 select throws_ok($$select public.review_signup('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000002', true)$$, '42501', null, 'anon no ejecuta review_signup');
 select throws_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000002', 'played')$$, '42501', null, 'anon no ejecuta confirm_attendance');
 

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 export type ActionState = { error?: string; ok?: string } | null;
 
@@ -35,7 +36,46 @@ export function ActionForm({
   );
 }
 
-export function TabBar({ isAdmin }: { isAdmin: boolean }) {
+function AdminSignupBadge({ initialCount, path }: { initialCount: number; path: string }) {
+  const [count, setCount] = useState(initialCount);
+  useEffect(() => {
+    let active = true;
+    let checking = false;
+    async function check() {
+      if (checking || document.visibilityState !== "visible") return;
+      checking = true;
+      try {
+        const { count, error } = await createClient()
+          .from("match_signups").select("match_id", { count: "exact", head: true }).eq("status", "pending");
+        if (active && !error) setCount(count ?? 0);
+      } catch {
+        // Conserva el último contador si falla la conexión.
+      } finally {
+        checking = false;
+      }
+    }
+    void check();
+    const timer = window.setInterval(check, 30_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [path]);
+
+  if (!count) return null;
+  return (
+    <>
+      <span className="sr-only">, {count} {count === 1 ? "solicitud pendiente" : "solicitudes pendientes"}</span>
+      <span aria-hidden className="absolute -right-3 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c92724] px-1 text-[10px] font-bold leading-none text-white">
+        {count > 99 ? "99+" : count}
+      </span>
+    </>
+  );
+}
+
+export function TabBar({ isAdmin, pendingSignups = 0 }: { isAdmin: boolean; pendingSignups?: number }) {
   const path = usePathname();
   const tabs = [
     { href: "/", label: "Inicio", icon: "🏠" },
@@ -58,7 +98,10 @@ export function TabBar({ isAdmin }: { isAdmin: boolean }) {
             aria-current={active ? "page" : undefined}
             className="tab"
           >
-            <span aria-hidden className="tab-icon">{t.icon}</span>
+            <span className="relative">
+              <span aria-hidden className="tab-icon inline-block">{t.icon}</span>
+              {t.href === "/admin" && <AdminSignupBadge key={pendingSignups} initialCount={pendingSignups} path={path} />}
+            </span>
             <span>{t.label}</span>
           </Link>
         );

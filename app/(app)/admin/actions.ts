@@ -115,11 +115,16 @@ export async function reviewSignup(match: string, player: string, approve: boole
   try {
     const { supabase } = await admin();
     const { error } = await supabase.rpc("review_signup", { p_match: match, p_player: player, p_approve: approve });
+    if (error?.code === "23505" && error.message.includes("match_signups_one_coach")) {
+      return { error: "Ya hay una inscripción como DT aprobada para este partido." };
+    }
     if (error) throw new Error(rpcErrorMessage(error.message));
   } catch (e) {
     return fail(e);
   }
   revalidatePath("/admin");
+  revalidatePath(`/partidos/${match}`);
+  revalidatePath("/", "layout");
   return { ok: approve ? "Inscripción aprobada." : "Inscripción rechazada." };
 }
 
@@ -140,6 +145,8 @@ export async function confirmAttendance(
     return fail(e);
   }
   revalidatePath("/admin");
+  revalidatePath(`/admin/partidos/${match}`);
+  revalidatePath(`/partidos/${match}`);
   return { ok: "Asistencia confirmada." };
 }
 

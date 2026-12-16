@@ -10,6 +10,7 @@ type Signup = {
   match_id: string;
   player_id: string;
   status: string;
+  signup_role: "player" | "coach";
   players: { display_name: string } | null;
   matches: { played_on: string; opponent: string } | null;
 };
@@ -23,7 +24,7 @@ export default async function AdminPage() {
     supabase.from("invites").select("code,expires_at,player_id,is_admin").is("used_at", null).gt("expires_at", new Date().toISOString()),
     supabase
       .from("match_signups")
-      .select("match_id,player_id,status,players(display_name),matches(played_on,opponent)")
+      .select("match_id,player_id,status,signup_role,players(display_name),matches(played_on,opponent)")
       .in("status", ["pending", "approved"])
       .order("created_at"),
   ]);
@@ -44,9 +45,14 @@ export default async function AdminPage() {
             {pend.map((s) => (
               <li key={`${s.match_id}:${s.player_id}`} className="border-b border-line pb-3 last:border-0">
                 <p className="text-sm">
-                  {s.status === "pending" ? `${s.players?.display_name} quiere jugar` : `¿Acudió ${s.players?.display_name}?`}
+                  {s.status === "pending"
+                    ? `${s.players?.display_name} se apunta como ${s.signup_role === "coach" ? "DT" : "jugador"}`
+                    : `¿Acudió ${s.players?.display_name} como ${s.signup_role === "coach" ? "DT" : "jugador"}?`}
                   <span className="text-muted"> · {s.matches && `${fmtDate(s.matches.played_on)} vs ${s.matches.opponent}`}</span>
                 </p>
+                {s.signup_role === "coach" && s.status === "approved" && (
+                  <p className="mt-1 text-xs text-muted">Confirma el DT antes de publicar la votación.</p>
+                )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   {s.status === "pending" ? (
                     <>
@@ -60,11 +66,13 @@ export default async function AdminPage() {
                   ) : (
                     <>
                       <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "played")}>
-                        <button className="btn">Jugó</button>
+                        <button className="btn">{s.signup_role === "coach" ? "Confirmar DT" : "Jugó"}</button>
                       </ActionForm>
-                      <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "injured_bench")}>
-                        <button className="btn-ghost">Lesionado/banquillo</button>
-                      </ActionForm>
+                      {s.signup_role === "player" && (
+                        <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "injured_bench")}>
+                          <button className="btn-ghost">Lesionado/banquillo</button>
+                        </ActionForm>
+                      )}
                       <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "absent")}>
                         <button className="btn-ghost">No vino</button>
                       </ActionForm>

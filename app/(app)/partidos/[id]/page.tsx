@@ -15,6 +15,9 @@ const SIGNUP_LABEL: Record<string, string> = {
   absent: "no asististe",
 };
 
+type Signup = { signup_role: "player" | "coach"; status: string };
+type SignupEntry = Signup & { player_id: string; display_name: string };
+
 export default async function PartidoPage({ params }: PageProps<"/partidos/[id]">) {
   const { id } = await params;
   const { supabase, player } = await requireMember();
@@ -22,13 +25,14 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
   if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
     supabase.rpc("match_comments", { p_match: id }),
     supabase.from("badges").select("key,emoji,label"),
-    supabase.from("match_signups").select("status").eq("match_id", id).eq("player_id", player.id).maybeSingle<{ status: string }>(),
+    supabase.from("match_signups").select("status,signup_role").eq("match_id", id).eq("player_id", player.id).maybeSingle<Signup>(),
+    supabase.rpc("match_signup_roster", { p_match: id }),
   ]);
   type Att = { player_id: string; role: string; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
@@ -36,7 +40,8 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const mine = attendance.some((a) => a.player_id === player.id);
   const open = m.published && isOpen(m);
   const res = (results ?? []) as Result[];
-  const coach = attendance.find((a) => a.player_id === m.coach_player_id);
+  const listed = new Set(attendance.map((a) => a.player_id));
+  const applicants = ((roster ?? []) as SignupEntry[]).filter((entry) => !listed.has(entry.player_id));
 
   return (
     <>
@@ -54,9 +59,17 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         {ballot && <p className="mt-2 text-sm text-accent">Ya has votado ✓</p>}
 
         {!mine && !m.finished && m.played_on >= todayMadrid() && (signup ? (
-          <p className="mt-2 text-sm text-muted">Inscripción: {SIGNUP_LABEL[signup.status] ?? signup.status}</p>
+          <p className="mt-2 text-sm text-muted">
+            Inscripción como {signup.signup_role === "coach" ? "DT" : "jugador"}: {SIGNUP_LABEL[signup.status] ?? signup.status}
+          </p>
         ) : (
-          <ActionForm action={signupMatch.bind(null, id)} className="mt-3">
+          <ActionForm action={signupMatch.bind(null, id)} className="mt-3 flex flex-col gap-2 text-left">
+            <label htmlFor="signup-role" className="label">¿Cómo quieres apuntarte?</label>
+            <select id="signup-role" name="signup_role" defaultValue="" required className="input">
+              <option value="" disabled>Elige tu rol</option>
+              <option value="player">Jugador</option>
+              <option value="coach">DT</option>
+            </select>
             <button className="btn w-full">Apuntarme</button>
           </ActionForm>
         ))}
@@ -64,13 +77,30 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
 
       <section className="card">
         <h2 className="mb-2 font-semibold">Convocatoria</h2>
-        {m.coach_player_id && <p className="mb-2 text-sm text-muted">DT: {coach?.players?.display_name ?? "—"}</p>}
+        {rosterError && <p className="mb-2 text-sm text-muted">No se han podido cargar las inscripciones.</p>}
+        {!rosterError && !attendance.length && !applicants.length && (
+          <p className="text-sm text-muted">Aún no hay nadie en la convocatoria.</p>
+        )}
         <ul className="flex flex-col gap-2">
           {attendance.map((a) => (
             <li key={a.player_id} className="flex items-center gap-3">
               <Avatar url={urls[a.players?.avatar_path ?? ""]} name={a.players?.display_name ?? "?"} size={36} />
               <span className="flex-1">{a.players?.display_name}</span>
-              <span className="text-xs text-muted">{a.role === "played" ? a.players && positionsText(a.players.positions) : "Lesionado o banquillo"}</span>
+              <span className="text-xs text-muted">
+                {a.player_id === m.coach_player_id ? "DT" : a.role === "played" ? a.players && positionsText(a.players.positions) : "Lesionado o banquillo"}
+              </span>
+            </li>
+          ))}
+          {applicants.map((entry) => (
+            <li key={entry.player_id} className="flex items-center gap-3">
+              <Avatar name={entry.display_name} size={36} />
+              <span className="min-w-0 flex-1">
+                <span className="block">{entry.display_name}</span>
+                <span className="text-xs text-muted">{entry.signup_role === "coach" ? "DT" : "Jugador"}</span>
+              </span>
+              <span className={entry.status === "pending" ? "text-xs text-muted" : "text-xs text-accent"}>
+                {entry.status === "pending" ? "Pendiente" : entry.status === "approved" ? "Confirmado" : "Asistió"}
+              </span>
             </li>
           ))}
         </ul>

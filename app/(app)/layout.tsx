@@ -24,10 +24,13 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 // Guard de sesión (redirige si no es miembro) + barra de pestañas.
 async function MemberTabBar() {
-  const { player } = await requireMember();
+  const { supabase, player } = await requireMember();
+  const { count } = player.is_admin
+    ? await supabase.from("match_signups").select("match_id", { count: "exact", head: true }).eq("status", "pending")
+    : { count: 0 };
   return (
     <>
-      <TabBar isAdmin={player.is_admin} />
+      <TabBar isAdmin={player.is_admin} pendingSignups={count ?? 0} />
       <RajadaAlert />
     </>
   );

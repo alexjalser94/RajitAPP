@@ -5,10 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { rpcErrorMessage } from "@/lib/session";
 import type { ActionState } from "../../../ui";
 
-export async function signupMatch(id: string): Promise<ActionState> {
+export async function signupMatch(id: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const role = form.get("signup_role");
+  if (role !== "player" && role !== "coach") return { error: "Elige Jugador o DT." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("signup_match", { p_match: id });
+  const { error } = await supabase.rpc("signup_match", { p_match: id, p_signup_role: role });
   if (error) return { error: rpcErrorMessage(error.message) };
   revalidatePath(`/partidos/${id}`);
+  revalidatePath("/admin");
   return { ok: "Solicitud enviada." };
 }
