@@ -64,7 +64,6 @@ export type Result = {
   badges: Record<string, number>;
 };
 
-// Compartido por /partidos/[id] y /demo.
 export function ResultsList({ res, badgeEmoji }: { res: Result[]; badgeEmoji: Record<string, string> }) {
   if (!res.length) return <p className="text-sm text-muted">Se publican al cerrar la votación si han votado al menos 3.</p>;
   return (

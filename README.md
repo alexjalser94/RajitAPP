@@ -16,17 +16,16 @@ PWA móvil para valorar a los jugadores de un equipo de liga municipal, al estil
 - **Resumen de partido** y resultados (medias, premios, comentarios) cuando la votación se cierra.
 - **Perfil** con posiciones (Portero, Defensa, Medio, Delantero) y **foto obligatoria**.
 - **Registro por invitación**: nadie entra sin un código.
-- **Demo** pública (`/demo`) con datos de ejemplo, sin cuenta.
 - **Panel de administración**: crear y editar partidos, asistencia (jugó / lesionado en banquillo), publicar, cerrar o ampliar la votación, generar invitaciones, restablecer contraseñas y abrir la votación del mes.
 - **PWA instalable** en iOS y Android.
 
 ## Capturas
 
-Capturas en móvil (390 px), generadas con la propia app en modo demo, sin datos reales.
+Capturas en móvil (390 px), sin datos reales.
 
-| Login (oscuro) | Login (claro) | Demo: partido y resultados | Demo: votar a un jugador |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/login.png" width="220" alt="Login en modo oscuro"> | <img src="docs/screenshots/login-claro.png" width="220" alt="Login en modo claro"> | <img src="docs/screenshots/demo-partido.png" width="220" alt="Demo: partido y resultados"> | <img src="docs/screenshots/votar.png" width="220" alt="Demo: pantalla de voto"> |
+| Login (oscuro) | Login (claro) |
+|:---:|:---:|
+| <img src="docs/screenshots/login.png" width="220" alt="Login en modo oscuro"> | <img src="docs/screenshots/login-claro.png" width="220" alt="Login en modo claro"> |
 
 El tema se elige entre Sistema, Oscuro y Claro. Las pantallas que requieren sesión (inicio, calendario, clasificación, Wrapped, perfil y admin) aún no tienen captura.
 
@@ -56,7 +55,6 @@ Next.js habla con Supabase con la clave pública (anon) y la sesión del usuario
 ```
 app/
   (app)/            Zona autenticada: inicio, partidos, votar, resumen, clasificación, mes, wrapped, perfil, admin
-  demo/             Demo pública con datos de ejemplo (fixtures.json)
   invite/[code]/    Alta por invitación
   login/            Inicio de sesión
   perfil/completar/ Perfil obligatorio (posiciones + foto)

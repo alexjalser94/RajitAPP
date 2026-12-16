@@ -159,7 +159,6 @@ export function VoteFlow({
   coach,
   badges,
   voterName,
-  onSubmit = (r, a, rv) => submitBallot(matchId, r, a, rv),
 }: {
   matchId: string;
   opponent: string;
@@ -167,8 +166,6 @@ export function VoteFlow({
   coach: Target | null;
   badges: Badge[];
   voterName?: string;
-  // /demo lo sustituye para no escribir en BD.
-  onSubmit?: (ratings: Rating[], awards: Awards, rivalScore: number | null) => Promise<{ error?: string } | void>;
 }) {
   const targets = [...players.map((t) => ({ t, isCoach: false })), ...(coach ? [{ t: coach, isCoach: true }] : [])];
   const [step, setStep] = useState(0);
@@ -304,7 +301,7 @@ export function VoteFlow({
           onClick={() =>
             startTransition(async () => {
               setError("");
-              const res = await onSubmit(Object.values(ratings), awards as Awards, rival);
+              const res = await submitBallot(matchId, Object.values(ratings), awards as Awards, rival);
               if (res?.error) setError(res.error);
             })
           }

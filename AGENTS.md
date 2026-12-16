@@ -39,7 +39,7 @@ supabase test db          # tests pgTAP (supabase/tests/voting_test.sql)
 - Login con usuario + contraseña. El email es sintético: `usuario@rajitapp.vercel.app`. `SYNTHETIC_EMAIL_DOMAIN` (`lib/supabase/client.ts`) y `synthetic_domain()` (migración 0006) deben coincidir.
 - Acceso a sesión y jugador: `getSession()` / `requireMember()` en `lib/session.ts`. Los avatares (bucket privado) se sirven con URLs firmadas (`signAvatars`).
 - Texto de interfaz y comentarios en español.
-- Rutas públicas: `/login`, `/demo`, `/invite/*`; el resto exige sesión (ver `proxy.ts`).
+- Rutas públicas: `/login`, `/invite/*`; el resto exige sesión (ver `proxy.ts`).
 
 ## Seguridad y anonimato (NO romper)
 
