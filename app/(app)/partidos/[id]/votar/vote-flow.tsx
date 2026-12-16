@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { AWARDS } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
+import { rivalTier } from "@/lib/rival";
 import { Avatar } from "../../../../ui";
 import { submitBallot, type Awards, type Rating } from "./actions";
 
@@ -10,6 +11,7 @@ export type Target = { id: string; name: string; positions: string[]; avatarUrl?
 export type Badge = { key: string; label: string; emoji: string; kind: "positive" | "negative" };
 
 const MARKS = [
+  [-2, "Puñalada"],
   [1, "Desastre"],
   [5, "Cumplidor"],
   [7.5, "Notable"],
@@ -61,19 +63,19 @@ function RatingStep({
         <input
           id="score"
           type="range"
-          min={1}
+          min={-2}
           max={10}
           step={0.5}
           value={score}
           onChange={(e) => setScore(Number(e.target.value))}
           className="range"
         />
-        <div className="relative h-8 text-xs text-muted">
-          {MARKS.map(([v, l]) => (
+        <div className="relative h-10 text-xs text-muted">
+          {MARKS.map(([v, l], i) => (
             <span
               key={v}
-              className="absolute whitespace-nowrap"
-              style={{ left: `${((v - 1) / 9) * 100}%`, transform: `translateX(-${((v - 1) / 9) * 100}%)` }}
+              className={`absolute whitespace-nowrap ${i % 2 ? "top-5" : "top-0"}`}
+              style={{ left: `${((v + 2) / 12) * 100}%`, transform: `translateX(-${((v + 2) / 12) * 100}%)` }}
             >
               {v} {l}
             </span>
@@ -157,7 +159,7 @@ export function VoteFlow({
   coach,
   badges,
   voterName,
-  onSubmit = (r, a) => submitBallot(matchId, r, a),
+  onSubmit = (r, a, rv) => submitBallot(matchId, r, a, rv),
 }: {
   matchId: string;
   opponent: string;
@@ -166,12 +168,13 @@ export function VoteFlow({
   badges: Badge[];
   voterName?: string;
   // /demo lo sustituye para no escribir en BD.
-  onSubmit?: (ratings: Rating[], awards: Awards) => Promise<{ error?: string } | void>;
+  onSubmit?: (ratings: Rating[], awards: Awards, rivalScore: number | null) => Promise<{ error?: string } | void>;
 }) {
   const targets = [...players.map((t) => ({ t, isCoach: false })), ...(coach ? [{ t: coach, isCoach: true }] : [])];
   const [step, setStep] = useState(0);
   const [ratings, setRatings] = useState<Record<string, Rating>>({});
   const [awards, setAwards] = useState<Partial<Awards>>({});
+  const [rival, setRival] = useState<number | null>(null); // null = sin valorar
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -226,6 +229,27 @@ export function VoteFlow({
             </div>
           </section>
         ))}
+        <section className="card">
+          <div className="mb-2 flex items-baseline justify-between">
+            <label htmlFor="rival" className="font-semibold">Valora al rival ({opponent}) · opcional</label>
+            <output htmlFor="rival" className="text-2xl font-extrabold text-accent">{rival === null ? "—" : rival.toFixed(1)}</output>
+          </div>
+          <input
+            id="rival"
+            type="range"
+            min={0}
+            max={10}
+            step={0.5}
+            value={rival ?? 5}
+            disabled={rival === null}
+            onChange={(e) => setRival(Number(e.target.value))}
+            className="range"
+          />
+          <p className="mt-1 text-sm text-muted">{rival === null ? "Sin valorar" : rivalTier(rival)}</p>
+          <button type="button" className="chip mt-2" aria-pressed={rival === null} onClick={() => setRival(rival === null ? 5 : null)}>
+            No valorar
+          </button>
+        </section>
         <div className="flex gap-2">
           <button type="button" onClick={() => setStep(step - 1)} className="btn-ghost">Atrás</button>
           <button type="button" className="btn flex-1" disabled={!awardsDone} onClick={() => setStep(step + 1)}>
@@ -264,6 +288,11 @@ export function VoteFlow({
           </li>
         ))}
       </ul>
+      {rival !== null && (
+        <p className="card text-sm">
+          Rival ({opponent}): <strong>{rival.toFixed(1)}</strong> · {rivalTier(rival)}
+        </p>
+      )}
       <p className="text-xs text-muted">El voto es anónimo y no se puede cambiar después.</p>
       {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
       <div className="flex gap-2">
@@ -275,7 +304,7 @@ export function VoteFlow({
           onClick={() =>
             startTransition(async () => {
               setError("");
-              const res = await onSubmit(Object.values(ratings), awards as Awards);
+              const res = await onSubmit(Object.values(ratings), awards as Awards, rival);
               if (res?.error) setError(res.error);
             })
           }

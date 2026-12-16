@@ -22,15 +22,13 @@ PWA móvil para valorar a los jugadores de un equipo de liga municipal, al estil
 
 ## Capturas
 
-<!-- TODO capturas: generar las imágenes y guardarlas en docs/screenshots/ con estos nombres. -->
+Capturas en móvil (390 px), generadas con la propia app en modo demo, sin datos reales.
 
-| Login | Perfil | Votar | Partido |
+| Login (oscuro) | Login (claro) | Demo: partido y resultados | Demo: votar a un jugador |
 |:---:|:---:|:---:|:---:|
-| ![Login](docs/screenshots/login.png) | ![Perfil](docs/screenshots/perfil.png) | ![Votar](docs/screenshots/votar.png) | ![Partido](docs/screenshots/partido.png) |
+| <img src="docs/screenshots/login.png" width="220" alt="Login en modo oscuro"> | <img src="docs/screenshots/login-claro.png" width="220" alt="Login en modo claro"> | <img src="docs/screenshots/demo-partido.png" width="220" alt="Demo: partido y resultados"> | <img src="docs/screenshots/votar.png" width="220" alt="Demo: pantalla de voto"> |
 
-| Clasificación | Wrapped | Admin | Demo |
-|:---:|:---:|:---:|:---:|
-| ![Clasificación](docs/screenshots/clasificacion.png) | ![Wrapped](docs/screenshots/wrapped.png) | ![Admin](docs/screenshots/admin.png) | ![Demo](docs/screenshots/demo.png) |
+El tema se elige entre Sistema, Oscuro y Claro. Las pantallas que requieren sesión (inicio, calendario, clasificación, Wrapped, perfil y admin) aún no tienen captura.
 
 ## Stack
 

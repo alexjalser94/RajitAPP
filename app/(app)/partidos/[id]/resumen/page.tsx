@@ -23,12 +23,15 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
   const { data } = await supabase.rpc("match_summary", { p_match: id });
   const s = data as Summary | null;
   if (!s) notFound();
+  const { data: rv } = await supabase.rpc("match_rival", { p_match: id });
+  const rival = (rv as { avg_score: number; tier: string }[] | null)?.[0];
 
   const lines = [
     `RajitAPP · vs ${s.opponent} ${s.goals_for}-${s.goals_against}`,
     ...(["mvp", "dandy", "vaya_dia"] as const).filter((k) => s[k].length).map((k) => `${AWARDS[k]}: ${s[k].join(", ")}`),
     s.best && `⭐ Mejor nota: ${s.best.name} ${Number(s.best.score).toFixed(2)}`,
     s.worst && `📉 Peor nota: ${s.worst.name} ${Number(s.worst.score).toFixed(2)}`,
+    rival && `🆚 Rival: ${rival.tier} (${Number(rival.avg_score).toFixed(2)})`,
     s.top_badge && `${s.top_badge.emoji} Chapa del partido: ${s.top_badge.label} ×${s.top_badge.n}`,
   ].filter((l): l is string => !!l);
 

@@ -15,7 +15,7 @@ export type Rating = {
 export type Awards = { mvp: string; dandy: string; vaya_dia: string };
 
 // Validación de forma; las reglas (quién, cuántos, rango, insignias) las impone submit_ballot.
-export async function submitBallot(matchId: string, ratings: Rating[], awards: Awards): Promise<{ error: string }> {
+export async function submitBallot(matchId: string, ratings: Rating[], awards: Awards, rivalScore: number | null = null): Promise<{ error: string }> {
   const ok =
     typeof matchId === "string" &&
     Array.isArray(ratings) &&
@@ -24,17 +24,23 @@ export async function submitBallot(matchId: string, ratings: Rating[], awards: A
         typeof r.target_id === "string" &&
         (r.kind === "player" || r.kind === "coach") &&
         typeof r.score === "number" &&
+        r.score >= -2 &&
+        r.score <= 10 &&
+        Number.isInteger(r.score * 2) &&
         typeof r.comment === "string" &&
         r.comment.length <= 280,
     ) &&
     ["mvp", "dandy", "vaya_dia"].every((k) => typeof awards?.[k as keyof Awards] === "string");
-  if (!ok) return { error: "Datos del voto inválidos." };
+  const rivalOk =
+    rivalScore === null || (typeof rivalScore === "number" && rivalScore >= 0 && rivalScore <= 10 && Number.isInteger(rivalScore * 2));
+  if (!ok || !rivalOk) return { error: "Datos del voto inválidos." };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("submit_ballot", {
     p_match: matchId,
     p_ratings: ratings.map((r) => ({ ...r, comment: r.comment.trim() || null })),
     p_awards: { mvp: awards.mvp, dandy: awards.dandy, vaya_dia: awards.vaya_dia },
+    p_rival_score: rivalScore,
   });
   if (error) return { error: rpcErrorMessage(error.message) };
   redirect(`/partidos/${matchId}`);
