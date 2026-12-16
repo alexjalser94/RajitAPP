@@ -62,15 +62,16 @@ export default async function PartidosPage() {
       <ul className="flex flex-col gap-3">
         {matches.map((m) => (
           <li key={m.id}>
-            <Link href={`/partidos/${m.id}`} className="card flex min-h-11 items-center justify-between gap-2">
-              <span className="min-w-0">
-                <span className="block font-semibold">
-                  {m.jornada ? `J${m.jornada} · ` : ""}{m.is_home ? "Local" : "Visitante"} vs
-                  <span className="inline-flex items-center gap-1 align-middle">
-                    <TeamCrest name={m.opponent} size={22} />{m.opponent}
-                  </span>
+            <Link href={`/partidos/${m.id}`} className="card flex min-h-11 items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-white p-1 [&_img]:rounded-none">
+                <TeamCrest name={m.opponent} size={40} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs text-muted">
+                  {m.jornada ? `J${m.jornada} · ` : ""}{m.is_home ? "Local" : "Visitante"}
                 </span>
-                <span className="text-sm text-muted">
+                <span className="mt-1 block break-words font-semibold leading-tight">{m.opponent}</span>
+                <span className="mt-1 block text-xs text-muted">
                   {fmtDate(m.played_on)}{m.kickoff ? ` · ${fmtTime(m.kickoff)}` : ""}
                   {m.published && m.finished ? ` · ${VOTING_STATUS_LABEL[votingStatus(m)].toLowerCase()}` : ""}
                 </span>
