@@ -28,7 +28,6 @@ export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublic =
     pathname === "/login" ||
-    pathname === "/demo" ||
     pathname.startsWith("/invite/") ||
     pathname.startsWith("/api/cron/") || // protegido por Bearer CRON_SECRET en el handler
     pathname === "/sw.js" ||
