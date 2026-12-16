@@ -1,6 +1,6 @@
 // Sincroniza public.matches con la web de la liga. Solo servidor (usa la service role key).
 import { createClient } from "@supabase/supabase-js";
-import { fetchTeamHtml, parseCalendar, votingCloses, type WebMatch } from "@/lib/league";
+import { fetchCompetitionHtml, parseCompetitionCalendar, votingCloses, type WebMatch } from "@/lib/league";
 
 const FIELDS = ["played_on", "kickoff", "is_home", "opponent", "goals_for", "goals_against", "finished", "venue"] as const;
 type Row = Record<string, unknown> & { jornada: number };
@@ -20,9 +20,9 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
   if (!url || !key) return fail(500, "falta SUPABASE_SERVICE_ROLE_KEY o NEXT_PUBLIC_SUPABASE_URL en el servidor; no se ha tocado nada");
 
   try {
-    const html = await fetchTeamHtml(0);
+    const html = await fetchCompetitionHtml();
     if (!html.ok) return fail(502, html.error);
-    const cal = parseCalendar(html.data);
+    const cal = parseCompetitionCalendar(html.data);
     if (!cal.ok) return fail(502, cal.error);
 
     const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -49,7 +49,9 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
       const patch: Record<string, unknown> = {};
       for (const k of FIELDS) {
         const dbv = k === "kickoff" ? (row.kickoff as string | null)?.slice(0, 5) : row[k];
-        if (m[k] !== undefined && m[k] !== dbv) patch[k] = m[k];
+        // El rival se compara sin distinguir mayusculas: la web lo escribe en MAYUSCULAS y la BD guarda "Hangover 69".
+        const same = k === "opponent" ? String(m[k]).toLowerCase() === String(dbv).toLowerCase() : m[k] === dbv;
+        if (m[k] !== undefined && !same) patch[k] = m[k];
       }
       if (!Object.keys(patch).length) continue;
       changes.push(`UPDATE ${fmt(m)} [${Object.keys(patch).join(",")}]`);

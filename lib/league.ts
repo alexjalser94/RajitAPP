@@ -1,5 +1,7 @@
 // Calendario y clasificacion de FF Videosistemas (juegosmunicipales.lasrozas.es). Solo servidor.
 export const TEAM_URL = "https://juegosmunicipales.lasrozas.es/es/team/view/9491";
+export const COMPETITION_URL = "https://juegosmunicipales.lasrozas.es/es/competition/view/129540-futbol-7-senior-primera-division-2627/results";
+const COMPETITION_AJAX = "https://juegosmunicipales.lasrozas.es/es/competition/refreshMatchesListAjax/129540";
 const TEAM = "FF VIDEOSISTEMAS";
 const MONTHS: Record<string, number> = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12 };
 
@@ -14,7 +16,7 @@ export type WebMatch = {
   finished: boolean;
   venue?: string;
 };
-export type StandingRow = { pos: number; name: string; pj: number; g: number; e: number; p: number; gf: number; gc: number; dg: number; pts: number; isUs: boolean };
+export type StandingRow = { pos: number; name: string; logoUrl: string | null; pj: number; g: number; e: number; p: number; gf: number; gc: number; dg: number; pts: number; isUs: boolean };
 export type Parsed<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const clean = (s: string) => s.replace(/&amp;/g, "&").replace(/&#0?39;/g, "'").replace(/\s+/g, " ").trim();
@@ -52,6 +54,42 @@ export function parseCalendar(html: string): Parsed<WebMatch[]> {
   return { ok: true, data: out };
 }
 
+// La pagina de la competicion lista TODAS las jornadas de todos los equipos (tarjetas `match-round`); se queda con las de TEAM.
+// Sin marcador (3 spans en scoreboard: gol, separador vacio, gol) = no finalizado. Fecha "18 Oct 26, 14:00".
+export function parseCompetitionCalendar(html: string): Parsed<WebMatch[]> {
+  const cards = html.split(/<div class="match-round(?: inactive)?">/).slice(1);
+  if (cards.length < 5) return { ok: false, error: `solo ${cards.length} tarjetas de partido (minimo 5); la web ha cambiado?` };
+  const out = new Map<number, WebMatch>();
+  for (const [i, c] of cards.entries()) {
+    const names = [...c.matchAll(/match-round-team-name">\s*<span>([^<]+)<\/span>/g)].map((m) => clean(m[1]));
+    if (!names.some((n) => norm(n) === TEAM)) continue;
+    const jornada = +(c.match(/match-round-matchday[^>]*>\s*Jornada\s+(\d+)/i)?.[1] ?? 0);
+    const d = c.match(/info-date">\s*(\d{1,2})\s+(\p{L}+)\.?\s+(\d{2,4}),\s*(\d{1,2}:\d{2})\s*</u);
+    const month = d ? MONTHS[d[2].slice(0, 3).toLowerCase()] : undefined;
+    if (!jornada || names.length !== 2 || !d || !month) return { ok: false, error: `tarjeta ${i + 1} de ${TEAM} incompleta (jornada/equipos/fecha)` };
+    if (out.has(jornada)) return { ok: false, error: `J${jornada}: ${TEAM} aparece en mas de un partido` };
+    const [home, away] = names;
+    const isHome = norm(home) === TEAM;
+    const sb = c.match(/match-round-scoreboard">([\s\S]*?)<\/div>/)?.[1] ?? "";
+    const sc = [...sb.matchAll(/<span[^>]*>\s*(\d*)\s*<\/span>/g)].map((m) => m[1]);
+    const finished = sc.length === 3 && sc[0] !== "" && sc[2] !== "";
+    const venue = c.match(/match-round-venue">([^<]+)</)?.[1];
+    out.set(jornada, {
+      jornada,
+      played_on: `${d[3].length === 2 ? "20" + d[3] : d[3]}-${String(month).padStart(2, "0")}-${d[1].padStart(2, "0")}`,
+      kickoff: d[4].padStart(5, "0"),
+      is_home: isHome,
+      opponent: isHome ? away : home,
+      goals_for: finished ? +sc[isHome ? 0 : 2] : 0,
+      goals_against: finished ? +sc[isHome ? 2 : 0] : 0,
+      finished,
+      venue: venue ? clean(venue) : undefined,
+    });
+  }
+  if (!out.size) return { ok: false, error: `no aparece ${TEAM} en la competicion` };
+  return { ok: true, data: [...out.values()].sort((a, b) => a.jornada - b.jornada) };
+}
+
 // La web solo trae una ventana de posiciones alrededor del equipo (sin enlace a la clasificacion completa en el HTML).
 export function parseStandings(html: string): Parsed<StandingRow[]> {
   const table = html.match(/<table class="standings-table">([\s\S]*?)<\/table>/)?.[1];
@@ -63,19 +101,28 @@ export function parseStandings(html: string): Parsed<StandingRow[]> {
     const n = [...tr.matchAll(/<td>\s*(?:<strong>\s*)?(-?\d+)\s*(?:<\/strong>\s*)?<\/td>/g)].map((m) => +m[1]);
     if (!pos || !name || n.length !== 8) continue; // cabecera u otra fila
     const [pj, g, e, p, gf, gc, dg, pts] = n;
-    rows.push({ pos, name: clean(name), pj, g, e, p, gf, gc, dg, pts, isUs: norm(name) === TEAM });
+    const logo = tr.match(/<img\b[^>]*\bsrc\s*=\s*(["'])(.*?)\1/i)?.[2];
+    let logoUrl: string | null = null;
+    if (logo) {
+      try {
+        logoUrl = new URL(clean(logo).replace(/&amp;/g, "&"), TEAM_URL).toString();
+      } catch {
+        logoUrl = null;
+      }
+    }
+    rows.push({ pos, name: clean(name), logoUrl, pj, g, e, p, gf, gc, dg, pts, isUs: norm(name) === TEAM });
   }
   if (!rows.some((r) => r.isUs)) return { ok: false, error: `no aparece ${TEAM} en la clasificacion` };
   return { ok: true, data: rows };
 }
 
-// revalidate: segundos de cache de Next (paginas); 0 = sin cache (sync). Por defecto 3 intentos, 20 s de timeout.
-export async function fetchTeamHtml(revalidate = 3600, attempts = 3, timeoutMs = 20000): Promise<Parsed<string>> {
+// Fetch con reintentos (reintenta timeouts, errores de red y 5xx).
+async function fetchRetry(url: string, init: RequestInit, attempts: number, timeoutMs: number): Promise<Parsed<Response>> {
   let err = "";
   for (let i = 1; i <= attempts; i++) {
     try {
-      const r = await fetch(TEAM_URL, { signal: AbortSignal.timeout(timeoutMs), ...(revalidate ? { next: { revalidate } } : { cache: "no-store" as const }) });
-      if (r.ok) return { ok: true, data: await r.text() };
+      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      if (r.ok) return { ok: true, data: r };
       err = `HTTP ${r.status}`;
       if (r.status < 500) break;
     } catch (e) {
@@ -83,8 +130,36 @@ export async function fetchTeamHtml(revalidate = 3600, attempts = 3, timeoutMs =
     }
     if (i < attempts) await new Promise((r) => setTimeout(r, 1000 * i));
   }
-  console.error(`[league] fetch ${TEAM_URL}: ${err}`);
+  console.error(`[league] fetch ${url}: ${err}`);
   return { ok: false, error: `no se pudo leer la web de la liga: ${err}` };
+}
+
+// revalidate: segundos de cache de Next (paginas); 0 = sin cache (sync). Por defecto 3 intentos, 20 s de timeout.
+export async function fetchTeamHtml(revalidate = 3600, attempts = 3, timeoutMs = 20000): Promise<Parsed<string>> {
+  const r = await fetchRetry(TEAM_URL, revalidate ? { next: { revalidate } } : { cache: "no-store" }, attempts, timeoutMs);
+  return r.ok ? { ok: true, data: await r.data.text() } : r;
+}
+
+// Pagina de la competicion completa, sin cache: la web pagina de 25 en 25 por AJAX (POST con token CSRF + cookie de la 1a respuesta).
+export async function fetchCompetitionHtml(attempts = 3, timeoutMs = 20000): Promise<Parsed<string>> {
+  const first = await fetchRetry(COMPETITION_URL, { cache: "no-store" }, attempts, timeoutMs);
+  if (!first.ok) return first;
+  let html = await first.data.text();
+  const tokenName = html.match(/'tokenName':\s*'([^']+)'/)?.[1];
+  const tokenHash = html.match(/'tokenHash':\s*'([^']+)'/)?.[1];
+  const pages = Math.max(1, ...[...html.matchAll(/goToCompetitionMatchesPage\((\d+)\)/g)].map((m) => +m[1]));
+  if (pages === 1) return { ok: true, data: html };
+  if (!tokenName || !tokenHash) return { ok: false, error: "la web de la liga ha cambiado: no hay token CSRF para paginar" };
+  const cookie = first.data.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  for (let p = 2; p <= pages; p++) {
+    const body = new URLSearchParams({ [tokenName]: tokenHash, groupsFilter: "", roundsFilter: "-1", matchDaysFilter: "0", orderFilter: "0", dateFilter: "", statusFilter: "", venueFilter: "", page: String(p) });
+    const r = await fetchRetry(COMPETITION_AJAX, { method: "POST", body, cache: "no-store", headers: { cookie, "x-requested-with": "XMLHttpRequest" } }, attempts, timeoutMs);
+    if (!r.ok) return r;
+    const j = (await r.data.json().catch(() => null)) as { matchesContent?: string } | null;
+    if (!j?.matchesContent) return { ok: false, error: `pagina ${p} de la competicion sin contenido; la web ha cambiado?` };
+    html += j.matchesContent;
+  }
+  return { ok: true, data: html };
 }
 
 export async function getStandings(): Promise<StandingRow[] | null> {
