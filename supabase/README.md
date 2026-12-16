@@ -10,6 +10,7 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
 
 - Umbral k = `public.anon_threshold()` (3), en `migrations/0003_rpc.sql`: resultados y comentarios solo con votacion cerrada, >= k recibos, y por objetivo (jugador/DT) >= k ratings; si no, se suprime su fila/comentarios.
 - Avatares (`avatars`): lectura para miembros o la propia carpeta; escritura solo en la propia carpeta y con jugador vinculado. Path traversal probado contra Storage local (2026-12-16): sin escapes de la carpeta propia; repetir al subir de version de Storage.
+- `ratings`, `award_votes` y `month_votes` tienen RLS activado SIN politicas a proposito: ningun rol accede directamente (deny por defecto); solo se leen/escriben via funciones `security definer` (`submit_ballot`, `submit_month_vote`, `stat_rows()` y derivadas). No añadir politicas de select: romperian el anonimato.
 - Tests: `supabase test db` (pgTAP, `tests/voting_test.sql`).
 - Estadisticas (`migrations/0004_stats.sql`): ranking, candidatos y votacion del mes, wrapped y resumen salen de `stat_rows()` (interna), que solo usa partidos con `results_visible()` y jugadores con >= k ratings en ese partido. `month_results` exige votacion cerrada y >= k recibos.
 

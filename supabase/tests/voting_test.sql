@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(67);
+select plan(89);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -119,7 +119,31 @@ select throws_ok(
       {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":7},
       {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":7}]',
     '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
-  'P0001', 'nota invalida: 1 a 10 en pasos de 0.5', 'score 7.3 rechazado');
+  'P0001', 'nota invalida: -2 a 10 en pasos de 0.5', 'score 7.3 rechazado');
+select throws_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":-2.5},
+      {"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
+  'P0001', 'nota invalida: -2 a 10 en pasos de 0.5', 'score -2.5 rechazado');
+select throws_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":10.5},
+      {"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
+  'P0001', 'nota invalida: -2 a 10 en pasos de 0.5', 'score 10.5 rechazado');
+select throws_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":11},
+      {"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
+  'P0001', 'nota invalida: -2 a 10 en pasos de 0.5', 'score 11 rechazado');
 select throws_ok(
   $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
     '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7,"pos_badge":"escopeta"},
@@ -323,6 +347,73 @@ select lives_ok($$select public.open_month_poll((date_trunc('month', current_dat
   'admin abre votacion del mes');
 select throws_ok($$select public.open_month_poll('2026-01-15', now() + interval '2 days')$$,
   'P0001', 'mes invalido', 'mes que no empieza en dia 1 rechazado');
+select lives_ok($$select * from public.my_notifications()$$, 'my_notifications ejecuta');
+select is((select count(*) from public.my_trophies(extract(year from current_date)::int)), 10::bigint,
+  'my_trophies devuelve el catalogo');
+reset role;
+-- Nota -2 y 10 aceptadas por la tabla; -2.5 rechazada.
+select lives_ok($$insert into public.ratings (match_id, target_id, kind, score)
+  values ('c0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000002', 'player', -2)$$, 'tabla acepta -2');
+select lives_ok($$insert into public.ratings (match_id, target_id, kind, score)
+  values ('c0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000002', 'player', 10)$$, 'tabla acepta 10');
+select throws_ok($$insert into public.ratings (match_id, target_id, kind, score)
+  values ('c0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000002', 'player', -2.5)$$,
+  '23514', null, 'tabla rechaza -2.5');
+
+-- Nota del rival (M4: jugaron p1..p4, abierto; sin DT).
+reset role;
+insert into public.matches (id, played_on, opponent, published, voting_closes_at, created_by) values
+  ('c0000000-0000-0000-0000-000000000004', current_date, 'RivalM4', true, now() + interval '1 day', 'b0000000-0000-0000-0000-000000000001');
+insert into public.attendance (match_id, player_id, role)
+select 'c0000000-0000-0000-0000-000000000004', ('b0000000-0000-0000-0000-00000000000' || n)::uuid, 'played' from generate_series(1, 4) n;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000004',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}',
+    -0.5)$$,
+  'P0001', 'nota de rival invalida: 0 a 10 en pasos de 0.5', 'rival -0.5 rechazada');
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000004',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}',
+    10.5)$$,
+  'P0001', 'nota de rival invalida: 0 a 10 en pasos de 0.5', 'rival 10.5 rechazada');
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000004',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}',
+    3.3)$$,
+  'P0001', 'nota de rival invalida: 0 a 10 en pasos de 0.5', 'rival 3.3 rechazada');
+select lives_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000004',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}',
+    0)$$, 'rival 0 aceptado');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select lives_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000004',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}',
+    10)$$, 'rival 10 aceptado');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select lives_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000004',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$, 'voto sin rival sigue funcionando');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select lives_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000004',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000003"}',
+    5.5)$$, 'rival 5.5 aceptado');
+select is((select count(*) from public.match_rival('c0000000-0000-0000-0000-000000000004')), 0::bigint, 'match_rival vacio antes del cierre');
+select throws_ok('select * from public.rival_ratings', '42501', null, 'authenticated sin select en rival_ratings');
+reset role;
+update public.matches set voting_closes_at = now() where id = 'c0000000-0000-0000-0000-000000000004';
+set local role authenticated;
+select results_eq($$select avg_score, tier from public.match_rival('c0000000-0000-0000-0000-000000000004')$$,
+  $$values (5.17::numeric, 'Nuestra Liga'::text)$$, 'match_rival: media y tramo con 3 notas');
+reset role;
+delete from public.rival_ratings where match_id = 'c0000000-0000-0000-0000-000000000004' and score = 10;
+set local role authenticated;
+select is((select count(*) from public.match_rival('c0000000-0000-0000-0000-000000000004')), 0::bigint, 'match_rival vacio bajo umbral (2 notas)');
+
+reset role;
 
 -- anon
 set local role anon;
@@ -335,6 +426,8 @@ select throws_ok($$select * from public.match_results('c0000000-0000-0000-0000-0
   '42501', null, 'anon no ejecuta match_results');
 select throws_ok($$select public.redeem_invite('VALIDCODE1', 'x')$$,
   '42501', null, 'anon no ejecuta redeem_invite');
+select throws_ok($$select * from public.match_rival('c0000000-0000-0000-0000-000000000001')$$, '42501', null, 'anon no ejecuta match_rival');
+select throws_ok($$select * from public.my_trophies(2026)$$, '42501', null, 'anon no ejecuta my_trophies');
 
 select * from finish();
 rollback;
