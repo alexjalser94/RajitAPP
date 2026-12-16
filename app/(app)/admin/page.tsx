@@ -1,24 +1,81 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
-import { MATCH_COLS, fmtDate, isOpen, monthKey, type Match } from "@/lib/matches";
+import { MATCH_COLS, fmtDate, isOpen, monthKey, todayMadrid, type Match } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm } from "../../ui";
-import { createInvite, createMatch, openMonthPoll, resetPassword } from "./actions";
+import { confirmAttendance, createInvite, createMatch, openMonthPoll, resetPassword, reviewSignup } from "./actions";
+
+type Signup = {
+  match_id: string;
+  player_id: string;
+  status: string;
+  players: { display_name: string } | null;
+  matches: { played_on: string; opponent: string } | null;
+};
 
 export default async function AdminPage() {
   const { supabase, player } = await requireMember();
   if (!player.is_admin) notFound();
-  const [{ data: matches }, { data: players }, { data: invites }] = await Promise.all([
+  const [{ data: matches }, { data: players }, { data: invites }, { data: signups }] = await Promise.all([
     supabase.from("matches").select(MATCH_COLS).order("played_on", { ascending: false }).limit(30),
     supabase.from("players").select(PLAYER_COLS).order("display_name"),
-    supabase.from("invites").select("code,expires_at,player_id").is("used_at", null).gt("expires_at", new Date().toISOString()),
+    supabase.from("invites").select("code,expires_at,player_id,is_admin").is("used_at", null).gt("expires_at", new Date().toISOString()),
+    supabase
+      .from("match_signups")
+      .select("match_id,player_id,status,players(display_name),matches(played_on,opponent)")
+      .in("status", ["pending", "approved"])
+      .order("created_at"),
   ]);
   const ps = (players ?? []) as Player[];
+  const today = todayMadrid();
+  const pend = ((signups ?? []) as unknown as Signup[]).filter(
+    (s) => s.status === "pending" || (s.matches && s.matches.played_on <= today),
+  );
 
   return (
     <>
       <h1>Admin</h1>
+
+      {!!pend.length && (
+        <section className="card">
+          <h2 className="mb-2 font-semibold">Pendientes</h2>
+          <ul className="flex flex-col gap-3">
+            {pend.map((s) => (
+              <li key={`${s.match_id}:${s.player_id}`} className="border-b border-line pb-3 last:border-0">
+                <p className="text-sm">
+                  {s.status === "pending" ? `${s.players?.display_name} quiere jugar` : `¿Acudió ${s.players?.display_name}?`}
+                  <span className="text-muted"> · {s.matches && `${fmtDate(s.matches.played_on)} vs ${s.matches.opponent}`}</span>
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {s.status === "pending" ? (
+                    <>
+                      <ActionForm action={reviewSignup.bind(null, s.match_id, s.player_id, true)}>
+                        <button className="btn">Aprobar</button>
+                      </ActionForm>
+                      <ActionForm action={reviewSignup.bind(null, s.match_id, s.player_id, false)}>
+                        <button className="btn-ghost">Rechazar</button>
+                      </ActionForm>
+                    </>
+                  ) : (
+                    <>
+                      <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "played")}>
+                        <button className="btn">Jugó</button>
+                      </ActionForm>
+                      <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "injured_bench")}>
+                        <button className="btn-ghost">Lesionado/banquillo</button>
+                      </ActionForm>
+                      <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "absent")}>
+                        <button className="btn-ghost">No vino</button>
+                      </ActionForm>
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="card">
         <h2 className="mb-3 font-semibold">Nuevo partido</h2>
@@ -78,12 +135,17 @@ export default async function AdminPage() {
               <option key={p.id} value={p.id}>{p.display_name}</option>
             ))}
           </select>
+          <label className="label" htmlFor="inv-role">Rol</label>
+          <select id="inv-role" name="role" className="input">
+            <option value="player">Jugador</option>
+            <option value="admin">Admin</option>
+          </select>
           <button className="btn-ghost">Crear invitación</button>
         </ActionForm>
         {!!invites?.length && (
           <ul className="mt-3 flex flex-col gap-1 text-xs text-muted">
             {invites.map((i) => (
-              <li key={i.code} className="break-all">/invite/{i.code} · caduca {new Date(i.expires_at).toLocaleDateString("es-ES")}</li>
+              <li key={i.code} className="break-all">/invite/{i.code} · {i.is_admin ? "admin" : "jugador"} · caduca {new Date(i.expires_at).toLocaleDateString("es-ES")}</li>
             ))}
           </ul>
         )}

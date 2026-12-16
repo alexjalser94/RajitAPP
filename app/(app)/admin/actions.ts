@@ -5,6 +5,7 @@ import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { rpcErrorMessage } from "@/lib/session";
 import type { ActionState } from "../../ui";
 
 // RLS ya exige is_admin(); esto da un error claro y protege la parte con service_role.
@@ -111,6 +112,38 @@ export async function setVoting(id: string, op: "publish" | "unpublish" | "close
   return { ok: "Hecho." };
 }
 
+export async function reviewSignup(match: string, player: string, approve: boolean): Promise<ActionState> {
+  try {
+    const { supabase } = await admin();
+    const { error } = await supabase.rpc("review_signup", { p_match: match, p_player: player, p_approve: approve });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/admin");
+  return { ok: approve ? "Inscripción aprobada." : "Inscripción rechazada." };
+}
+
+export async function confirmAttendance(
+  match: string,
+  player: string,
+  role: "played" | "injured_bench" | "absent",
+): Promise<ActionState> {
+  try {
+    const { supabase } = await admin();
+    const { error } = await supabase.rpc("confirm_attendance", {
+      p_match: match,
+      p_player: player,
+      p_role: role === "absent" ? null : role,
+    });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/admin");
+  return { ok: "Asistencia confirmada." };
+}
+
 export async function createInvite(_: ActionState, fd: FormData): Promise<ActionState> {
   try {
     const { supabase } = await admin();
@@ -118,6 +151,7 @@ export async function createInvite(_: ActionState, fd: FormData): Promise<Action
     const { error } = await supabase.from("invites").insert({
       code,
       player_id: str(fd, "player") || null,
+      is_admin: str(fd, "role") === "admin",
       expires_at: new Date(Date.now() + 7 * 24 * 3600_000).toISOString(),
     });
     if (error) throw new Error(error.message);

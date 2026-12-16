@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(92);
+select plan(129);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -36,9 +36,9 @@ insert into public.invites (code, player_id, expires_at) values
 insert into storage.objects (bucket_id, name) values
   ('avatars', 'a0000000-0000-0000-0000-000000000001/a.png');
 
--- M3: no publicado, con asistencia de p1.
+-- M3: pasado, no publicado, con asistencia de p1 (0011: los proximos sin publicar si son visibles).
 insert into public.matches (id, played_on, opponent, published, voting_closes_at, created_by) values
-  ('c0000000-0000-0000-0000-000000000003', current_date, 'Secreto', false, now() + interval '1 day', 'b0000000-0000-0000-0000-000000000001');
+  ('c0000000-0000-0000-0000-000000000003', current_date - 1, 'Secreto', false, now() + interval '1 day', 'b0000000-0000-0000-0000-000000000001');
 insert into public.attendance (match_id, player_id, role) values
   ('c0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000001', 'played');
 
@@ -446,6 +446,94 @@ select is((select count(*) from public.my_notifications() where match_id = 'c000
   'rajada: oculta si el partido se despublica');
 reset role;
 
+-- 0011: invitaciones con rol, inscripciones, confirmacion y alineacion congelada.
+-- M6 proximo sin publicar (p3 ya en alineacion); M7 jugado ayer, publicado y abierto (jugaron p1,p2,p4);
+-- p7 y p3 con inscripcion pendiente en M7.
+insert into auth.users (id, email) values
+  ('a0000000-0000-0000-0000-000000000011', 'user11@rajitapp.vercel.app'),
+  ('a0000000-0000-0000-0000-000000000012', 'user12@rajitapp.vercel.app');
+insert into public.invites (code, player_id, expires_at, is_admin) values
+  ('ADMINCODE01', null, now() + interval '1 day', true),
+  ('PLAYERCODE1', null, now() + interval '1 day', false);
+insert into public.matches (id, played_on, opponent, published, voting_closes_at, created_by) values
+  ('c0000000-0000-0000-0000-00000000000b', current_date + 7, 'RivalM6', false, now() + interval '8 days', 'b0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-00000000000c', current_date - 1, 'RivalM7', true, now() + interval '1 day', 'b0000000-0000-0000-0000-000000000001');
+insert into public.attendance (match_id, player_id, role) values
+  ('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000003', 'played'),
+  ('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000001', 'played'), ('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000002', 'played'), ('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000004', 'played');
+insert into public.match_signups (match_id, player_id) values ('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000007'), ('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000003');
+set local role authenticated;
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000011","role":"authenticated"}', true);
+select lives_ok($$select public.redeem_invite('ADMINCODE01', 'U11')$$, 'canje de invitacion admin');
+select is((select is_admin from public.players where user_id = 'a0000000-0000-0000-0000-000000000011'), true,
+  'invitacion admin crea admin');
+select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b')$$, '42501', 'sin permiso', 'perfil incompleto no se apunta');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000012","role":"authenticated"}', true);
+select lives_ok($$select public.redeem_invite('PLAYERCODE1', 'U12')$$, 'canje de invitacion jugador');
+select is((select is_admin from public.players where user_id = 'a0000000-0000-0000-0000-000000000012'), false,
+  'invitacion jugador no crea admin');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select throws_ok($$insert into public.invites (code, expires_at, is_admin) values ('HACKCODE01', now() + interval '1 day', true)$$,
+  '42501', null, 'no admin no crea invitaciones admin');
+select lives_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b')$$, 'miembro se apunta a partido proximo');
+select is((select status from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000b' and player_id = 'b0000000-0000-0000-0000-000000000002'), 'pending',
+  'inscripcion queda pendiente');
+select lives_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b')$$, 'apuntarse dos veces no falla');
+select is((select count(*) from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000b'), 1::bigint, 'inscripcion idempotente');
+select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000c')$$, 'P0001', 'partido no disponible para inscripcion',
+  'no se apunta a partido jugado');
+select throws_ok($$insert into public.match_signups (match_id, player_id) values ('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000002')$$,
+  '42501', null, 'insert directo en match_signups denegado');
+select throws_ok($$update public.match_signups set status = 'approved'$$, '42501', null,
+  'update directo en match_signups denegado');
+select is((select count(*) from public.match_signups where player_id <> 'b0000000-0000-0000-0000-000000000002'), 0::bigint,
+  'miembro solo ve sus inscripciones');
+select throws_ok($$select public.review_signup('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000007', true)$$, '42501', 'sin permiso', 'no admin no revisa');
+select throws_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000007', 'played')$$, '42501', 'sin permiso',
+  'no admin no confirma');
+select is((select count(*) from public.matches where id = 'c0000000-0000-0000-0000-00000000000b'), 1::bigint, 'miembro ve partido proximo sin publicar');
+select is((select count(*) from public.attendance where match_id = 'c0000000-0000-0000-0000-00000000000b'), 0::bigint,
+  'miembro no ve alineacion de partido sin publicar');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b')$$, 'P0001', 'ya estás en la alineación',
+  'quien ya esta en la alineacion no se apunta');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select throws_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000007', 'played')$$, 'P0001', 'inscripción no aprobada',
+  'confirmar no aprobada falla');
+select lives_ok($$select public.review_signup('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000007', true)$$, 'admin aprueba');
+select lives_ok($$select public.review_signup('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000003', true)$$, 'admin aprueba a p3');
+select throws_ok($$select public.review_signup('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000007', false)$$, 'P0001', 'inscripción no pendiente',
+  'solo se revisan pendientes');
+select lives_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000007', 'played')$$, 'admin confirma que jugo');
+select is((select role::text from public.attendance where match_id = 'c0000000-0000-0000-0000-00000000000c' and player_id = 'b0000000-0000-0000-0000-000000000007'), 'played',
+  'confirmar crea fila en attendance');
+select is((select status from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000c' and player_id = 'b0000000-0000-0000-0000-000000000007'), 'attended',
+  'inscripcion pasa a attended');
+select lives_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000003', null)$$, 'admin marca que no vino');
+select is((select status from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000c' and player_id = 'b0000000-0000-0000-0000-000000000003'), 'absent',
+  'inscripcion pasa a absent');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-00000000000c',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7}]', '{}')$$,
+  'P0001', 'no asististe al partido', 'ausente confirmado no vota');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000007","role":"authenticated"}', true);
+select lives_ok($$select public.submit_ballot('c0000000-0000-0000-0000-00000000000c',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$,
+  'jugador confirmado vota');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select throws_ok($$insert into public.attendance (match_id, player_id, role) values ('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000005', 'played')$$,
+  'P0001', 'alineación cerrada: ya hay votos', 'alineacion congelada tras el primer voto');
+select lives_ok($$delete from public.matches where id = 'c0000000-0000-0000-0000-00000000000c'$$, 'borrar partido con recibos funciona');
+select is((select count(*) from public.matches where id = 'c0000000-0000-0000-0000-00000000000c'), 0::bigint, 'partido con recibos borrado');
+reset role;
+select columns_are('public', 'ballots', array['match_id', 'voter_id'], 'ballots sigue sin vinculos con votos');
+
 -- anon
 set local role anon;
 select throws_ok($$select * from public.season_rankings(2026)$$, '42501', null, 'anon no ejecuta season_rankings');
@@ -459,6 +547,10 @@ select throws_ok($$select public.redeem_invite('VALIDCODE1', 'x')$$,
   '42501', null, 'anon no ejecuta redeem_invite');
 select throws_ok($$select * from public.match_rival('c0000000-0000-0000-0000-000000000001')$$, '42501', null, 'anon no ejecuta match_rival');
 select throws_ok($$select * from public.my_trophies(2026)$$, '42501', null, 'anon no ejecuta my_trophies');
+
+select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b')$$, '42501', null, 'anon no ejecuta signup_match');
+select throws_ok($$select public.review_signup('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000002', true)$$, '42501', null, 'anon no ejecuta review_signup');
+select throws_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000002', 'played')$$, '42501', null, 'anon no ejecuta confirm_attendance');
 
 select * from finish();
 rollback;

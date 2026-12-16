@@ -1,23 +1,34 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
-import { MATCH_COLS, ResultsList, Score, fmtDate, isOpen, type Match, type Result } from "@/lib/matches";
+import { MATCH_COLS, ResultsList, Score, fmtDate, isOpen, todayMadrid, type Match, type Result } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
-import { Avatar } from "../../../ui";
+import { ActionForm, Avatar } from "../../../ui";
+import { signupMatch } from "./actions";
 
+
+const SIGNUP_LABEL: Record<string, string> = {
+  pending: "pendiente de aprobación",
+  approved: "aprobada",
+  rejected: "rechazada",
+  attended: "asististe",
+  absent: "no asististe",
+};
 
 export default async function PartidoPage({ params }: PageProps<"/partidos/[id]">) {
   const { id } = await params;
   const { supabase, player } = await requireMember();
   const { data: m } = await supabase.from("matches").select(MATCH_COLS).eq("id", id).maybeSingle<Match>();
-  if (!m || (!m.published && !player.is_admin)) notFound();
+  // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
+  if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
     supabase.rpc("match_comments", { p_match: id }),
     supabase.from("badges").select("key,emoji,label"),
+    supabase.from("match_signups").select("status").eq("match_id", id).eq("player_id", player.id).maybeSingle<{ status: string }>(),
   ]);
   type Att = { player_id: string; role: string; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
@@ -41,6 +52,14 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
           <Link href={`/partidos/${id}/votar`} className="btn mt-3 w-full">Votar</Link>
         )}
         {ballot && <p className="mt-2 text-sm text-accent">Ya has votado ✓</p>}
+
+        {!mine && !m.finished && m.played_on >= todayMadrid() && (signup ? (
+          <p className="mt-2 text-sm text-muted">Inscripción: {SIGNUP_LABEL[signup.status] ?? signup.status}</p>
+        ) : (
+          <ActionForm action={signupMatch.bind(null, id)} className="mt-3">
+            <button className="btn w-full">Apuntarme</button>
+          </ActionForm>
+        ))}
       </section>
 
       <section className="card">

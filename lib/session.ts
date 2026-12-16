@@ -54,6 +54,12 @@ export async function signAvatars(
 }
 
 export function rpcErrorMessage(msg: string) {
+  if (msg.includes("alineación cerrada")) return "La alineación está cerrada: ya hay votos.";
+  if (msg.includes("ya estás en la alineación")) return "Ya estás en la alineación de este partido.";
+  if (msg.includes("no disponible para inscripcion")) return "Este partido ya no admite inscripciones.";
+  if (msg.includes("inscripción no")) return "La inscripción no está en el estado esperado.";
+  if (msg.includes("aún no se ha jugado")) return "El partido aún no se ha jugado.";
+  if (msg.includes("sin permiso")) return "No tienes permiso.";
   if (msg.includes("ya votaste")) return "Ya has votado este partido.";
   if (msg.includes("cerrada")) return "La votación está cerrada.";
   if (msg.includes("partido del mes")) return "Solo vota quien jugó algún partido del mes.";

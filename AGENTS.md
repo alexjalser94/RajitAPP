@@ -61,6 +61,13 @@ supabase test db          # tests pgTAP (supabase/tests/voting_test.sql)
 | 0004_stats | `stat_rows` (interna), `season_rankings`, `month_candidates`, `open_month_poll`, `submit_month_vote`, `month_results`, `season_wrapped`, `match_summary` |
 | 0005 | `month_candidates` exige miembro |
 | 0006 | `synthetic_domain()` = `rajitapp.vercel.app`; actualiza `redeem_invite` y `complete_profile` |
+| 0007 | Calendario en `matches`: `jornada` (única), `kickoff`, `is_home`, `venue`, `finished` |
+| 0008 | Notas de -2 a 10, notificaciones ("rajada", `my_notifications`) y trofeos (`my_trophies`) |
+| 0009 | Nota opcional del rival: `rival_ratings` (sin autor) y `match_rival` (umbral k) |
+| 0010 | La rajada se revalida en cada llamada |
+| 0011 | `invites.is_admin` (rol en la invitación, `redeem_invite` nunca degrada); `match_signups`; `signup_match`, `review_signup`, `confirm_attendance`; miembros ven partidos próximos sin publicar; trigger `attendance_frozen` |
+
+`match_signups` (0011): inscripción del jugador a un partido (`pending` → `approved`/`rejected` por el admin → tras jugarse `attended`/`absent` con `confirm_attendance`, que escribe en `attendance`). Solo lectura directa (propias o admin); escritura solo por RPC. No se relaciona con `ballots` ni votos. Con el primer recibo del partido la alineación (`attendance`) queda congelada.
 
 Posiciones en BD: `POR`, `DFC`, `MC`, `DEL` (las antiguas `LD`, `LI`, `MCD`, `MCO`, `MP`, `ED`, `EI` se muestran agrupadas, ver `lib/positions.ts`).
 
