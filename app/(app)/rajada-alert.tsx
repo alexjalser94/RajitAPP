@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type Notif = { id: string; kind: string; match_id: string; opponent: string; played_on: string };
@@ -9,18 +10,32 @@ type Notif = { id: string; kind: string; match_id: string; opponent: string; pla
 export function RajadaAlert() {
   const [queue, setQueue] = useState<Notif[]>([]);
 
+  const pathname = usePathname();
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = queue.length > 0;
+  }, [queue]);
+
+  // Consulta al montar, al cambiar de ruta y al recuperar visibilidad (sin polling).
+  // Con el modal abierto no se vuelve a consultar: evita duplicados.
   useEffect(() => {
     let alive = true;
-    createClient()
-      .rpc("my_notifications")
-      .then(({ data, error }) => {
-        if (error) console.error("my_notifications:", error.message);
-        else if (alive) setQueue(((data ?? []) as Notif[]).filter((n) => n.kind === "rajada"));
-      });
+    function check() {
+      if (open.current || document.visibilityState !== "visible") return;
+      createClient()
+        .rpc("my_notifications")
+        .then(({ data, error }) => {
+          if (error) console.error("my_notifications:", error.message);
+          else if (alive && !open.current) setQueue(((data ?? []) as Notif[]).filter((n) => n.kind === "rajada"));
+        });
+    }
+    check();
+    document.addEventListener("visibilitychange", check);
     return () => {
       alive = false;
+      document.removeEventListener("visibilitychange", check);
     };
-  }, []);
+  }, [pathname]);
 
   const n = queue[0];
   if (!n) return null;
