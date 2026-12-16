@@ -5,6 +5,7 @@ import { MATCH_COLS, ResultChip, fmtDate, fmtTime, isOpen, seasonSummary, todayM
 import { getStandings } from "@/lib/league";
 import { syncCalendar } from "@/lib/sync-calendar";
 import { Standings } from "./standings";
+import { MatchTabs } from "./match-tabs";
 
 let lastLazy = 0; // por instancia: evita machacar la web si se abre /partidos muchas veces
 
@@ -35,7 +36,17 @@ export default async function PartidosPage() {
     supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
     getStandings(),
   ]);
-  const matches = (data ?? []) as Match[];
+  const allMatches = (data ?? []) as Match[];
+  const dateKey = (m: Match) => `${m.played_on} ${m.kickoff ?? ""}`;
+  const byRecent = (a: Match, b: Match) => dateKey(b).localeCompare(dateKey(a));
+  const latestPlayed = allMatches.filter((m) => m.finished).sort(byRecent)[0];
+  const nextUnplayed = allMatches.filter((m) => !m.finished).sort((a, b) => dateKey(a).localeCompare(dateKey(b)))[0];
+  const featuredIds = new Set([latestPlayed?.id, nextUnplayed?.id]);
+  const matches = [
+    ...(latestPlayed ? [latestPlayed] : []),
+    ...(nextUnplayed ? [nextUnplayed] : []),
+    ...allMatches.filter((m) => !featuredIds.has(m.id)).sort(byRecent),
+  ];
   lazyResultSync(matches);
   const s = seasonSummary(matches);
 
@@ -43,21 +54,24 @@ export default async function PartidosPage() {
     <>
       <h1>Partidos</h1>
       {!matches.length && <p className="text-muted">Aún no hay partidos.</p>}
-      {s.pj > 0 && (
-        <section className="card">
-          <h2 className="mb-2 font-semibold">Temporada</h2>
-          <div className="grid grid-cols-6 gap-1 text-center text-sm">
+      <MatchTabs
+        matches={
+          <>
+            {s.pj > 0 && (
+              <section className="card">
+                <h2 className="mb-2 font-semibold">Temporada</h2>
+                <div className="grid grid-cols-6 gap-1 text-center text-sm">
             {([["PJ", s.pj], ["G", s.g], ["E", s.e], ["P", s.p], ["GF", s.gf], ["GC", s.gc]] as const).map(([k, v]) => (
               <div key={k}><p className="text-muted">{k}</p><p className="font-mono text-lg font-bold">{v}</p></div>
             ))}
-          </div>
-        </section>
-      )}
-      <ul className="flex flex-col gap-3">
-        {matches.map((m) => (
-          <li key={m.id}>
+                </div>
+              </section>
+            )}
+            <ul className="flex flex-col gap-3">
+              {matches.map((m) => (
+                <li key={m.id}>
             <Link href={`/partidos/${m.id}`} className="card flex min-h-11 items-center justify-between gap-2">
-              <span>
+              <span className="min-w-0">
                 <span className="block font-semibold">
                   {m.jornada ? `J${m.jornada} · ` : ""}{m.is_home ? "Local" : "Visitante"} vs {m.opponent}
                 </span>
@@ -67,12 +81,15 @@ export default async function PartidosPage() {
                 </span>
                 {player.is_admin && !m.published && <span className="ml-0 block text-xs text-accent">Sin publicar</span>}
               </span>
-              <ResultChip m={m} />
+              <span className="shrink-0 whitespace-nowrap"><ResultChip m={m} /></span>
             </Link>
-          </li>
-        ))}
-      </ul>
-      <Standings rows={standings} />
+                </li>
+              ))}
+            </ul>
+          </>
+        }
+        standings={<Standings rows={standings} />}
+      />
     </>
   );
 }

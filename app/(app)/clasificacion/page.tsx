@@ -62,7 +62,6 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
       )}
       <div className="flex gap-2">
         <Link href={`/mes/${monthKey()}`} className="btn-ghost flex-1">Jugador del mes</Link>
-        <Link href={`/wrapped/${year}`} className="btn-ghost flex-1">Tu Wrapped</Link>
       </div>
     </>
   );

@@ -62,7 +62,6 @@ export default async function Home() {
       <div className="grid grid-cols-3 gap-2 text-center text-sm">
         <Link href="/clasificacion" className="btn-ghost">Ranking</Link>
         <Link href={`/mes/${monthKey()}`} className="btn-ghost">Mes</Link>
-        <Link href={`/wrapped/${new Date().getFullYear()}`} className="btn-ghost">Wrapped</Link>
       </div>
     </>
   );
