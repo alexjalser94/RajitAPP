@@ -1,0 +1,288 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { AWARDS } from "@/lib/matches";
+import { positionsText } from "@/lib/positions";
+import { Avatar } from "../../../../ui";
+import { submitBallot, type Awards, type Rating } from "./actions";
+
+export type Target = { id: string; name: string; positions: string[]; avatarUrl?: string };
+export type Badge = { key: string; label: string; emoji: string; kind: "positive" | "negative" };
+
+const MARKS = [
+  [1, "Desastre"],
+  [5, "Cumplidor"],
+  [7.5, "Notable"],
+  [10, "Balón de Oro"],
+] as const;
+
+function RatingStep({
+  target,
+  isCoach,
+  badges,
+  voterName,
+  initial,
+  onSave,
+  onBack,
+}: {
+  target: Target;
+  isCoach: boolean;
+  badges: Badge[];
+  voterName?: string;
+  initial?: Rating;
+  onSave: (r: Rating) => void;
+  onBack?: () => void;
+}) {
+  const [score, setScore] = useState(initial?.score ?? 5);
+  const [pos, setPos] = useState(initial?.pos_badge ?? null);
+  const [neg, setNeg] = useState(initial?.neg_badge ?? null);
+  const [comment, setComment] = useState(initial?.comment ?? "");
+
+  return (
+    <div className="flex flex-col gap-5">
+      <header className="flex items-center gap-3">
+        <Avatar url={target.avatarUrl} name={target.name} size={56} square />
+        <div className="min-w-0">
+          <h2 className="truncate text-xl font-bold">
+            {target.name} {isCoach && <span className="text-sm text-muted">(DT)</span>}
+          </h2>
+          <p className="eyebrow text-muted">
+            {isCoach ? "DT" : positionsText(target.positions)}
+            {voterName && <> • Votando como <span className="text-accent">{voterName}</span></>}
+          </p>
+        </div>
+      </header>
+
+      <section className="card">
+        <div className="mb-2 flex items-baseline justify-between">
+          <label htmlFor="score" className="font-semibold">Puntuación del partido</label>
+          <output htmlFor="score" className="text-4xl font-extrabold text-accent">{score.toFixed(1)}</output>
+        </div>
+        <input
+          id="score"
+          type="range"
+          min={1}
+          max={10}
+          step={0.5}
+          value={score}
+          onChange={(e) => setScore(Number(e.target.value))}
+          className="range"
+        />
+        <div className="relative h-8 text-xs text-muted">
+          {MARKS.map(([v, l]) => (
+            <span
+              key={v}
+              className="absolute whitespace-nowrap"
+              style={{ left: `${((v - 1) / 9) * 100}%`, transform: `translateX(-${((v - 1) / 9) * 100}%)` }}
+            >
+              {v} {l}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      {!isCoach && (
+        <section className="card">
+          <h3 className="mb-1 font-semibold">Chapas del partido</h3>
+          <p className="mb-3 text-xs text-muted">Máx. 1 positiva y 1 negativa</p>
+          {(["positive", "negative"] as const).map((kind) => {
+            const [sel, set] = kind === "positive" ? [pos, setPos] : [neg, setNeg];
+            return (
+              <div key={kind} className="mb-3" role="group" aria-label={kind === "positive" ? "Positivas" : "Negativas"}>
+                <p className={`eyebrow mb-2 ${kind === "positive" ? "text-success" : "text-danger"}`}>
+                  {kind === "positive" ? "Positivas" : "Negativas (mala actuación)"}
+                </p>
+                <div className="chip-grid">
+                {badges
+                  .filter((b) => b.kind === kind)
+                  .map((b) => (
+                    <button
+                      key={b.key}
+                      type="button"
+                      className="chip"
+                      aria-pressed={sel === b.key}
+                      onClick={() => set(sel === b.key ? null : b.key)}
+                    >
+                      <span aria-hidden>{b.emoji}</span> {b.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      <section>
+        <label htmlFor="comment" className="label">Comentario (opcional)</label>
+        <textarea
+          id="comment"
+          maxLength={280}
+          rows={3}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          className="input py-3"
+          placeholder="Ej.: Gran partido, cerró bien la banda…"
+        />
+        <p className="text-right text-xs text-muted">{comment.length}/280</p>
+      </section>
+
+      <div className="flex gap-2">
+        {onBack && <button type="button" onClick={onBack} className="btn-ghost">Atrás</button>}
+        <button
+          type="button"
+          className="btn flex-1"
+          onClick={() =>
+            onSave({
+              target_id: target.id,
+              kind: isCoach ? "coach" : "player",
+              score,
+              comment,
+              pos_badge: isCoach ? null : pos,
+              neg_badge: isCoach ? null : neg,
+            })
+          }
+        >
+          Guardar puntuación y comentario
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function VoteFlow({
+  matchId,
+  opponent,
+  players,
+  coach,
+  badges,
+  voterName,
+  onSubmit = (r, a) => submitBallot(matchId, r, a),
+}: {
+  matchId: string;
+  opponent: string;
+  players: Target[];
+  coach: Target | null;
+  badges: Badge[];
+  voterName?: string;
+  // /demo lo sustituye para no escribir en BD.
+  onSubmit?: (ratings: Rating[], awards: Awards) => Promise<{ error?: string } | void>;
+}) {
+  const targets = [...players.map((t) => ({ t, isCoach: false })), ...(coach ? [{ t: coach, isCoach: true }] : [])];
+  const [step, setStep] = useState(0);
+  const [ratings, setRatings] = useState<Record<string, Rating>>({});
+  const [awards, setAwards] = useState<Partial<Awards>>({});
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+
+  if (!players.length) return <p className="card">No hay compañeros que puntuar en este partido.</p>;
+
+  const total = targets.length + 2; // + premios + confirmar
+  const progress = (
+    <p className="text-sm text-muted">
+      vs {opponent} · paso {step + 1} de {total}
+    </p>
+  );
+
+  if (step < targets.length) {
+    const { t, isCoach } = targets[step];
+    const key = `${isCoach ? "c" : "p"}:${t.id}`;
+    return (
+      <>
+        {progress}
+        <RatingStep
+          key={key}
+          target={t}
+          isCoach={isCoach}
+          badges={badges}
+          voterName={voterName}
+          initial={ratings[key]}
+          onBack={step > 0 ? () => setStep(step - 1) : undefined}
+          onSave={(r) => {
+            setRatings((s) => ({ ...s, [key]: r }));
+            setStep(step + 1);
+          }}
+        />
+      </>
+    );
+  }
+
+  const awardsDone = (Object.keys(AWARDS) as (keyof Awards)[]).every((k) => awards[k]);
+
+  if (step === targets.length)
+    return (
+      <>
+        {progress}
+        <h2 className="text-xl font-bold">Premios del partido</h2>
+        {(Object.keys(AWARDS) as (keyof Awards)[]).map((k) => (
+          <section key={k} className="card">
+            <h3 className="mb-2 font-semibold">{AWARDS[k]}</h3>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={AWARDS[k]}>
+              {players.map((p) => (
+                <button key={p.id} type="button" className="chip" aria-pressed={awards[k] === p.id} onClick={() => setAwards((s) => ({ ...s, [k]: p.id }))}>
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setStep(step - 1)} className="btn-ghost">Atrás</button>
+          <button type="button" className="btn flex-1" disabled={!awardsDone} onClick={() => setStep(step + 1)}>
+            Continuar
+          </button>
+        </div>
+      </>
+    );
+
+  const name = (id?: string) => players.find((p) => p.id === id)?.name;
+  const badge = (k: string | null) => badges.find((b) => b.key === k)?.emoji ?? "";
+
+  return (
+    <>
+      {progress}
+      <h2 className="text-xl font-bold">Confirma tu voto</h2>
+      <ul className="card flex flex-col gap-2">
+        {targets.map(({ t, isCoach }, i) => {
+          const r = ratings[`${isCoach ? "c" : "p"}:${t.id}`];
+          return (
+            <li key={t.id + isCoach}>
+              <button type="button" onClick={() => setStep(i)} className="flex min-h-11 w-full items-center justify-between text-left">
+                <span>
+                  {t.name} {isCoach && "(DT)"} {badge(r.pos_badge)} {badge(r.neg_badge)}
+                </span>
+                <span className="font-mono font-bold text-accent">{r.score.toFixed(1)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <ul className="card flex flex-col gap-1 text-sm">
+        {(Object.keys(AWARDS) as (keyof Awards)[]).map((k) => (
+          <li key={k}>
+            {AWARDS[k]}: <strong>{name(awards[k])}</strong>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted">El voto es anónimo y no se puede cambiar después.</p>
+      {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => setStep(step - 1)} className="btn-ghost" disabled={pending}>Atrás</button>
+        <button
+          type="button"
+          className="btn flex-1"
+          disabled={pending}
+          onClick={() =>
+            startTransition(async () => {
+              setError("");
+              const res = await onSubmit(Object.values(ratings), awards as Awards);
+              if (res?.error) setError(res.error);
+            })
+          }
+        >
+          {pending ? "Enviando…" : "Confirmar voto"}
+        </button>
+      </div>
+    </>
+  );
+}

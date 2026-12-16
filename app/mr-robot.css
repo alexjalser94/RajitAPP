@@ -1,0 +1,52 @@
+/* MrRobot 2.0 — canonical semantic CSS tokens. */
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --me-canvas:#0a0a0a;
+  --me-chrome:#0d0d0d;
+  --me-surface:#141413;
+  --me-surface-hover:#1d1d1c;
+  --me-surface-elevated:#262625;
+  --me-text:#ffffff;
+  --me-text-secondary:#c3c2b7;
+  --me-text-muted:#898781;
+  --me-brand:#ffd700;
+  --me-on-brand:#0b0b0b;
+  --me-border:rgba(255,255,255,.10);
+  --me-border-strong:rgba(255,255,255,.18);
+  --me-success-source:#0ca30c;
+  --me-warning-source:#fab219;
+  --me-serious-source:#ec835a;
+  --me-critical-source:#d03b3b;
+  --me-chart-1:#3987e5;
+  --me-chart-2:#d95926;
+  --me-chart-3:#199e70;
+  --me-chart-4:#a27cf2;
+  --me-font-ui:Bahnschrift,"Segoe UI",system-ui,sans-serif;
+  --me-font-mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+  --me-radius:10px;
+  --me-radius-sm:6px;
+  --me-radius-pill:999px;
+  --me-space-1:4px; --me-space-2:8px; --me-space-3:12px;
+  --me-space-4:16px; --me-space-6:24px; --me-space-8:32px;
+  --me-duration-fast:120ms; --me-duration-normal:180ms;
+  --me-focus:0 0 0 2px var(--me-canvas),0 0 0 4px var(--me-brand);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --me-canvas:#f7f7f3;
+  --me-chrome:#ffffff;
+  --me-surface:#ffffff;
+  --me-surface-hover:#f0f0ea;
+  --me-surface-elevated:#e7e7de;
+  --me-text:#171713;
+  --me-text-secondary:#505049;
+  --me-text-muted:#66665f;
+  --me-brand:#ffd700;
+  --me-on-brand:#0b0b0b;
+  --me-border:#ddddd4;
+  --me-border-strong:#c7c7bb;
+  --me-focus:0 0 0 2px var(--me-canvas),0 0 0 4px #625000;
+}
+@media (prefers-reduced-motion:reduce) {
+  :root { --me-duration-fast:0ms; --me-duration-normal:0ms; }
+}

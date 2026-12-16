@@ -1,0 +1,62 @@
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export type Player = {
+  id: string;
+  user_id: string | null;
+  username: string;
+  display_name: string;
+  positions: string[];
+  avatar_path: string | null;
+  profile_completed: boolean;
+  is_admin: boolean;
+  active: boolean;
+};
+
+export const PLAYER_COLS =
+  "id,user_id,username,display_name,positions,avatar_path,profile_completed,is_admin,active";
+
+
+// Una sola consulta por request (React cache).
+export const getSession = cache(async () => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { supabase, user: null, player: null };
+  const { data: player } = await supabase
+    .from("players")
+    .select(PLAYER_COLS)
+    .eq("user_id", user.id)
+    .maybeSingle<Player>();
+  return { supabase, user, player };
+});
+
+export async function requireMember() {
+  const s = await getSession();
+  if (!s.user) redirect("/login");
+  if (!s.player || !s.player.active || !s.player.profile_completed) redirect("/perfil/completar");
+  return { supabase: s.supabase, user: s.user, player: s.player };
+}
+
+// Bucket privado: URLs firmadas de 1h.
+export async function signAvatars(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  paths: (string | null | undefined)[],
+): Promise<Record<string, string>> {
+  const p = [...new Set(paths.filter((x): x is string => !!x))];
+  if (!p.length) return {};
+  const { data } = await supabase.storage.from("avatars").createSignedUrls(p, 3600);
+  return Object.fromEntries(
+    (data ?? []).filter((d) => d.path && d.signedUrl).map((d) => [d.path!, d.signedUrl!]),
+  );
+}
+
+export function rpcErrorMessage(msg: string) {
+  if (msg.includes("ya votaste")) return "Ya has votado este partido.";
+  if (msg.includes("cerrada")) return "La votación está cerrada.";
+  if (msg.includes("partido del mes")) return "Solo vota quien jugó algún partido del mes.";
+  if (msg.includes("no asististe")) return "No estás convocado en este partido.";
+  return msg;
+}

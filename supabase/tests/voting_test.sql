@@ -1,0 +1,340 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(67);
+
+-- Fixtures (como postgres). uN = auth user, pN = jugador.
+insert into auth.users (id, email)
+select ('a0000000-0000-0000-0000-00000000000' || n)::uuid, 'user' || n || '@rajitapp.vercel.app'
+  from generate_series(1, 8) n;
+
+insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed)
+select ('b0000000-0000-0000-0000-00000000000' || n)::uuid, ('a0000000-0000-0000-0000-00000000000' || n)::uuid,
+       'user' || n, 'U' || n, case when n in (6, 8) then '{}' else '{MC}' end::public.player_position[],
+       case when n in (6, 8) then null else 'a0000000-0000-0000-0000-00000000000' || n || '/a.png' end,
+       n not in (6, 8)
+  from generate_series(1, 8) n;
+
+insert into public.matches (id, played_on, opponent, coach_player_id, published, voting_closes_at, created_by) values
+  ('c0000000-0000-0000-0000-000000000001', current_date, 'Rival', 'b0000000-0000-0000-0000-000000000005', true, now() + interval '1 day', 'b0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000002', current_date, 'Rival2', null, true, now() - interval '1 day', 'b0000000-0000-0000-0000-000000000001');
+
+-- M1: jugaron p1,p2,p3,p6 (p6 sin perfil completo); p4 lesionado en banquillo; DT p5; p7 no asistio.
+insert into public.attendance (match_id, player_id, role) values
+  ('c0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'played'),
+  ('c0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000002', 'played'),
+  ('c0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000003', 'played'),
+  ('c0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000006', 'played'),
+  ('c0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000004', 'injured_bench');
+
+-- u9/u10: cuentas sin jugador (canje de invitacion). Avatar de u1 en storage.
+insert into auth.users (id, email) values
+  ('a0000000-0000-0000-0000-000000000009', 'user9@rajitapp.vercel.app'),
+  ('a0000000-0000-0000-0000-000000000010', 'user10@rajitapp.vercel.app');
+insert into public.invites (code, player_id, expires_at) values
+  ('VALIDCODE1', null, now() + interval '1 day'),
+  ('EXPIREDCODE1', null, now() - interval '1 second');
+insert into storage.objects (bucket_id, name) values
+  ('avatars', 'a0000000-0000-0000-0000-000000000001/a.png');
+
+-- M3: no publicado, con asistencia de p1.
+insert into public.matches (id, played_on, opponent, published, voting_closes_at, created_by) values
+  ('c0000000-0000-0000-0000-000000000003', current_date, 'Secreto', false, now() + interval '1 day', 'b0000000-0000-0000-0000-000000000001');
+insert into public.attendance (match_id, player_id, role) values
+  ('c0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000001', 'played');
+
+-- M2: cerrado con solo 2 recibos.
+insert into public.ballots values
+  ('c0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002');
+insert into public.ratings (match_id, target_id, kind, score) values
+  ('c0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000003', 'player', 8);
+
+set local role authenticated;
+
+-- p7: no asistio
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000007","role":"authenticated"}', true);
+select throws_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7}]', '{}')$$,
+  'P0001', 'no asististe al partido', 'no asistente no vota');
+
+-- p1: voto valido y doble voto
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select lives_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7,"pos_badge":"mago","comment":"crack"},
+      {"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":5.5,"neg_badge":"coladero"},
+      {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":6},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":8}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
+  'voto valido aceptado');
+select throws_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":5},
+      {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":6},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":8}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
+  '23505', 'ya votaste', 'doble voto falla');
+
+-- p4: lesionado vota
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select lives_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":8},
+      {"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":6},
+      {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":6},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000001","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
+  'injured_bench puede votar');
+
+-- p2: puntuar al lesionado / autopuntuarse
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select throws_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
+  'P0001', 'debes puntuar una vez a cada jugador que jugo, sin incluirte', 'lesionado no es puntuable');
+select throws_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":10},
+      {"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
+  'P0001', 'debes puntuar una vez a cada jugador que jugo, sin incluirte', 'no autopuntuacion');
+
+-- p3: nota 7.3, insignia de tipo erroneo, luego 7.5 valido
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select throws_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7.3},
+      {"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
+  'P0001', 'nota invalida: 1 a 10 en pasos de 0.5', 'score 7.3 rechazado');
+select throws_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7,"pos_badge":"escopeta"},
+      {"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
+  'P0001', 'pos_badge debe ser positiva', 'insignia de tipo erroneo rechazada');
+select lives_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7.5,"comment":"bien"},
+      {"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000006","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000006"}')$$,
+  'score 7.5 aceptado');
+
+-- p6: jugo pero sin perfil completo
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000006","role":"authenticated"}', true);
+select throws_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001',
+    '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":7},
+      {"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":7}]',
+    '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000003"}')$$,
+  '42501', 'no eres miembro con perfil completo', 'sin profile_completed no vota');
+
+-- Privilegios directos (p1)
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select throws_ok('select * from public.ratings', '42501', null, 'authenticated sin select en ratings');
+select throws_ok('select * from public.award_votes', '42501', null, 'authenticated sin select en award_votes');
+select throws_ok($$update public.players set is_admin = true where username = 'user1'$$, '42501', null,
+  'update de is_admin denegado');
+
+-- Resultados: abierto con 3 recibos => vacio
+select is((select count(*) from public.match_results('c0000000-0000-0000-0000-000000000001')), 0::bigint,
+  'resultados vacios antes del cierre');
+select is((select count(*) from public.match_comments('c0000000-0000-0000-0000-000000000001')), 0::bigint,
+  'comentarios vacios antes del cierre');
+
+reset role;
+update public.matches set voting_closes_at = now() where id = 'c0000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select ok((select count(*) from public.match_results('c0000000-0000-0000-0000-000000000001')) > 0,
+  'resultados visibles tras cierre con 3 recibos');
+select is((select count(*) from public.match_results('c0000000-0000-0000-0000-000000000002')), 0::bigint,
+  'resultados vacios con < 3 recibos');
+
+-- Umbral k=3 por objetivo en M1 (recibos p1,p4,p3): p2 y p6 tienen 3 ratings; p1 y p3 tienen 2.
+select is((select count(*) from public.match_results('c0000000-0000-0000-0000-000000000001')
+            where target_id = 'b0000000-0000-0000-0000-000000000003'), 0::bigint,
+  'objetivo con < 3 ratings suprimido en resultados');
+select is((select count(*) from public.match_results('c0000000-0000-0000-0000-000000000001')
+            where target_id = 'b0000000-0000-0000-0000-000000000002'), 1::bigint,
+  'objetivo con 3 ratings visible en resultados');
+select is((select count(*) from public.match_comments('c0000000-0000-0000-0000-000000000001')
+            where comment = 'bien'), 0::bigint,
+  'comentario a objetivo con < 3 ratings suprimido');
+select is((select count(*) from public.match_comments('c0000000-0000-0000-0000-000000000001')
+            where comment = 'crack'), 1::bigint,
+  'comentario a objetivo con 3 ratings visible');
+
+-- Funciones internas: authenticated no las ejecuta.
+select throws_ok($$select public.results_visible('c0000000-0000-0000-0000-000000000001')$$,
+  '42501', null, 'authenticated no ejecuta results_visible');
+select throws_ok($$select public.check_avatar('x/a.png')$$, '42501', null,
+  'authenticated no ejecuta check_avatar');
+select throws_ok($$select public.anon_threshold()$$, '42501', null,
+  'authenticated no ejecuta anon_threshold');
+
+-- Invitaciones: u9 canjea; u10 reutiliza (falla) y usa una caducada (falla).
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000009","role":"authenticated"}', true);
+select lives_ok($$select public.redeem_invite('VALIDCODE1', 'U9')$$, 'invitacion valida canjeada');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000010","role":"authenticated"}', true);
+select throws_ok($$select public.redeem_invite('VALIDCODE1', 'U10')$$,
+  'P0001', 'invitacion invalida o caducada', 'invitacion reutilizada rechazada');
+select throws_ok($$select public.redeem_invite('EXPIREDCODE1', 'U10')$$,
+  'P0001', 'invitacion invalida o caducada', 'invitacion caducada rechazada');
+
+-- Storage avatars: u10 sin jugador no sube; u9 (jugador, perfil incompleto) sube y ve solo lo suyo.
+select throws_ok(
+  $$insert into storage.objects (bucket_id, name) values ('avatars', 'a0000000-0000-0000-0000-000000000010/a.png')$$,
+  '42501', null, 'sin fila en players no sube avatar');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000009","role":"authenticated"}', true);
+select lives_ok(
+  $$insert into storage.objects (bucket_id, name) values ('avatars', 'a0000000-0000-0000-0000-000000000009/a.png')$$,
+  'jugador sube avatar a su carpeta');
+select is((select count(*) from storage.objects where bucket_id = 'avatars'
+            and name = 'a0000000-0000-0000-0000-000000000009/a.png'), 1::bigint,
+  'perfil incompleto ve su propio avatar');
+select is((select count(*) from storage.objects where bucket_id = 'avatars'
+            and name = 'a0000000-0000-0000-0000-000000000001/a.png'), 0::bigint,
+  'no miembro no ve avatares ajenos');
+
+-- Partido no publicado invisible para miembros no admin (p2); nombre fuera de 1..40.
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select is((select count(*) from public.matches where id = 'c0000000-0000-0000-0000-000000000003'), 0::bigint,
+  'miembro no ve partido no publicado');
+select is((select count(*) from public.attendance where match_id = 'c0000000-0000-0000-0000-000000000003'), 0::bigint,
+  'miembro no ve asistentes de partido no publicado');
+select throws_ok(
+  $$select public.update_profile(repeat('x', 41), '{MC}', 'a0000000-0000-0000-0000-000000000002/a.png')$$,
+  'P0001', 'nombre invalido: 1 a 40 caracteres', 'nombre de 41 caracteres rechazado');
+
+-- Perfil (u8, sin completar)
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000008","role":"authenticated"}', true);
+select throws_ok(
+  $$select public.complete_profile('user8', '{}', 'a0000000-0000-0000-0000-000000000008/a.png')$$,
+  'P0001', 'indica al menos una posicion', 'perfil sin posiciones rechazado');
+select throws_ok(
+  $$select public.complete_profile('user8', '{MC}', 'a0000000-0000-0000-0000-000000000001/a.png')$$,
+  'P0001', 'avatar_path debe estar en tu carpeta', 'avatar de otra carpeta rechazado');
+select throws_ok(
+  $$select public.complete_profile('user1', '{MC}', 'a0000000-0000-0000-0000-000000000008/a.png')$$,
+  'P0001', 'usuario en uso', 'username duplicado rechazado');
+select lives_ok(
+  $$select public.complete_profile('user8', '{MC,DEL}', 'a0000000-0000-0000-0000-000000000008/a.png')$$,
+  'perfil valido completado');
+
+-- 0004 estadisticas. M1 visible (recibos p1,p4,p3): p2 avg 7.33 y MVP; p6 vaya_dia; p1/p3 suprimidos.
+-- M4: cerrado este mes con 3 recibos; p2 6, p6 5, p3 solo 2 ratings (suprimido).
+reset role;
+insert into public.matches (id, played_on, opponent, published, voting_closes_at, created_by) values
+  ('c0000000-0000-0000-0000-000000000004', current_date, 'Rival4', true, now() - interval '1 hour', 'b0000000-0000-0000-0000-000000000001');
+insert into public.ballots values
+  ('c0000000-0000-0000-0000-000000000004', 'b0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000004', 'b0000000-0000-0000-0000-000000000003'),
+  ('c0000000-0000-0000-0000-000000000004', 'b0000000-0000-0000-0000-000000000004');
+insert into public.ratings (match_id, target_id, kind, score)
+select 'c0000000-0000-0000-0000-000000000004', t::uuid, 'player', s
+  from (values ('b0000000-0000-0000-0000-000000000002', 6), ('b0000000-0000-0000-0000-000000000002', 6),
+               ('b0000000-0000-0000-0000-000000000002', 6), ('b0000000-0000-0000-0000-000000000006', 5),
+               ('b0000000-0000-0000-0000-000000000006', 5), ('b0000000-0000-0000-0000-000000000006', 5),
+               ('b0000000-0000-0000-0000-000000000003', 9), ('b0000000-0000-0000-0000-000000000003', 9)) v(t, s);
+insert into public.month_polls (month, closes_at) values (date_trunc('month', current_date)::date, now() + interval '1 day');
+set local role authenticated;
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select is((select avg_score from public.season_rankings(extract(year from current_date)::int)
+            where player_id = 'b0000000-0000-0000-0000-000000000002'), 6.67::numeric,
+  'ranking: media de p2 sobre partidos visibles');
+select is((select mvp from public.season_rankings(extract(year from current_date)::int)
+            where player_id = 'b0000000-0000-0000-0000-000000000002'), 1::bigint, 'ranking: MVP de p2');
+select is((select rated from public.season_rankings(extract(year from current_date)::int)
+            where player_id = 'b0000000-0000-0000-0000-000000000003'), 0::bigint,
+  'ranking: p3 con < 3 ratings no computa');
+select is((select string_agg(display_name, ',' order by avg_top3 desc) from public.month_candidates(current_date)),
+  'U2,U6', 'candidatos del mes: media de mejores partidos, min 2');
+select is((public.match_summary('c0000000-0000-0000-0000-000000000001')->'mvp'), '["U2"]'::jsonb,
+  'resumen: MVP del partido');
+select is(public.match_summary('c0000000-0000-0000-0000-000000000002'), null::jsonb,
+  'resumen nulo con < 3 recibos');
+select is((public.season_wrapped(extract(year from current_date)::int)->>'rated'), '2', 'wrapped: partidos puntuados');
+select is((public.season_wrapped(extract(year from current_date)::int)->'best'->>'opponent'), 'Rival', 'wrapped: mejor partido');
+select throws_ok($$select public.open_month_poll(date_trunc('month', current_date)::date, now() + interval '2 days')$$,
+  '42501', 'solo administradores', 'no admin no abre votacion del mes');
+select throws_ok($$select * from public.stat_rows()$$, '42501', null, 'authenticated no ejecuta stat_rows');
+
+select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000002')$$,
+  'P0001', 'no puedes votarte', 'mes: no votarse a si mismo');
+select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000003')$$,
+  'P0001', 'candidato no valido', 'mes: solo candidatos');
+select lives_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000006')$$,
+  'mes: voto valido');
+select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000006')$$,
+  '23505', 'ya votaste', 'mes: doble voto falla');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000007","role":"authenticated"}', true);
+select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000002')$$,
+  'P0001', 'no asististe a ningun partido del mes', 'mes: no asistente no vota');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select lives_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000002')$$,
+  'mes: p1 vota');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select lives_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000002')$$,
+  'mes: lesionado del mes vota');
+select is((select count(*) from public.month_results(date_trunc('month', current_date)::date)), 0::bigint,
+  'mes: resultados vacios con votacion abierta');
+reset role;
+update public.month_polls set closes_at = now() where month = date_trunc('month', current_date)::date;
+set local role authenticated;
+select is((select votes from public.month_results(date_trunc('month', current_date)::date)
+            where player_id = 'b0000000-0000-0000-0000-000000000002'), 2::bigint,
+  'mes: resultados tras cierre con 3 recibos');
+select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000002')$$,
+  'P0001', 'votacion cerrada', 'mes: votar tras cierre falla');
+
+-- No miembro (p6, perfil incompleto) no ve estadisticas.
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000006","role":"authenticated"}', true);
+select is((select count(*) from public.season_rankings(extract(year from current_date)::int)), 0::bigint,
+  'no miembro: ranking vacio');
+select is(public.season_wrapped(extract(year from current_date)::int, 'b0000000-0000-0000-0000-000000000002'), null::jsonb,
+  'no miembro: wrapped nulo');
+
+-- Admin abre votacion del mes.
+reset role;
+update public.players set is_admin = true where id = 'b0000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select lives_ok($$select public.open_month_poll((date_trunc('month', current_date) + interval '1 month')::date, now() + interval '2 days')$$,
+  'admin abre votacion del mes');
+select throws_ok($$select public.open_month_poll('2026-01-15', now() + interval '2 days')$$,
+  'P0001', 'mes invalido', 'mes que no empieza en dia 1 rechazado');
+
+-- anon
+set local role anon;
+select throws_ok($$select * from public.season_rankings(2026)$$, '42501', null, 'anon no ejecuta season_rankings');
+select throws_ok($$select public.submit_month_vote('2026-01-01', null)$$, '42501', null, 'anon no ejecuta submit_month_vote');
+select throws_ok(
+  $$select public.submit_ballot('c0000000-0000-0000-0000-000000000001', '[]', '{}')$$,
+  '42501', null, 'anon no ejecuta submit_ballot');
+select throws_ok($$select * from public.match_results('c0000000-0000-0000-0000-000000000001')$$,
+  '42501', null, 'anon no ejecuta match_results');
+select throws_ok($$select public.redeem_invite('VALIDCODE1', 'x')$$,
+  '42501', null, 'anon no ejecuta redeem_invite');
+
+select * from finish();
+rollback;

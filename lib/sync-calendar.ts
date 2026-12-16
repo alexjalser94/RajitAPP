@@ -1,0 +1,76 @@
+// Sincroniza public.matches con la web de la liga. Solo servidor (usa la service role key).
+import { createClient } from "@supabase/supabase-js";
+import { fetchTeamHtml, parseCalendar, votingCloses, type WebMatch } from "@/lib/league";
+
+const FIELDS = ["played_on", "kickoff", "is_home", "opponent", "goals_for", "goals_against", "finished", "venue"] as const;
+type Row = Record<string, unknown> & { jornada: number };
+export type SyncResult = { ok: boolean; status: number; error?: string; dry: boolean; changes: string[] };
+
+const fmt = (m: WebMatch) =>
+  `J${m.jornada} ${m.played_on} ${m.kickoff} ${m.is_home ? "L" : "V"} ${m.opponent} ` + (m.finished ? `${m.goals_for}-${m.goals_against}` : "sin jugar");
+
+const madridDate = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
+
+// Reglas: INSERT de jornadas nuevas con published=false; PATCH solo de campos de calendario/resultado; nunca DELETE.
+// today=true: solo actua si hay partido HOY (Madrid) no finished en BD y la web ya trae marcador.
+export async function syncCalendar({ today = false, dry = false } = {}): Promise<SyncResult> {
+  const fail = (status: number, error: string): SyncResult => ({ ok: false, status, error, dry, changes: [] });
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return fail(500, "falta SUPABASE_SERVICE_ROLE_KEY o NEXT_PUBLIC_SUPABASE_URL en el servidor; no se ha tocado nada");
+
+  try {
+    const html = await fetchTeamHtml(0);
+    if (!html.ok) return fail(502, html.error);
+    const cal = parseCalendar(html.data);
+    if (!cal.ok) return fail(502, cal.error);
+
+    const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: dbRows, error: e1 } = await sb.from("matches").select("*").not("jornada", "is", null);
+    if (e1) return fail(500, `leer matches: ${e1.message}`);
+    const rows = new Map((dbRows as Row[]).map((r) => [r.jornada, r]));
+
+    const todayMad = madridDate();
+    let adminId: string | undefined;
+    const changes: string[] = [];
+    for (const m of cal.data) {
+      const row = rows.get(m.jornada);
+      if (today && !(m.played_on === todayMad && m.finished && row && !row.finished)) continue;
+      if (!row) {
+        adminId ??= (await sb.from("players").select("id").eq("is_admin", true).limit(1)).data?.[0]?.id;
+        if (!adminId) return fail(500, "no hay ningun player con is_admin=true para created_by");
+        changes.push(`INSERT ${fmt(m)}`);
+        if (!dry) {
+          const { error } = await sb.from("matches").insert({ ...m, venue: m.venue ?? null, published: false, voting_closes_at: votingCloses(m.played_on), created_by: adminId });
+          if (error) return { ...fail(500, `INSERT J${m.jornada}: ${error.message}`), changes };
+        }
+        continue;
+      }
+      const patch: Record<string, unknown> = {};
+      for (const k of FIELDS) {
+        const dbv = k === "kickoff" ? (row.kickoff as string | null)?.slice(0, 5) : row[k];
+        if (m[k] !== undefined && m[k] !== dbv) patch[k] = m[k];
+      }
+      if (!Object.keys(patch).length) continue;
+      changes.push(`UPDATE ${fmt(m)} [${Object.keys(patch).join(",")}]`);
+      if (!dry) {
+        const { error } = await sb.from("matches").update(patch).eq("jornada", m.jornada);
+        if (error) return { ...fail(500, `UPDATE J${m.jornada}: ${error.message}`), changes };
+      }
+    }
+    if (changes.length && !dry) console.log(`[sync-calendario] ${changes.length} cambios: ${changes.join(" | ")}`);
+    return { ok: true, status: 200, dry, changes };
+  } catch (e) {
+    console.error("[sync-calendario]", e instanceof Error ? e.message : e);
+    return fail(500, e instanceof Error ? e.message : "error inesperado");
+  }
+}
+
+// Handler comun de las rutas /api/cron/*: Bearer CRON_SECRET obligatorio.
+export async function cronResponse(req: Request, today: boolean): Promise<Response> {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const dry = new URL(req.url).searchParams.get("dry") === "1";
+  const r = await syncCalendar({ today, dry });
+  return Response.json(r, { status: r.status });
+}

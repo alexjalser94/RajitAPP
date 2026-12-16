@@ -1,0 +1,73 @@
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
+
+## Proyecto
+
+RajitAPP: PWA móvil en español para que los miembros de un equipo de liga municipal valoren de forma anónima a jugadores y DT tras cada partido (notas 1-10 en pasos de 0,5, insignias, comentarios, premios MVP/Dandy/Vaya día, clasificaciones, jugador del mes, Wrapped). Stack: Next.js 16 (App Router) + React 19 + TypeScript + Tailwind 4 + Supabase (Postgres, Auth, Storage), desplegado en Vercel.
+
+## Comandos
+
+```bash
+npm run dev -- -p 33033   # desarrollo (puerto 33033)
+npm run build             # build de producción
+npm run lint              # ESLint
+npx tsc --noEmit          # tipos
+supabase db push          # aplicar migraciones al proyecto vinculado
+supabase test db          # tests pgTAP (supabase/tests/voting_test.sql)
+```
+
+## Convenciones
+
+- Server Components por defecto; `"use client"` solo cuando haga falta interactividad.
+- `proxy.ts` sustituye a `middleware.ts` (renombrado en Next 16). Delega en `lib/supabase/middleware.ts`.
+- `@supabase/ssr` con `cookies.getAll` / `cookies.setAll`. No usar `get`/`set`/`remove` sueltos. No insertar código entre `createServerClient` y `auth.getUser()`.
+- Login con usuario + contraseña. El email es sintético: `usuario@rajitapp.vercel.app`. `SYNTHETIC_EMAIL_DOMAIN` (`lib/supabase/client.ts`) y `synthetic_domain()` (migración 0006) deben coincidir.
+- Acceso a sesión y jugador: `getSession()` / `requireMember()` en `lib/session.ts`. Los avatares (bucket privado) se sirven con URLs firmadas (`signAvatars`).
+- Texto de interfaz y comentarios en español.
+- Rutas públicas: `/login`, `/demo`, `/invite/*`; el resto exige sesión (ver `proxy.ts`).
+
+## Seguridad y anonimato (NO romper)
+
+- Nunca leer `ratings`, `award_votes` ni `month_votes` directamente (ni con `.from()` ni con service key). Todo pasa por RPCs `security definer` con `set search_path = ''`.
+- Esas tablas no guardan autor ni fecha. `ballots` y `month_ballots` son solo el recibo de que alguien votó; no añadir columnas ni vínculos que los relacionen con un voto.
+- Umbral `anon_threshold()` = 3: resultados y comentarios solo con votación cerrada, al menos 3 recibos y, por objetivo, al menos 3 valoraciones. Estadísticas siempre desde `stat_rows()`.
+- No editar migraciones ya aplicadas: crear una nueva (`0007_...`). Toda función nueva: `security definer`, `search_path = ''`, permisos con `grant execute` explícito (por defecto no hay ejecución para `anon`/`authenticated`).
+- RLS activo en todas las tablas; no conceder permisos directos a `anon`/`authenticated`.
+- `SUPABASE_SERVICE_ROLE_KEY` solo en servidor (Server Actions), jamás con prefijo `NEXT_PUBLIC_`. No commitear `.env.local`, claves, URLs de proyecto ni códigos de invitación reales.
+- `bootstrap_admin.sql` no es migración: se ejecuta una vez a mano.
+
+## Mapa de la BD (`supabase/migrations/`)
+
+| Migración | Contenido |
+|---|---|
+| 0001_schema | Tablas `players`, `invites`, `matches`, `attendance`, `ballots`, `badges` (catálogo), `ratings`, `award_votes`, `month_polls`, `month_ballots`, `month_votes`; trigger de insignias |
+| 0002_security | RLS, revocación de permisos, `me()`, `is_member()`, `is_admin()`, bucket `avatars` y sus políticas |
+| 0003_rpc | `submit_ballot`, `anon_threshold`, `results_visible`, `match_results`, `match_comments`, `redeem_invite`, `check_profile`, `check_avatar`, `complete_profile`, `update_profile` |
+| 0004_stats | `stat_rows` (interna), `season_rankings`, `month_candidates`, `open_month_poll`, `submit_month_vote`, `month_results`, `season_wrapped`, `match_summary` |
+| 0005 | `month_candidates` exige miembro |
+| 0006 | `synthetic_domain()` = `rajitapp.vercel.app`; actualiza `redeem_invite` y `complete_profile` |
+
+Posiciones en BD: `POR`, `DFC`, `MC`, `DEL` (las antiguas `LD`, `LI`, `MCD`, `MCO`, `MP`, `ED`, `EI` se muestran agrupadas, ver `lib/positions.ts`).
+
+## Antes de dar algo por hecho
+
+1. `npm run build` sin errores.
+2. `npx tsc --noEmit` sin errores.
+3. `npm run lint` limpio.
+4. Si tocaste SQL: migración nueva (no editar las aplicadas) y `supabase test db` en verde; añadir casos a `supabase/tests/voting_test.sql` si cambia el anonimato o los permisos.
+5. Revisar que ningún cambio lee votos directamente ni filtra datos por debajo del umbral.
