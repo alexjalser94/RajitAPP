@@ -108,12 +108,12 @@ export function ShareButton({ title, text, className = "btn w-full" }: { title: 
   );
 }
 
-/** Mark amarillo MrRobot + wordmark de texto RajitAPP. */
+/** Balón de RajitAPP (public/rajit-logo.svg) + wordmark de texto. */
 export function Brand({ size = 32, className = "" }: { size?: number; className?: string }) {
   return (
     <span className={`inline-flex items-center gap-3 ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- SVG estático de public/ */}
-      <img src="/mrrobot-mark-yellow.svg" alt="" width={size} height={size} />
+      <img src="/rajit-logo.svg" alt="" width={size} height={size} />
       <span className="font-heading font-bold leading-none" style={{ fontSize: Math.max(20, size * 0.4) }}>
         Rajit<span className="font-light">APP</span>
       </span>

@@ -1,0 +1,38 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { signInWithUsername } from "@/lib/supabase/client";
+
+export function LoginForm() {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setPending(true);
+    setError("");
+    const { error } = await signInWithUsername(String(f.get("username")), String(f.get("password")));
+    setPending(false);
+    if (error) return setError("Usuario o contraseña incorrectos.");
+    router.replace("/");
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="card flex flex-col gap-4">
+      <div>
+        <label htmlFor="username" className="label">Usuario</label>
+        <input id="username" name="username" required autoComplete="username" autoCapitalize="none" className="input" />
+      </div>
+      <div>
+        <label htmlFor="password" className="label">Contraseña</label>
+        <input id="password" name="password" type="password" required autoComplete="current-password" className="input" />
+      </div>
+      {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
+      <button className="btn" disabled={pending}>{pending ? "Entrando…" : "Entrar"}</button>
+    </form>
+  );
+}
