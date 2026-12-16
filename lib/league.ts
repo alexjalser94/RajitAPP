@@ -69,26 +69,26 @@ export function parseStandings(html: string): Parsed<StandingRow[]> {
   return { ok: true, data: rows };
 }
 
-// revalidate: segundos de cache de Next (paginas); 0 = sin cache (sync). 3 intentos, 20 s de timeout.
-export async function fetchTeamHtml(revalidate = 3600): Promise<Parsed<string>> {
+// revalidate: segundos de cache de Next (paginas); 0 = sin cache (sync). Por defecto 3 intentos, 20 s de timeout.
+export async function fetchTeamHtml(revalidate = 3600, attempts = 3, timeoutMs = 20000): Promise<Parsed<string>> {
   let err = "";
-  for (let i = 1; i <= 3; i++) {
+  for (let i = 1; i <= attempts; i++) {
     try {
-      const r = await fetch(TEAM_URL, { signal: AbortSignal.timeout(20000), ...(revalidate ? { next: { revalidate } } : { cache: "no-store" as const }) });
+      const r = await fetch(TEAM_URL, { signal: AbortSignal.timeout(timeoutMs), ...(revalidate ? { next: { revalidate } } : { cache: "no-store" as const }) });
       if (r.ok) return { ok: true, data: await r.text() };
       err = `HTTP ${r.status}`;
       if (r.status < 500) break;
     } catch (e) {
       err = e instanceof Error ? e.message : String(e);
     }
-    if (i < 3) await new Promise((r) => setTimeout(r, 1000 * i));
+    if (i < attempts) await new Promise((r) => setTimeout(r, 1000 * i));
   }
   console.error(`[league] fetch ${TEAM_URL}: ${err}`);
   return { ok: false, error: `no se pudo leer la web de la liga: ${err}` };
 }
 
 export async function getStandings(): Promise<StandingRow[] | null> {
-  const h = await fetchTeamHtml();
+  const h = await fetchTeamHtml(3600, 1, 5000); // ruta de usuario: no bloquear la pagina
   if (!h.ok) return null;
   const s = parseStandings(h.data);
   if (!s.ok) console.error(`[league] standings: ${s.error}`);

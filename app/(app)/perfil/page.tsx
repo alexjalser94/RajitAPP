@@ -7,8 +7,10 @@ type Trophy = { key: string; label: string; emoji: string; descripcion: string; 
 
 export default async function PerfilPage() {
   const { supabase, user, player } = await requireMember();
-  const { data: trophies } = await supabase.rpc("my_trophies", { p_year: new Date().getFullYear() });
-  const urls = await signAvatars(supabase, [player.avatar_path]);
+  const [{ data: trophies }, urls] = await Promise.all([
+    supabase.rpc("my_trophies", { p_year: new Date().getFullYear() }),
+    signAvatars(supabase, [player.avatar_path]),
+  ]);
   return (
     <>
       <h1>Mi perfil</h1>
