@@ -47,7 +47,7 @@ export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
 export function Score({ m }: { m: Pick<Match, "goals_for" | "goals_against"> }) {
   const color = m.goals_for > m.goals_against ? "text-success" : m.goals_for < m.goals_against ? "text-danger" : "text-muted";
   return (
-    <span className={`font-mono text-2xl font-bold ${color}`}>
+    <span className={`shrink-0 whitespace-nowrap font-mono text-2xl font-bold ${color}`}>
       {m.goals_for} - {m.goals_against}
     </span>
   );
