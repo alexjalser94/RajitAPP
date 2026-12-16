@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(88);
+select plan(92);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -413,6 +413,37 @@ delete from public.rival_ratings where match_id = 'c0000000-0000-0000-0000-00000
 set local role authenticated;
 select is((select count(*) from public.match_rival('c0000000-0000-0000-0000-000000000009')), 0::bigint, 'match_rival vacio bajo umbral (2 notas)');
 
+reset role;
+
+-- Rajada: la notificacion guardada se revalida (partido reabierto/despublicado => no se devuelve).
+reset role;
+insert into public.matches (id, played_on, opponent, published, voting_closes_at, created_by) values
+  ('c0000000-0000-0000-0000-00000000000a', current_date, 'RivalM5', true, now() - interval '1 hour', 'b0000000-0000-0000-0000-000000000001');
+insert into public.attendance (match_id, player_id, role)
+select 'c0000000-0000-0000-0000-00000000000a', ('b0000000-0000-0000-0000-00000000000' || n)::uuid, 'played' from generate_series(1, 3) n;
+insert into public.ballots (match_id, voter_id)
+select 'c0000000-0000-0000-0000-00000000000a', ('b0000000-0000-0000-0000-00000000000' || n)::uuid from generate_series(1, 3) n;
+insert into public.ratings (match_id, target_id, kind, score)
+select 'c0000000-0000-0000-0000-00000000000a', 'b0000000-0000-0000-0000-000000000001', 'player', -2 from generate_series(1, 3);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select is((select count(*) from public.my_notifications() where match_id = 'c0000000-0000-0000-0000-00000000000a'), 1::bigint,
+  'rajada: notificacion con resultados visibles');
+reset role;
+update public.matches set voting_closes_at = now() + interval '1 day' where id = 'c0000000-0000-0000-0000-00000000000a';
+set local role authenticated;
+select is((select count(*) from public.my_notifications() where match_id = 'c0000000-0000-0000-0000-00000000000a'), 0::bigint,
+  'rajada: oculta si el partido se reabre');
+reset role;
+update public.matches set voting_closes_at = now() - interval '1 hour' where id = 'c0000000-0000-0000-0000-00000000000a';
+set local role authenticated;
+select is((select count(*) from public.my_notifications() where match_id = 'c0000000-0000-0000-0000-00000000000a'), 1::bigint,
+  'rajada: vuelve al cerrarse de nuevo');
+reset role;
+update public.matches set published = false where id = 'c0000000-0000-0000-0000-00000000000a';
+set local role authenticated;
+select is((select count(*) from public.my_notifications() where match_id = 'c0000000-0000-0000-0000-00000000000a'), 0::bigint,
+  'rajada: oculta si el partido se despublica');
 reset role;
 
 -- anon
