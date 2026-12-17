@@ -33,6 +33,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
   const rows = ((data ?? []) as Row[])
     .filter((r) => (tab === "medias" ? r.avg_score != null : value(r) > 0))
     .sort((a, b) => value(b) - value(a) || a.display_name.localeCompare(b.display_name));
+  const top = Math.max(1, ...rows.map(value));
   const urls = await signAvatars(supabase, rows.map((r) => r.avatar_path));
 
   return (
@@ -48,16 +49,27 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
       {!rows.length ? (
         <p className="card text-sm text-muted">Aún no hay datos visibles esta temporada.</p>
       ) : (
-        <ol className="card flex flex-col gap-2">
-          {rows.map((r, i) => (
-            <li key={r.player_id} className={`flex items-center gap-3 ${r.player_id === player.id ? "font-semibold text-accent" : ""}`}>
-              <span className="w-6 text-right font-mono text-muted">{i + 1}</span>
-              <Avatar url={urls[r.avatar_path ?? ""]} name={r.display_name} size={32} />
-              <span className="flex-1">{r.display_name}</span>
-              <span className="text-xs text-muted">{r.played} PJ</span>
-              <span className="w-12 text-right font-mono font-bold">{fmt(r)}</span>
-            </li>
-          ))}
+        <ol className="card flex flex-col gap-1">
+          {rows.map((r, i) => {
+            const me = r.player_id === player.id;
+            const medal = i < 3 ? ["🥇", "🥈", "🥉"][i] : null;
+            return (
+              <li key={r.player_id} className={`row rounded-xl px-2 py-2 ${me ? "bg-[var(--brand-tint)] font-semibold text-accent" : ""}`}>
+                <div className="flex items-center gap-3">
+                  <span className={`w-6 text-center font-mono ${medal ? "text-lg" : "text-muted"}`} aria-label={`Puesto ${i + 1}`}>{medal ?? i + 1}</span>
+                  <Avatar url={urls[r.avatar_path ?? ""]} name={r.display_name} size={i < 3 ? 40 : 32} />
+                  <span className="min-w-0 flex-1 truncate">{r.display_name}{me ? " (tú)" : ""}</span>
+                  <span className="text-xs text-muted">{r.played} PJ</span>
+                  <span className={`w-12 text-right font-mono font-extrabold ${i < 3 ? "text-xl" : ""}`}>{fmt(r)}</span>
+                </div>
+                {tab !== "medias" && (
+                  <div className="bar mt-2" aria-hidden>
+                    <i style={{ transform: `scaleX(${value(r) / top})` }} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ol>
       )}
       <div className="flex gap-2">

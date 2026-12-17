@@ -70,22 +70,31 @@ function AdminSignupBadge({ initialCount, path }: { initialCount: number; path: 
   return (
     <>
       <span className="sr-only">, {count} {count === 1 ? "solicitud pendiente" : "solicitudes pendientes"}</span>
-      <span aria-hidden className="absolute -right-3 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c92724] px-1 text-[10px] font-bold leading-none text-white">
+      <span aria-hidden className="absolute -right-3 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-xs font-bold leading-none text-white">
         {count > 99 ? "99+" : count}
       </span>
     </>
   );
 }
 
+const ICONS = {
+  home: <path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6" />,
+  ball: <><circle cx="12" cy="12" r="9" /><path d="M12 8l4 3-1.5 4.5h-5L8 11z" /></>,
+  chart: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  trophy: <path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4v1a4 4 0 004 4M16 6h4v1a4 4 0 01-4 4M12 14v4M8 20h8" />,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0116 0" /></>,
+  gear: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></>,
+};
+
 export function TabBar({ isAdmin, pendingSignups = 0 }: { isAdmin: boolean; pendingSignups?: number }) {
   const path = usePathname();
   const tabs = [
-    { href: "/", label: "Inicio", icon: "🏠" },
-    { href: "/partidos", label: "Partidos", icon: "⚽" },
-    { href: "/liga", label: "Liga", icon: "📊" },
-    { href: "/clasificacion", label: "Ranking", icon: "🏆" },
-    { href: "/perfil", label: "Perfil", icon: "👤" },
-    ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: "⚙️" }] : []),
+    { href: "/", label: "Inicio", icon: ICONS.home },
+    { href: "/partidos", label: "Partidos", icon: ICONS.ball },
+    { href: "/liga", label: "Liga", icon: ICONS.chart },
+    { href: "/clasificacion", label: "Ranking", icon: ICONS.trophy },
+    { href: "/perfil", label: "Perfil", icon: ICONS.user },
+    ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: ICONS.gear }] : []),
   ];
   return (
     <nav
@@ -102,7 +111,7 @@ export function TabBar({ isAdmin, pendingSignups = 0 }: { isAdmin: boolean; pend
             className="tab"
           >
             <span className="relative">
-              <span aria-hidden className="tab-icon inline-block">{t.icon}</span>
+              <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="tab-icon">{t.icon}</svg>
               {t.href === "/admin" && <AdminSignupBadge key={pendingSignups} initialCount={pendingSignups} path={path} />}
             </span>
             <span>{t.label}</span>
@@ -144,13 +153,19 @@ export function Avatar({ url, name, size = 40, square = false }: { url?: string;
 }
 
 export function ShareButton({ title, text, className = "btn w-full" }: { title: string; text: string; className?: string }) {
+  const [toast, setToast] = useState(false);
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [toast]);
   async function share() {
     const url = location.href;
     if (navigator.share) {
       await navigator.share({ title, text, url }).catch(() => {});
     } else {
       await navigator.clipboard?.writeText(`${text}\n${url}`).catch(() => {});
-      alert("Copiado al portapapeles.");
+      setToast(true);
     }
   }
   return (

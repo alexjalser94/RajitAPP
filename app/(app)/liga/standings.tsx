@@ -7,26 +7,26 @@ export function Standings({ rows }: { rows: StandingRow[] | null }) {
     <section className="card">
       {rows ? (
         <div className="w-full min-w-0">
-          <table className="w-full table-fixed text-[10px] tabular-nums sm:text-xs">
+          <table className="w-full table-fixed text-xs tabular-nums">
             <thead className="text-muted">
               <tr className="text-right">
                 <th className="w-4 text-left">#</th>
                 <th className="text-left">Equipo</th>
-                {["PJ", "G", "E", "P", "GF", "GC", "DG", "Pts"].map((h) => <th key={h} className="w-5 px-0 sm:w-6">{h}</th>)}
+                {["PJ", "G", "E", "P", "GF", "GC", "DG", "Pts"].map((h) => <th key={h} className="w-6 px-0">{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.pos} className={`border-t border-line text-right ${r.isUs ? "font-bold text-accent" : ""}`}>
-                  <td className="py-1 pr-0 text-left">{r.pos}</td>
-                  <td className="min-w-0 py-1 pl-0 text-left">
+                <tr key={r.pos} className={`row border-t border-line text-right ${r.isUs ? "bg-[var(--brand-tint)] font-bold text-accent" : ""}`}>
+                  <td className="py-2 pr-0 text-left">{r.pos}</td>
+                  <td className="min-w-0 py-2 pl-0 text-left">
                     <span className="inline-flex min-w-0 max-w-full items-center gap-1">
                       <TeamCrest name={r.name} size={18} />
                       <span className="min-w-0 truncate" title={r.name}>{r.name}</span>
                     </span>
                   </td>
-                  <td className="px-0 py-1">{r.pj}</td><td className="px-0 py-1">{r.g}</td><td className="px-0 py-1">{r.e}</td><td className="px-0 py-1">{r.p}</td>
-                  <td className="px-0 py-1">{r.gf}</td><td className="px-0 py-1">{r.gc}</td><td className="px-0 py-1">{r.dg}</td><td className="px-0 py-1">{r.pts}</td>
+                  <td className="px-0 py-2">{r.pj}</td><td className="px-0 py-2">{r.g}</td><td className="px-0 py-2">{r.e}</td><td className="px-0 py-2">{r.p}</td>
+                  <td className="px-0 py-2">{r.gf}</td><td className="px-0 py-2">{r.gc}</td><td className="px-0 py-2">{r.dg}</td><td className="px-0 py-2 font-extrabold">{r.pts}</td>
                 </tr>
               ))}
             </tbody>
@@ -35,7 +35,7 @@ export function Standings({ rows }: { rows: StandingRow[] | null }) {
       ) : (
         <p role="status" className="text-sm text-muted">No se pudo cargar la clasificación completa. Inténtalo más tarde o consúltala en la web oficial.</p>
       )}
-      <Link href={`${COMPETITION_URL}#standings`} target="_blank" rel="noreferrer" className="mt-3 block text-sm text-accent">
+      <Link href={`${COMPETITION_URL}#standings`} target="_blank" rel="noreferrer" className="mt-3 flex min-h-11 items-center text-sm text-accent underline-offset-2 hover:underline">
         Ver clasificación oficial
       </Link>
     </section>

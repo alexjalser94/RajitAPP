@@ -4,7 +4,7 @@ import { Brand, TabBar } from "../ui";
 import { ThemeToggle } from "../theme-toggle";
 import { RajadaAlert } from "./rajada-alert";
 
-// El layout es estático: la sesión (cookies) se lee dentro de Suspense para no bloquear la navegación.
+// La sesión depende de cookies (dinámica): se lee dentro de Suspense para que el layout no bloquee la navegación.
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>

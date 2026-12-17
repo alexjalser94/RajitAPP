@@ -63,7 +63,7 @@ export default async function PartidosPage() {
         {matches.map((m) => (
           <li key={m.id}>
             <Link href={`/partidos/${m.id}`} className="card flex min-h-11 items-center gap-3">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-white p-1 [&_img]:rounded-none">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-sunken p-1 [&_img]:rounded-none">
                 <TeamCrest name={m.opponent} size={40} />
               </span>
               <span className="min-w-0 flex-1">

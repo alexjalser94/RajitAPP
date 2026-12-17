@@ -1,7 +1,6 @@
 import { cacheLife } from "next/cache";
 
 // Calendario y clasificacion de FF Videosistemas (juegosmunicipales.lasrozas.es). Solo servidor.
-export const TEAM_URL = "https://juegosmunicipales.lasrozas.es/es/team/view/9491";
 export const COMPETITION_URL = "https://juegosmunicipales.lasrozas.es/es/competition/view/129540-futbol-7-senior-primera-division-2627/results";
 const COMPETITION_AJAX = "https://juegosmunicipales.lasrozas.es/es/competition/refreshMatchesListAjax/129540";
 const TEAM = "FF VIDEOSISTEMAS";
@@ -23,38 +22,6 @@ export type Parsed<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const clean = (s: string) => s.replace(/&amp;/g, "&").replace(/&#0?39;/g, "'").replace(/\s+/g, " ").trim();
 const norm = (s: string) => clean(s).toUpperCase();
-
-export function parseCalendar(html: string): Parsed<WebMatch[]> {
-  const cards = html.split(/<div class="matches-card[ "]/).slice(1).filter((c) => c.includes("matches-card-subtitle"));
-  if (cards.length < 5) return { ok: false, error: `solo ${cards.length} tarjetas de partido (minimo 5); la web ha cambiado?` };
-  const out: WebMatch[] = [];
-  for (const [i, c] of cards.entries()) {
-    const jornada = +(c.match(/matches-card-subtitle">\s*Jornada\s+(\d+)/i)?.[1] ?? 0);
-    const teams = [...c.matchAll(/matches-card-header-teams-info-text">\s*<span>([^<]+)<\/span>/g)].map((m) => clean(m[1]));
-    const d = c.match(/fa-calendar"><\/i>\s*<span>[^,<]*,\s*(\d{1,2})\s+(\p{L}+)\.?\s+(\d{4}),\s*(\d{1,2}:\d{2})\s*<\/span>/u);
-    const month = d ? MONTHS[d[2].slice(0, 3).toLowerCase()] : undefined;
-    if (!jornada || teams.length !== 2 || !d || !month) return { ok: false, error: `tarjeta ${i + 1} incompleta (jornada/equipos/fecha)` };
-    const [home, away] = teams;
-    const isHome = norm(home) === TEAM;
-    if (!isHome && norm(away) !== TEAM) return { ok: false, error: `tarjeta ${i + 1} (J${jornada}): no aparece ${TEAM}` };
-    const sb = c.match(/matches-card-header-scoreboard">([\s\S]*?)<\/div>/)?.[1] ?? "";
-    const sc = [...sb.matchAll(/<span>\s*(\d+)\s*<\/span>/g)].map((m) => +m[1]);
-    const finished = sc.length === 2;
-    const venue = c.match(/fa-building"><\/i>\s*<span>([^<]+)<\/span>/)?.[1];
-    out.push({
-      jornada,
-      played_on: `${d[3]}-${String(month).padStart(2, "0")}-${d[1].padStart(2, "0")}`,
-      kickoff: d[4].padStart(5, "0"),
-      is_home: isHome,
-      opponent: isHome ? away : home,
-      goals_for: finished ? sc[isHome ? 0 : 1] : 0,
-      goals_against: finished ? sc[isHome ? 1 : 0] : 0,
-      finished,
-      venue: venue ? clean(venue) : undefined,
-    });
-  }
-  return { ok: true, data: out };
-}
 
 // La pagina de la competicion lista TODAS las jornadas de todos los equipos (tarjetas `match-round`); se queda con las de TEAM.
 // Sin marcador (3 spans en scoreboard: gol, separador vacio, gol) = no finalizado. Fecha "18 Oct 26, 14:00".
@@ -128,12 +95,6 @@ async function fetchRetry(url: string, init: RequestInit, attempts: number, time
   }
   console.error(`[league] fetch ${url}: ${err}`);
   return { ok: false, error: `no se pudo leer la web de la liga: ${err}` };
-}
-
-// revalidate: segundos de cache de Next (paginas); 0 = sin cache (sync). Por defecto 3 intentos, 20 s de timeout.
-export async function fetchTeamHtml(revalidate = 3600, attempts = 3, timeoutMs = 20000): Promise<Parsed<string>> {
-  const r = await fetchRetry(TEAM_URL, revalidate ? { next: { revalidate } } : { cache: "no-store" }, attempts, timeoutMs);
-  return r.ok ? { ok: true, data: await r.data.text() } : r;
 }
 
 // Pagina de la competicion completa, sin cache: la web pagina de 25 en 25 por AJAX (POST con token CSRF + cookie de la 1a respuesta).

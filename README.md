@@ -16,7 +16,7 @@ PWA móvil para valorar a los jugadores de un equipo de liga municipal, al estil
 - **Resumen de partido** y resultados (medias, premios, comentarios) cuando la votación se cierra.
 - **Perfil** con posiciones (Portero, Defensa, Medio, Delantero) y **foto obligatoria**.
 - **Registro por invitación**: nadie entra sin un código.
-- **Panel de administración**: crear y editar partidos, asistencia (jugó / lesionado en banquillo), publicar, cerrar o ampliar la votación, generar invitaciones, cambiar su propia contraseña y abrir la votación del mes.
+- **Panel de administración**: crear y editar partidos, asistencia (jugó / lesionado en banquillo), publicar, cerrar o ampliar la votación, generar invitaciones (rol admin o jugador), aprobar inscripciones y confirmar asistencia (jugador, DT o espectador), cambiar su propia contraseña y abrir la votación del mes.
 - **PWA instalable** en iOS y Android.
 
 ## Capturas
@@ -34,7 +34,7 @@ El tema se elige entre Sistema, Oscuro y Claro. Las pantallas que requieren sesi
 - [Next.js](https://nextjs.org) 16 (App Router, Server Components, Server Actions) y React 19
 - TypeScript y Tailwind CSS 4
 - [Supabase](https://supabase.com): Postgres, Auth, Storage (`@supabase/ssr` y `@supabase/supabase-js`)
-- Despliegue en [Vercel](https://vercel.com)
+- Despliegue en [Vercel](https://vercel.com) (versión 1.0.0; funciones en la región `dub1`, ver `vercel.json`)
 
 ## Arquitectura y anonimato
 
@@ -67,7 +67,7 @@ lib/
 proxy.ts            Refresco de sesión y redirección a /login (Next 16, antes middleware)
 public/             Iconos PWA y service worker (sw.js)
 supabase/
-  migrations/       0001 esquema · 0002 seguridad/RLS · 0003 RPCs · 0004 estadísticas · 0005 candidatos · 0006 dominio de email
+  migrations/       0001 esquema · 0002 seguridad/RLS · 0003 RPCs · 0004 estadísticas · 0005 candidatos · 0006 dominio de email · 0007 calendario · 0008 notas negativas, notificaciones y trofeos · 0009 nota del rival · 0010 rajada · 0011 inscripciones y roles · 0012 roles de convocatoria · 0013 apertura de votos y espectadores
   tests/            Tests pgTAP (voting_test.sql)
   seed.sql          Datos de desarrollo local
   bootstrap_admin.sql  Alta del primer admin (no es migración)
@@ -104,7 +104,7 @@ Para desarrollo local con Docker puedes usar `supabase start` y `supabase db res
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY`: **solo servidor**. Nunca con prefijo `NEXT_PUBLIC_`, porque llegaría al navegador. Sin ella, la sincronización del calendario responde 500.
-3. Despliega. El email interno `usuario@rajitapp.vercel.app` no depende del dominio real de la app.
+3. Despliega. Los crons de `vercel.json` (`/api/cron/sync-calendario` y `/api/cron/sync-resultado`) sincronizan el calendario y los resultados leyendo la competición completa (`parseCompetitionCalendar` en `lib/league.ts`). El email interno `usuario@rajitapp.vercel.app` no depende del dominio real de la app.
 
 ## Instalar como app
 

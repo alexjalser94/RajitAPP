@@ -17,3 +17,7 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
 ## Primer admin (`bootstrap_admin.sql`)
 
 No es una migracion. Tras aplicar las migraciones, abre el script en el SQL Editor de Supabase, cambia el `username`/`display_name` del `cfg` y ejecutalo una vez. Devuelve el codigo de invitacion (16 caracteres, 7 dias) y la ruta `/invite/<codigo>`. Abre esa ruta, registrate con el MISMO username y completa el perfil (posiciones + foto): hasta entonces `is_member()` es falso y no se ve nada. Desde el panel Admin se crean el resto de invitaciones.
+
+## Migraciones
+
+0001 esquema · 0002 seguridad/RLS · 0003 RPCs · 0004 estadisticas · 0005 candidatos del mes · 0006 dominio de email · 0007 calendario (jornada, hora, campo) · 0008 notas negativas, notificaciones y trofeos · 0009 nota del rival · 0010 revalidacion de la rajada · 0011 rol en invitaciones (admin/jugador), inscripciones y alineacion congelada · 0012 rol de inscripcion (jugador/DT) y convocatoria · 0013 apertura de votos 1 h tras el inicio y rol espectador. Las ya aplicadas no se editan.

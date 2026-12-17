@@ -46,7 +46,7 @@ supabase test db          # tests pgTAP (supabase/tests/voting_test.sql)
 - Nunca leer `ratings`, `award_votes` ni `month_votes` directamente (ni con `.from()` ni con service key). Todo pasa por RPCs `security definer` con `set search_path = ''`.
 - Esas tablas no guardan autor ni fecha. `ballots` y `month_ballots` son solo el recibo de que alguien votó; no añadir columnas ni vínculos que los relacionen con un voto.
 - Umbral `anon_threshold()` = 3: resultados y comentarios solo con votación cerrada, al menos 3 recibos y, por objetivo, al menos 3 valoraciones. Estadísticas siempre desde `stat_rows()`.
-- No editar migraciones ya aplicadas: crear una nueva (`0007_...`). Toda función nueva: `security definer`, `search_path = ''`, permisos con `grant execute` explícito (por defecto no hay ejecución para `anon`/`authenticated`).
+- No editar migraciones ya aplicadas: crear una nueva (`0014_...`). Toda función nueva: `security definer`, `search_path = ''`, permisos con `grant execute` explícito (por defecto no hay ejecución para `anon`/`authenticated`).
 - RLS activo en todas las tablas; no conceder permisos directos a `anon`/`authenticated`.
 - `SUPABASE_SERVICE_ROLE_KEY` solo en servidor (Server Actions), jamás con prefijo `NEXT_PUBLIC_`. No commitear `.env.local`, claves, URLs de proyecto ni códigos de invitación reales.
 - `bootstrap_admin.sql` no es migración: se ejecuta una vez a mano.
@@ -66,6 +66,8 @@ supabase test db          # tests pgTAP (supabase/tests/voting_test.sql)
 | 0009 | Nota opcional del rival: `rival_ratings` (sin autor) y `match_rival` (umbral k) |
 | 0010 | La rajada se revalida en cada llamada |
 | 0011 | `invites.is_admin` (rol en la invitación, `redeem_invite` nunca degrada); `match_signups`; `signup_match`, `review_signup`, `confirm_attendance`; miembros ven partidos próximos sin publicar; trigger `attendance_frozen` |
+| 0012 | `match_signups.signup_role` (`player`/`coach`), un solo DT aprobado por partido; `signup_match(p_match, p_signup_role)`, `match_signup_roster` (convocatoria sin exponer recibos ni votos); `confirm_attendance` actualizado |
+| 0013 | `matches.voting_opens_at` (inicio + 1 h, generada); rol `spectator` en la convocatoria; actualiza `signup_match`, `confirm_attendance` y `submit_ballot` |
 
 `match_signups` (0011): inscripción del jugador a un partido (`pending` → `approved`/`rejected` por el admin → tras jugarse `attended`/`absent` con `confirm_attendance`, que escribe en `attendance`). Solo lectura directa (propias o admin); escritura solo por RPC. No se relaciona con `ballots` ni votos. Con el primer recibo del partido la alineación (`attendance`) queda congelada.
 
