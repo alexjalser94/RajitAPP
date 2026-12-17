@@ -10,9 +10,9 @@ export function Standings({ rows }: { rows: StandingRow[] | null }) {
           <table className="w-full table-fixed text-xs tabular-nums">
             <thead className="text-muted">
               <tr className="text-right">
-                <th className="w-4 text-left">#</th>
+                <th className="w-5 text-left">#</th>
                 <th className="text-left">Equipo</th>
-                {["PJ", "G", "E", "P", "GF", "GC", "DG", "Pts"].map((h) => <th key={h} className="w-6 px-0">{h}</th>)}
+                {["PJ", "G", "E", "P", "GF", "GC", "DG", "Pts"].map((h) => <th key={h} className={`px-0 ${h === "GF" || h === "GC" ? "hidden w-6 min-[400px]:table-cell" : "w-6"}`}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -22,11 +22,11 @@ export function Standings({ rows }: { rows: StandingRow[] | null }) {
                   <td className="min-w-0 py-2 pl-0 text-left">
                     <span className="inline-flex min-w-0 max-w-full items-center gap-1">
                       <TeamCrest name={r.name} size={18} />
-                      <span className="min-w-0 truncate" title={r.name}>{r.name}</span>
+                      <span className="min-w-0 break-words leading-tight" title={r.name}>{r.name}</span>
                     </span>
                   </td>
                   <td className="px-0 py-2">{r.pj}</td><td className="px-0 py-2">{r.g}</td><td className="px-0 py-2">{r.e}</td><td className="px-0 py-2">{r.p}</td>
-                  <td className="px-0 py-2">{r.gf}</td><td className="px-0 py-2">{r.gc}</td><td className="px-0 py-2">{r.dg}</td><td className="px-0 py-2 font-extrabold">{r.pts}</td>
+                  <td className="hidden px-0 py-2 min-[400px]:table-cell">{r.gf}</td><td className="hidden px-0 py-2 min-[400px]:table-cell">{r.gc}</td><td className="px-0 py-2">{r.dg}</td><td className="px-0 py-2 font-extrabold">{r.pts}</td>
                 </tr>
               ))}
             </tbody>

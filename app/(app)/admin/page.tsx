@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CopyLink } from "./copy-link";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
 import { MATCH_COLS, SIGNUP_ROLES, VOTING_STATUS_LABEL, fmtDate, monthKey, todayMadrid, votingStatus, type Match, type SignupRole } from "@/lib/matches";
@@ -155,7 +156,10 @@ export default async function AdminPage() {
         {!!invites?.length && (
           <ul className="mt-3 flex flex-col gap-1 text-xs text-muted">
             {invites.map((i) => (
-              <li key={i.code} className="break-all">/invite/{i.code} · {i.is_admin ? "admin" : "jugador"} · caduca {new Date(i.expires_at).toLocaleDateString("es-ES")}</li>
+              <li key={i.code} className="flex flex-col gap-1">
+                <CopyLink path={`/invite/${i.code}`} />
+                <span>{i.is_admin ? "admin" : "jugador"} · caduca {new Date(i.expires_at).toLocaleDateString("es-ES")}</span>
+              </li>
             ))}
           </ul>
         )}
