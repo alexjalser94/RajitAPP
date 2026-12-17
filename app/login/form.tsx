@@ -1,12 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { signInWithUsername } from "@/lib/supabase/client";
 
 export function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState("");
+  // Llegan desde el alta (/login?alta=1): avisamos de que ya pueden entrar.
+  const alta = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(location.search).has("alta"),
+    () => false,
+  );
   const [pending, setPending] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -31,6 +37,7 @@ export function LoginForm() {
         <label htmlFor="password" className="label">Contraseña</label>
         <input id="password" name="password" type="password" required autoComplete="current-password" className="input" />
       </div>
+      {alta && !error && <p role="status" className="text-sm font-semibold">Cuenta creada. Entra con tu usuario y contraseña.</p>}
       {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
       <button className="btn" disabled={pending}>{pending ? "Entrando…" : "Entrar"}</button>
     </form>
