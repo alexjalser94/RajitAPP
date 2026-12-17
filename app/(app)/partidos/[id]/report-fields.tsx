@@ -55,6 +55,21 @@ function GoalFields({ r, idPrefix }: { r?: MatchReport; idPrefix: string }) {
   );
 }
 
+// 2ª amarilla implica la 1ª: marcarla marca la 1ª (bloqueada); desmarcar la 1ª desmarca la 2ª.
+function YellowCards({ initial }: { initial: number }) {
+  const [n, setN] = useState(Math.min(initial, 2));
+  return (
+    <>
+      <label className="chip min-h-11 min-w-11 justify-center" aria-label="Primera tarjeta amarilla">
+        <input name="yellow1" type="checkbox" className="sr-only" checked={n >= 1} onChange={() => n < 2 && setN(n ? 0 : 1)} />🟨
+      </label>
+      <label className="chip min-h-11 min-w-11 justify-center" aria-label="Segunda tarjeta amarilla (incluye la primera)">
+        <input name="yellow2" type="checkbox" className="sr-only" checked={n >= 2} onChange={() => setN(n >= 2 ? 1 : 2)} />🟨🟨
+      </label>
+    </>
+  );
+}
+
 // Campos del informe (goles, en propia, tarjetas como casillas). La 2ª amarilla implica la 1ª (se resuelve al guardar).
 // goalkeeper: muestra "Encajados"; concededDefault: propuesta (goles en contra) si es el único portero.
 // mates: compañeros que jugaron (sin el del informe); given: asistencias ya guardadas por goleador.
@@ -112,12 +127,7 @@ export function ReportFields({ r, played, idPrefix, goalkeeper = false, conceded
         </>
       )}
       <div className="flex flex-wrap gap-2">
-        <label className="chip min-h-11 min-w-11 justify-center" aria-label="Primera tarjeta amarilla">
-          <input name="yellow1" type="checkbox" className="sr-only" defaultChecked={y >= 1} />🟨
-        </label>
-        <label className="chip min-h-11 min-w-11 justify-center" aria-label="Segunda tarjeta amarilla (incluye la primera)">
-          <input name="yellow2" type="checkbox" className="sr-only" defaultChecked={y >= 2} />🟨🟨
-        </label>
+        <YellowCards initial={y} />
         <label className="chip min-h-11 min-w-11 justify-center" aria-label="Tarjeta roja">
           <input name="red" type="checkbox" className="sr-only" defaultChecked={r?.red_card ?? false} />🟥
         </label>

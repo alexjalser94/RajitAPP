@@ -58,7 +58,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
                 <div className="flex items-center gap-3">
                   <span className={`w-6 text-center font-mono ${medal ? "text-lg" : "text-muted"}`} aria-label={`Puesto ${i + 1}`}>{medal ?? i + 1}</span>
                   <Avatar url={urls[r.avatar_path ?? ""]} name={r.display_name} size={i < 3 ? 40 : 32} />
-                  <span className="min-w-0 flex-1 truncate">{r.display_name}{me ? " (tú)" : ""}</span>
+                  <Link href={`/jugadores/${r.player_id}`} className="flex min-h-11 min-w-0 flex-1 items-center truncate">{r.display_name}{me ? " (tú)" : ""}</Link>
                   <span className="text-xs text-muted">{r.played} PJ</span>
                   <span className={`w-12 text-right font-mono font-extrabold ${i < 3 ? "text-xl" : ""}`}>{fmt(r)}</span>
                 </div>
