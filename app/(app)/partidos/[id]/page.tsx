@@ -44,6 +44,8 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const res = (results ?? []) as Result[];
   const listed = new Set(attendance.map((a) => a.player_id));
   const reports = Object.fromEntries(((reps ?? []) as MatchReport[]).map((r) => [r.player_id, r]));
+  const commentsByName: Record<string, string[]> = {};
+  for (const c of (comments ?? []) as { target: string; comment: string }[]) (commentsByName[c.target] ??= []).push(c.comment);
   const myReport = reports[player.id];
   const myRole = attendance.find((a) => a.player_id === player.id)?.role;
   const reportedGoals = Object.values(reports).reduce((n, r) => n + r.goals, 0);
@@ -146,25 +148,13 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
       )}
 
       <section className="card">
-        <h2 className="mb-2 font-semibold">Resultados</h2>
-        <ResultsList res={res} badgeEmoji={Object.fromEntries((badges ?? []).map((b) => [b.key, b.emoji]))} />
+        <h2 className="mb-2 font-semibold">Resumen del partido</h2>
+        <ResultsList res={res} badges={Object.fromEntries((badges ?? []).map((b) => [b.key, { emoji: b.emoji, label: b.label }]))} comments={commentsByName} reports={reports} />
         {!!res.length && (
           <Link href={`/partidos/${id}/resumen`} className="btn-ghost mt-3 w-full">Resumen para compartir</Link>
         )}
       </section>
 
-      {!!comments?.length && (
-        <section className="card">
-          <h2 className="mb-2 font-semibold">Comentarios</h2>
-          <ul className="flex flex-col gap-2 text-sm">
-            {(comments as { target: string; comment: string }[]).map((c, i) => (
-              <li key={i}>
-                <span className="text-muted">{c.target}:</span> {c.comment}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </>
   );
 }

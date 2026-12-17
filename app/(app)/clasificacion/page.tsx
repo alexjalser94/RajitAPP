@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { requireMember, signAvatars } from "@/lib/session";
-import { monthKey } from "@/lib/matches";
 import { Avatar } from "../../ui";
 
 type Row = {
@@ -73,7 +72,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
         </ol>
       )}
       <div className="flex gap-2">
-        <Link href={`/mes/${monthKey()}`} className="btn-ghost flex-1">Jugador del mes</Link>
+        <Link href="/mes" className="btn-ghost flex-1">Jugador del mes</Link>
       </div>
     </>
   );

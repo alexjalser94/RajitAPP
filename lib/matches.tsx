@@ -120,24 +120,71 @@ export type Result = {
   badges: Record<string, number>;
 };
 
-export function ResultsList({ res, badgeEmoji }: { res: Result[]; badgeEmoji: Record<string, string> }) {
+type BadgeInfo = { emoji: string; label: string };
+
+// Resumen del partido: una tarjeta por jugador con nota, premios, chapas, goles/tarjetas y comentarios.
+export function ResultsList({
+  res,
+  badges,
+  comments = {},
+  reports = {},
+}: {
+  res: Result[];
+  badges: Record<string, BadgeInfo>;
+  comments?: Record<string, string[]>;
+  reports?: Record<string, MatchReport>;
+}) {
   if (!res.length) return <p className="text-sm text-muted">Se publican al cerrar la votación si han votado al menos 3.</p>;
+  const sorted = [...res].sort((x, y) => (x.kind === y.kind ? Number(y.avg_score) - Number(x.avg_score) : x.kind === "coach" ? 1 : -1));
   return (
     <ol className="flex flex-col gap-3">
-      {res.map((r) => (
-        <li key={`${r.kind}-${r.target_id}`} className="border-b border-line pb-2 last:border-0">
-          <div className="flex items-center justify-between">
-            <span className="font-medium">
-              {r.display_name} {r.kind === "coach" && <span className="text-xs text-muted">(DT)</span>}
-            </span>
-            <span className="font-mono font-bold text-accent">{Number(r.avg_score).toFixed(2)}</span>
-          </div>
-          <p className="text-xs text-muted">
-            {Object.entries(r.awards).map(([k, n]) => `${AWARDS[k as keyof typeof AWARDS] ?? k} ×${n}`).join("  ")}{" "}
-            {Object.entries(r.badges).map(([k, n]) => `${badgeEmoji[k] ?? k} ×${n}`).join("  ")}
-          </p>
-        </li>
-      ))}
+      {sorted.map((r) => {
+        const rep = reports[r.target_id];
+        const notes = comments[r.display_name] ?? [];
+        const chapas = Object.entries(r.badges).sort((x, y) => y[1] - x[1]);
+        const awards = Object.entries(r.awards);
+        return (
+          <li key={`${r.kind}-${r.target_id}`} className="rounded-xl border border-line p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="min-w-0 font-semibold">
+                {r.display_name} {r.kind === "coach" && <span className="text-xs text-muted">(DT)</span>}
+                {rep && (
+                  <span className="ml-2 text-sm">
+                    {"⚽".repeat(rep.goals)}{"🟨".repeat(rep.yellow_cards)}{rep.red_card && "🟥"}
+                  </span>
+                )}
+              </span>
+              <span className="text-right">
+                <span className="block font-mono text-2xl font-extrabold text-accent">{Number(r.avg_score).toFixed(2)}</span>
+                <span className="text-[10px] text-muted">{r.n_ratings} votos</span>
+              </span>
+            </div>
+            {!!awards.length && (
+              <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                {awards.map(([k, n]) => (
+                  <span key={k} className="chip" aria-pressed="true">{AWARDS[k as keyof typeof AWARDS] ?? k} ×{n}</span>
+                ))}
+              </p>
+            )}
+            {!!chapas.length && (
+              <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                {chapas.map(([k, n]) => (
+                  <span key={k} className="chip">
+                    <span aria-hidden>{badges[k]?.emoji}</span> {badges[k]?.label ?? k} ×{n}
+                  </span>
+                ))}
+              </p>
+            )}
+            {!!notes.length && (
+              <ul className="mt-2 flex flex-col gap-1 border-t border-line pt-2 text-sm">
+                {notes.map((c, i) => (
+                  <li key={i} className="text-muted">“{c}”</li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
     </ol>
   );
 }
