@@ -3,8 +3,14 @@ import { todayMadrid } from "@/lib/matches";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
-/** Wrapped se publica cuando el calendario cargado está completo y todas las votaciones cerraron. */
-export async function wrappedAvailable(supabase: Db): Promise<boolean> {
+/**
+ * Wrapped del año disponible cuando la temporada está cerrada: season_closed(p_year) (0023) exige
+ * partidos ese año, todos terminados, jugados y con la votación cerrada. Si la RPC falla se usa el
+ * criterio anterior (todo el calendario cargado terminado y votaciones cerradas).
+ */
+export async function wrappedAvailable(supabase: Db, year = new Date().getFullYear()): Promise<boolean> {
+  const closed = await supabase.rpc("season_closed", { p_year: year });
+  if (!closed.error) return closed.data === true;
   const { data, error } = await supabase.from("matches").select("played_on,finished,voting_closes_at").order("played_on", { ascending: false });
   if (error || !data?.length) return false;
   const today = todayMadrid();

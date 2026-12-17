@@ -84,6 +84,7 @@ npm test                  # tests del parser de WhatsApp (lib/whatsapp.test.mjs,
 | 0026 | `match_reports`: `pen_committed`, `pen_missed`, `pen_scored`, `pen_won`, `fk_goals`, `bicycle_goals` (0-10), `goals_conceded` (0-30, solo portero, suma <= `goals_against`); `set_match_report` de 15 args (los 8 primeros como 0022) |
 | 0027 | `match_signups.absence_reason` (`viaje`/`lesion`/`familia`/`trabajo`/`otro`, solo lo ven el jugador y el admin); `player_aliases` (lectura solo admin); `apply_whatsapp_roster(p_match, p_entries, p_aliases)` (solo admin, sin texto libre; no toca `attendance`) |
 | 0028 | 19 trofeos nuevos (sort 31-49) y `trophy_status` con penaltis, faltas, chilenas, portero, ausencias y titulares con el mismo DT; puchimbol reutiliza `rt` (k >= umbral) |
+| 0038 | `season_wrapped` ampliado (misma firma): `reports`, `coach`, `spectator`, `comments` (número), `trophies` (sin descripción) y racha de asistencia solo si `p_player = me()`; `team_record`, `best_streak.wins`, `toughest_rival`, `season_awards` (GOAT/El elegido desde `stat_rows`); tests en `supabase/tests/tanda6_test.sql` |
 
 `match_signups` (0011): inscripción del jugador a un partido (`pending` → `approved`/`rejected` por el admin → tras jugarse `attended`/`absent` con `confirm_attendance`, que escribe en `attendance`). Solo lectura directa (propias o admin); escritura solo por RPC. No se relaciona con `ballots` ni votos. Con el primer recibo del partido la alineación (`attendance`) queda congelada.
 
