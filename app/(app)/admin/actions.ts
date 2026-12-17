@@ -236,6 +236,27 @@ export async function saveReportAdmin(match: string, player: string, _: ActionSt
   return { ok: "Informe guardado." };
 }
 
+export async function reviewBicycleGoals(match: string, player: string, revision: number, _: ActionState, fd: FormData): Promise<ActionState> {
+  const decision = fd.get("decision");
+  if (decision !== "approve" && decision !== "reject") return { error: "Indica cómo clasificar el gol." };
+  try {
+    const { supabase } = await admin();
+    const { error } = await supabase.rpc("review_bicycle_goals", {
+      p_match: match,
+      p_player: player,
+      p_revision: revision,
+      p_approve: decision === "approve",
+    });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath(`/admin/partidos/${match}`);
+  revalidatePath(`/partidos/${match}`);
+  revalidatePath("/perfil");
+  return { ok: decision === "approve" ? "Chilena aprobada." : "Clasificada como gol normal." };
+}
+
 export async function addSignup(match: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const role = str(fd, "signup_role");
   const player = str(fd, "player");

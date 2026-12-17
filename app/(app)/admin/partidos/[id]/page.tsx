@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
-import { ASSIST_COLS, GoalsBalance, type Assist, MATCH_COLS, REPORT_COLS, ReportFields, SIGNUP_ROLES, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
+import { ASSIST_COLS, GoalsBalance, type Assist, MATCH_COLS, REPORT_COLS, SIGNUP_ROLES, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
 import { ActionForm } from "../../../../ui";
-import { addSignup, applyWhatsapp, saveReportAdmin, setAttendance, setVoting, updateMatch } from "../../actions";
+import { ReportFields } from "../../../partidos/[id]/report-fields";
+import { addSignup, applyWhatsapp, reviewBicycleGoals, saveReportAdmin, setAttendance, setVoting, updateMatch } from "../../actions";
 import { WhatsappImport } from "./whatsapp-import";
 
 export default async function AdminMatchPage({ params }: PageProps<"/admin/partidos/[id]">) {
@@ -108,8 +109,8 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
               {lineup.map((p) => {
                 const r = reports[p.id];
                 return (
-                  <li key={p.id}>
-                    <ActionForm action={saveReportAdmin.bind(null, id, p.id)} className="rounded-xl border border-line p-3">
+                  <li key={p.id} className="rounded-xl border border-line p-3">
+                    <ActionForm action={saveReportAdmin.bind(null, id, p.id)}>
                       <p className="mb-2 font-medium">{p.display_name}</p>
                       <ReportFields r={r} played={roles[p.id] === "played"} idPrefix={`rep-${p.id}`}
                         goalkeeper={!!lineupFlags[p.id]?.goalkeeper} concededDefault={soleGk ? m.goals_against : 0}
@@ -117,6 +118,15 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
                         given={Object.fromEntries(assists.filter((a) => a.assister_id === p.id).map((a) => [a.scorer_id, a.n]))} />
                       <button className="btn-ghost mt-2">Guardar</button>
                     </ActionForm>
+                    {!!r?.bicycle_pending && (
+                      <ActionForm action={reviewBicycleGoals.bind(null, id, p.id, r.bicycle_revision)} className="mt-3 border-t border-line pt-3">
+                        <p className="mb-2 text-sm">Chilenas pendientes: {r.bicycle_pending}</p>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="submit" name="decision" value="approve" className="btn-ghost">Aprobar chilena</button>
+                          <button type="submit" name="decision" value="reject" className="btn-ghost">Clasificar como gol normal</button>
+                        </div>
+                      </ActionForm>
+                    )}
                   </li>
                 );
               })}

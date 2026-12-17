@@ -82,90 +82,9 @@ export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
 export type MatchReport = {
   player_id: string; goals: number; yellow_cards: number; red_card: boolean; own_goals: number; assists: number; red_reason: string | null;
   pen_committed: number; pen_missed: number; pen_scored: number; pen_won: number; fk_goals: number; bicycle_goals: number; goals_conceded: number;
+  normal_goals: number; bicycle_pending: number; bicycle_revision: number;
 };
-export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals,assists,red_reason,pen_committed,pen_missed,pen_scored,pen_won,fk_goals,bicycle_goals,goals_conceded";
-
-// Campos extra del informe: [columna, etiqueta corta].
-const EXTRA_FIELDS = [
-  ["pen_scored", "Pen. marcado"],
-  ["pen_missed", "Pen. fallado"],
-  ["pen_won", "Pen. provocado"],
-  ["pen_committed", "Pen. cometido"],
-  ["fk_goals", "Gol de falta"],
-  ["bicycle_goals", "Gol de chilena"],
-] as const;
-
-// Campos del informe (goles, en propia, tarjetas como casillas). La 2ª amarilla implica la 1ª (se resuelve al guardar).
-// goalkeeper: muestra "Encajados"; concededDefault: propuesta (goles en contra) si es el único portero.
-// mates: compañeros que jugaron (sin el del informe); given: asistencias ya guardadas por goleador.
-export function ReportFields({ r, played, idPrefix, goalkeeper = false, concededDefault = 0, mates = [], given = {} }: {
-  r?: MatchReport; played: boolean; idPrefix: string; goalkeeper?: boolean; concededDefault?: number;
-  mates?: { id: string; name: string }[]; given?: Record<string, number>;
-}) {
-  const y = r?.yellow_cards ?? 0;
-  // Informes antiguos (0022) con asistencias sin destinatario.
-  const pending = (r?.assists ?? 0) - Object.values(given).reduce((a, n) => a + n, 0);
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      {played && (
-        <>
-          <label htmlFor={`${idPrefix}-goals`} className="text-sm">⚽ Goles</label>
-          <input id={`${idPrefix}-goals`} name="goals" type="number" min={0} max={30} defaultValue={r?.goals ?? 0} className="input w-16" />
-          <label htmlFor={`${idPrefix}-own`} className="text-sm">🥅 En propia</label>
-          <input id={`${idPrefix}-own`} name="own_goals" type="number" min={0} max={10} defaultValue={r?.own_goals ?? 0} className="input w-16" />
-          {goalkeeper && (
-            <>
-              <label htmlFor={`${idPrefix}-conceded`} className="text-sm">🧤 Encajados</label>
-              <input id={`${idPrefix}-conceded`} name="conceded" type="number" min={0} max={30} defaultValue={r?.goals_conceded ?? concededDefault} className="input w-16" />
-            </>
-          )}
-          <details className="w-full">
-            <summary className="cursor-pointer text-sm text-muted">Penaltis, faltas, chilena</summary>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {EXTRA_FIELDS.map(([k, label]) => (
-                <label key={k} htmlFor={`${idPrefix}-${k}`} className="flex flex-col text-xs">
-                  {label}
-                  <input id={`${idPrefix}-${k}`} name={k} type="number" min={0} max={10} defaultValue={r?.[k] ?? 0} className="input w-14" />
-                </label>
-              ))}
-            </div>
-          </details>
-          <details className="w-full" open={pending > 0}>
-            <summary className="cursor-pointer text-sm text-muted">👟 Asistencias: ¿a quién?</summary>
-            {pending > 0 && <p className="mt-1 text-xs text-danger">Indica a quién diste tus {r?.assists} asistencias.</p>}
-            <div className="mt-2 flex flex-wrap gap-2">
-              {mates.map((p) => (
-                <label key={p.id} htmlFor={`${idPrefix}-as-${p.id}`} className="flex flex-col text-xs">
-                  {p.name}
-                  <input id={`${idPrefix}-as-${p.id}`} name={`assist:${p.id}`} type="number" min={0} max={30} defaultValue={given[p.id] ?? 0} className="input w-14" />
-                </label>
-              ))}
-              {!mates.length && <p className="text-xs text-muted">No hay compañeros que jugaran.</p>}
-            </div>
-          </details>
-        </>
-      )}
-      <div className="flex gap-2">
-        <label className="chip min-h-11 min-w-11 justify-center" aria-label="Primera tarjeta amarilla">
-          <input name="yellow1" type="checkbox" className="sr-only" defaultChecked={y >= 1} />🟨
-        </label>
-        <label className="chip min-h-11 min-w-11 justify-center" aria-label="Segunda tarjeta amarilla (incluye la primera)">
-          <input name="yellow2" type="checkbox" className="sr-only" defaultChecked={y >= 2} />🟨🟨
-        </label>
-        <label className="chip min-h-11 min-w-11 justify-center" aria-label="Tarjeta roja">
-          <input name="red" type="checkbox" className="sr-only" defaultChecked={r?.red_card ?? false} />🟥
-        </label>
-        {/* Solo cuenta con la roja marcada: sin roja el servidor guarda null. */}
-        <select name="red_reason" aria-label="Motivo de la roja" defaultValue={r?.red_reason ?? ""} className="input w-auto">
-          <option value="">Motivo</option>
-          <option value="hablar">Hablar</option>
-          <option value="patada">Patada</option>
-          <option value="otra">Otra</option>
-        </select>
-      </div>
-    </div>
-  );
-}
+export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals,assists,red_reason,pen_committed,pen_missed,pen_scored,pen_won,fk_goals,bicycle_goals,goals_conceded,normal_goals,bicycle_pending,bicycle_revision";
 
 export type Assist = { assister_id: string; scorer_id: string; n: number };
 export const ASSIST_COLS = "assister_id,scorer_id,n";
@@ -192,9 +111,17 @@ function readAssists(fd: FormData) {
 }
 
 export function readReport(fd: FormData) {
-  const n = (k: string) => Number.parseInt(String(fd.get(k) ?? "0"), 10) || 0;
+  const n = (key: string) => {
+    const value = Number(fd.get(key) ?? 0);
+    if (!Number.isSafeInteger(value) || value < 0 || value > 2_147_483_647) {
+      throw new Error("Introduce números enteros válidos en el informe.");
+    }
+    return value;
+  };
   return {
-    p_goals: n("goals"),
+    p_goals: null,
+    p_normal_goals: n("normal_goals"),
+    p_bicycle_revision: n("bicycle_revision"),
     p_own_goals: n("own_goals"),
     p_yellow: fd.get("yellow2") === "on" ? 2 : fd.get("yellow1") === "on" ? 1 : 0,
     p_red: fd.get("red") === "on",

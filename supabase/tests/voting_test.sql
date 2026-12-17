@@ -1,7 +1,7 @@
 begin;
 set local time zone 'UTC';
 create extension if not exists pgtap with schema extensions;
-select plan(234);
+select plan(239);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -823,8 +823,20 @@ select is((select pos_badges::text || '/' || neg_badges from public.stat_rows() 
   '4/2', 'stat_rows: chapas positivas y negativas de p4');
 select hasnt_column('public', 'ratings', 'voter_id', 'ratings sigue sin autor');
 select hasnt_column('public', 'ratings', 'created_at', 'ratings sigue sin fecha');
+select columns_are('private', 'rajador_counts', array['voter_id', 'negative_count', 'low_count'],
+  'Rajador solo guarda dos acumulados sin objetivo, fecha, partido ni nota');
+select ok(not exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) r
+            where has_table_privilege(r, 'private.rajador_counts', 'select,insert,update,delete')),
+  'ningún rol de la API tiene acceso a los acumulados de Rajador');
+select is((select array_agg(distinct proname::text order by proname::text)
+              from pg_proc where prosrc ilike '%rajador_counts%'),
+  array['submit_ballot', 'trophy_status'], 'solo la papeleta y el cálculo interno usan los acumulados');
+select ok(not exists (select 1 from pg_views where definition ilike '%rajador_counts%')
+    and not exists (select 1 from pg_matviews where definition ilike '%rajador_counts%'),
+  'ninguna vista expone los acumulados de Rajador');
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select throws_ok($$select * from private.rajador_counts$$, '42501', null, 'el admin en la app no ve los acumulados');
 select is((select badges from public.match_results('c0000000-0000-0000-0000-000000000020') where target_id = 'b0000000-0000-0000-0000-000000000004'),
   '{"mago":3,"coladero":2,"pulpo":1}'::jsonb, 'match_results: conteo de chapas de p4');
 reset role;

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
-import { ASSIST_COLS, GoalsBalance, MATCH_COLS, assistLabels, type Assist, REPORT_COLS, ReportFields, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
+import { ASSIST_COLS, GoalsBalance, MATCH_COLS, assistLabels, type Assist, REPORT_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm, Avatar, TeamCrest } from "../../../ui";
 import { saveReport, signupMatch } from "./actions";
 import { RefreshAtOpening } from "./refresh-at-opening";
+import { ReportFields } from "./report-fields";
 
 
 const SIGNUP_LABEL: Record<string, string> = {

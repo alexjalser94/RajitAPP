@@ -18,12 +18,14 @@ export async function signupMatch(id: string, _: ActionState, form: FormData): P
 }
 
 export async function saveReport(id: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("set_match_report", {
-    p_match: id,
-    ...readReport(form),
-  });
-  if (error) return { error: rpcErrorMessage(error.message) };
+  try {
+    const data = readReport(form);
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("set_match_report", { p_match: id, ...data });
+    if (error) return { error: rpcErrorMessage(error.message) };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "No se pudo guardar el informe." };
+  }
   revalidatePath(`/partidos/${id}`);
   revalidatePath("/");
   return { ok: "Informe guardado." };
