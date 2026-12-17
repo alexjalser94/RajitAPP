@@ -267,6 +267,41 @@ export async function setSuggestionDone(id: string, done: boolean): Promise<Acti
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Trofeos honoríficos (p. ej. Francesco): el motivo solo lo ve el admin.
+export async function grantHonorary(_: ActionState, fd: FormData): Promise<ActionState> {
+  const player = str(fd, "player");
+  const key = str(fd, "trophy");
+  const season = Number(str(fd, "season"));
+  const reason = str(fd, "reason");
+  if (!UUID.test(player)) return { error: "Elige un jugador." };
+  if (!/^[a-z0-9_]{1,40}$/.test(key)) return { error: "Elige un trofeo." };
+  if (!Number.isInteger(season) || season < 2000 || season > 2100) return { error: "Temporada no válida." };
+  if (reason.length < 1 || reason.length > 200) return { error: "El motivo debe tener entre 1 y 200 caracteres." };
+  try {
+    const { supabase } = await admin();
+    const { error } = await supabase.rpc("grant_honorary", { p_player: player, p_key: key, p_season: season, p_reason: reason });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/admin");
+  return { ok: "Trofeo concedido." };
+}
+
+export async function revokeHonorary(player: string, key: string, season: number): Promise<ActionState> {
+  if (!UUID.test(player) || !/^[a-z0-9_]{1,40}$/.test(key) || !Number.isInteger(season)) return { error: "Datos no válidos." };
+  try {
+    const { supabase } = await admin();
+    const { error } = await supabase.rpc("revoke_honorary", { p_player: player, p_key: key, p_season: season });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/admin");
+  return { ok: "Trofeo retirado." };
+}
+
 const ABSENCE = ["viaje", "lesion", "familia", "trabajo", "otro"];
 
 // Importa la convocatoria de WhatsApp ya resuelta en el cliente. Solo viajan uuid y valores cerrados.

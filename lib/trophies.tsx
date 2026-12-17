@@ -13,6 +13,8 @@ export const TROPHY_ANIM: Record<string, string> = {
   mvp_1: "spin", mvp_3: "spin", goat: "spin", el_elegido: "spin", pep_guardiola: "spin",
   rajado: "sad", saco_boxeo: "punch", juanma_miranda: "sad", bocas: "shake", rey_tangana: "shake",
   rompepiernas: "kick", pablo_alfaro: "kick", vaya_dia_1: "wobble", vaya_dia_3: "wobble",
+  mejor_amigo: "boing", hermanos_otra_madre: "boing", juan_palomo: "kick", impecable: "zoom",
+  chupapollas: "wobble", caza_tesoros: "spin", cristobal_colon: "spin", francesco: "shake",
 };
 
 export function TrophyIcon({ k, emoji }: { k: string; emoji: string }) {

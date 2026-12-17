@@ -6,7 +6,7 @@ import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
 import { SIGNUP_ROLES, fmtDate, monthKey, todayMadrid, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm } from "../../ui";
-import { confirmAttendance, createInvite, openMonthPoll, reviewSignup } from "./actions";
+import { confirmAttendance, createInvite, grantHonorary, openMonthPoll, reviewSignup, revokeHonorary } from "./actions";
 
 type Signup = {
   match_id: string;
@@ -20,7 +20,7 @@ type Signup = {
 export default async function AdminPage() {
   const { supabase, player } = await requireMember();
   if (!player.is_admin) notFound();
-  const [{ data: players }, { data: invites }, { data: signups }] = await Promise.all([
+  const [{ data: players }, { data: invites }, { data: signups }, { data: honTrophies }, { data: honGranted }] = await Promise.all([
     supabase.from("players").select(PLAYER_COLS).order("display_name"),
     supabase.from("invites").select("code,expires_at,player_id,is_admin").is("used_at", null).gt("expires_at", new Date().toISOString()),
     supabase
@@ -28,6 +28,8 @@ export default async function AdminPage() {
       .select("match_id,player_id,status,signup_role,players(display_name),matches(played_on,opponent)")
       .in("status", ["pending", "approved"])
       .order("created_at"),
+    supabase.from("trophies").select("key,label,emoji").eq("honorary", true).order("sort"),
+    supabase.from("honorary_trophies").select("player_id,trophy_key,season,reason").order("season", { ascending: false }),
   ]);
   const ps = (players ?? []) as Player[];
   const today = todayMadrid();
@@ -139,6 +141,40 @@ export default async function AdminPage() {
             </li>
           ))}
         </ul>
+      </section>
+      <section className="card">
+        <h2 className="mb-2 font-semibold">Trofeos honoríficos</h2>
+        <ActionForm action={grantHonorary} className="flex flex-col gap-2">
+          <label className="label" htmlFor="hon-trophy">Trofeo</label>
+          <select id="hon-trophy" name="trophy" required className="input">
+            {(honTrophies ?? []).map((t) => <option key={t.key} value={t.key}>{t.emoji} {t.label}</option>)}
+          </select>
+          <label className="label" htmlFor="hon-player">Jugador</label>
+          <select id="hon-player" name="player" required defaultValue="" className="input">
+            <option value="" disabled>Elige jugador</option>
+            {ps.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
+          </select>
+          <label className="label" htmlFor="hon-season">Temporada</label>
+          <input id="hon-season" name="season" type="number" min={2000} max={2100} required defaultValue={Number(today.slice(0, 4))} className="input" />
+          <label className="label" htmlFor="hon-reason">Motivo (solo lo ven los admins)</label>
+          <input id="hon-reason" name="reason" required minLength={1} maxLength={200} className="input" />
+          <button className="btn">Conceder</button>
+        </ActionForm>
+        {!!honGranted?.length && (
+          <ul className="mt-3 flex flex-col gap-2 text-sm">
+            {honGranted.map((h) => (
+              <li key={`${h.player_id}-${h.trophy_key}-${h.season}`} className="flex items-center justify-between gap-2">
+                <span className="min-w-0">
+                  {honTrophies?.find((t) => t.key === h.trophy_key)?.emoji} {ps.find((p) => p.id === h.player_id)?.display_name ?? "?"} · {h.season}
+                  <span className="block text-xs text-muted">{h.reason}</span>
+                </span>
+                <ActionForm action={revokeHonorary.bind(null, h.player_id, h.trophy_key, h.season)}>
+                  <button className="btn-ghost">Retirar</button>
+                </ActionForm>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <Suspense fallback={null}>
         <Suggestions supabase={supabase} />

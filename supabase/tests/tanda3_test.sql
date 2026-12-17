@@ -33,12 +33,12 @@ select ('c3000000-0000-0000-0000-00000000000' || n)::uuid, ('b3000000-0000-0000-
 -- Permisos.
 select ok(not has_function_privilege('anon', 'public.apply_whatsapp_roster(uuid, jsonb, jsonb)', 'execute'), 'anon no ejecuta apply_whatsapp_roster');
 select ok(has_function_privilege('authenticated', 'public.apply_whatsapp_roster(uuid, jsonb, jsonb)', 'execute'), 'authenticated ejecuta apply_whatsapp_roster');
-select ok(not has_function_privilege('anon', 'public.set_match_report(uuid, int, int, boolean, uuid, int, int, text, int, int, int, int, int, int, int)', 'execute'), 'anon no ejecuta set_match_report');
+select ok(not has_function_privilege('anon', 'public.set_match_report(uuid, int, int, boolean, uuid, int, int, text, int, int, int, int, int, int, int, jsonb)', 'execute'), 'anon no ejecuta set_match_report');
 select ok(not has_function_privilege('authenticated', 'public.trophy_status(uuid, int)', 'execute'), 'trophy_status sin grant');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
             and p.proname in ('apply_whatsapp_roster', 'set_match_report', 'trophy_status', 'attendance_frozen')
             and p.prosecdef and p.proconfig @> array['search_path=""']), 4, 'security definer y search_path vacío');
-select is((select count(*)::int from public.trophies), 49, 'catálogo de 49 trofeos');
+select is((select count(*)::int from public.trophies), 57, 'catálogo de 57 trofeos');
 
 -- 0025: con recibos solo cambian titular/portero.
 select lives_ok($$update public.attendance set starter = true, goalkeeper = true

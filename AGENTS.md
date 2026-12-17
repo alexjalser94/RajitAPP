@@ -50,6 +50,7 @@ npm test                  # tests del parser de WhatsApp (lib/whatsapp.test.mjs,
 - No editar migraciones ya aplicadas: crear una nueva (`0014_...`). Toda función nueva: `security definer`, `search_path = ''`, permisos con `grant execute` explícito (por defecto no hay ejecución para `anon`/`authenticated`).
 - RLS activo en todas las tablas; no conceder permisos directos a `anon`/`authenticated`.
 - `SUPABASE_SERVICE_ROLE_KEY` solo en servidor (Server Actions), jamás con prefijo `NEXT_PUBLIC_`. No commitear `.env.local`, claves, URLs de proyecto ni códigos de invitación reales.
+- Excepción decidida por el dueño (0030): `private.ten_counts(voter_id, target_id, n ≤ 3)` cuenta los 10 que da cada jugador a cada persona, solo para Chupapollas. Sin partido, fecha, año, otras notas, chapas ni comentarios. Esquema `private` no expuesto, sin grants (ni `service_role`), RLS sin políticas. Solo la escribe `submit_ballot` y solo la lee `trophy_status` (interna). Ningún RPC, vista ni pantalla devuelve ese vínculo, ni al admin. Prohibido ampliarla o crear otras tablas con autor de voto; un test pgTAP lo vigila. El anonimato es frente a la app y los jugadores, no frente al propietario de la BD.
 - `bootstrap_admin.sql` no es migración: se ejecuta una vez a mano.
 
 ## Mapa de la BD (`supabase/migrations/`)
@@ -74,6 +75,9 @@ npm test                  # tests del parser de WhatsApp (lib/whatsapp.test.mjs,
 | 0021 | `match_reports.own_goals` (goles en propia, 0-10, cuentan en `goals_against`); `set_match_report(..., p_own_goals)` bloquea el partido y falla si la suma de goles supera `goals_for` o la de propia supera `goals_against`; tests en `supabase/tests/match_reports_test.sql` |
 | 0022 | `match_reports.assists` (0-30) y `red_reason` (`hablar`/`patada`/`otra`, solo con roja); `set_match_report(..., p_assists, p_red_reason)`: asistencias solo de quien jugó y su suma <= goles a favor |
 | 0023 | `trophies.season`/`revocable` y 20 trofeos nuevos (por año natural); `season_closed(p_year)`; `trophy_status(p_player, p_year)` INTERNA (sin grant) con todas las reglas; `my_trophies` concede en cualquier año y retira los revocables (salen de `match_reports`) |
+| 0029 | `match_assists` (asistente → goleador, n 1-30; FK a `attendance`); `set_match_report(..., p_assists_to jsonb)` de 16 args: `assists` = suma de n; sin `p_assists_to`, `p_assists` debe coincidir con lo guardado; ningún goleador con informe recibe más asistencias que goles |
+| 0030 | Esquema `private` y `private.ten_counts` (ver excepción en Seguridad); `submit_ballot` = 0020 + recuento de dieces |
+| 0031 | `trophies.honorary`, `honorary_trophies` (solo admin lee), `grant_honorary`/`revoke_honorary`; 8 trofeos (57 en total); `trophy_status` y `my_trophies` con asistencias, Impecable, Chupapollas, honoríficos y meta (`caza_tesoros`, `cristobal_colon`) |
 | 0025 | `attendance.starter`/`goalkeeper` (solo con `played`); `attendance_frozen` permite con votos cambiar solo titular/portero (no rol, INSERT ni DELETE) |
 | 0026 | `match_reports`: `pen_committed`, `pen_missed`, `pen_scored`, `pen_won`, `fk_goals`, `bicycle_goals` (0-10), `goals_conceded` (0-30, solo portero, suma <= `goals_against`); `set_match_report` de 15 args (los 8 primeros como 0022) |
 | 0027 | `match_signups.absence_reason` (`viaje`/`lesion`/`familia`/`trabajo`/`otro`, solo lo ven el jugador y el admin); `player_aliases` (lectura solo admin); `apply_whatsapp_roster(p_match, p_entries, p_aliases)` (solo admin, sin texto libre; no toca `attendance`) |

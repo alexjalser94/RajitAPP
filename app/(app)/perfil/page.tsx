@@ -73,6 +73,11 @@ export default async function PerfilPage() {
           <button className="btn-ghost">Enviar a los administradores</button>
         </ActionForm>
       </section>
+      <details className="card">
+        <summary className="cursor-pointer font-semibold">Privacidad de tus votos</summary>
+        <p className="mt-2 text-sm text-muted">Tus notas, chapas y comentarios son anónimos. Para el trofeo Chupapollas la app cuenta internamente cuántos 10 das a cada compañero (hasta 3), sin partido, fecha ni comentario. Nadie puede verlo en la app, tampoco los administradores. El voto no se puede cambiar después.</p>
+        <p className="mt-2 text-sm text-muted">Ese recuento empezó a contar con la actualización de diciembre de 2026; los votos anteriores no cuentan. Quien gestiona técnicamente la base de datos podría consultarlo directamente en el servidor.</p>
+      </details>
       <form action={signOut}>
         <button className="btn-ghost w-full">Cerrar sesión</button>
       </form>

@@ -66,6 +66,7 @@ export function InviteForm({ code }: { code: string }) {
           <label htmlFor="password2" className="label">Repite la contraseña</label>
           <input id="password2" name="password2" type="password" required minLength={8} autoComplete="new-password" className="input" />
         </div>
+        <p className="text-xs text-muted">Tus votos son anónimos dentro de la app; consulta «Privacidad» en tu perfil.</p>
         {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
         <button className="btn" disabled={pending}>{pending ? "Creando…" : "Crear cuenta"}</button>
       </form>

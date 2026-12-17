@@ -109,7 +109,7 @@ select throws_ok($$
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select throws_ok($$select public.set_match_report('c2000000-0000-0000-0000-000000000001', 0, 0, false, null, 0, 2)$$,
-  'P0001', 'Las asistencias superan los goles del marcador (1).', 'asistencias > goles falla');
+  'P0001', 'Indica a quién diste cada asistencia', 'asistencias antiguas sin destinatario fallan (0029)');
 select lives_ok($$select public.set_match_report(p_match => 'c2000000-0000-0000-0000-000000000001', p_goals => 1,
   p_yellow => 0, p_red => false, p_own_goals => 0)$$, 'llamada con argumentos con nombre antiguos');
 select lives_ok($$select public.set_match_report('c2000000-0000-0000-0000-000000000002', 0, 0, true, null, 0, 0, 'hablar')$$,
@@ -121,7 +121,7 @@ select is((select unlocked_at from public.my_trophies(2001) where key = 'bocas')
 
 select set_config('request.jwt.claims', '{"sub":"a2000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
 select throws_ok($$select public.set_match_report('c2000000-0000-0000-0000-000000000003', 0, 0, false, null, 0, 1)$$,
-  'P0001', 'solo quien jugó anota asistencias', 'no jugado con asistencias falla');
+  'P0001', 'Indica a quién diste cada asistencia', 'asistencias antiguas sin destinatario fallan (no jugado)');
 
 select * from finish();
 rollback;

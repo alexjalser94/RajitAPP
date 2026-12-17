@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
-import { GoalsBalance, MATCH_COLS, REPORT_COLS, ReportFields, SIGNUP_ROLES, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
+import { ASSIST_COLS, GoalsBalance, type Assist, MATCH_COLS, REPORT_COLS, ReportFields, SIGNUP_ROLES, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
 import { ActionForm } from "../../../../ui";
 import { addSignup, applyWhatsapp, saveReportAdmin, setAttendance, setVoting, updateMatch } from "../../actions";
 import { WhatsappImport } from "./whatsapp-import";
@@ -10,13 +10,14 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
   const { id } = await params;
   const { supabase, player } = await requireMember();
   if (!player.is_admin) notFound();
-  const [{ data: m }, { data: players }, { data: att }, { data: signups }, { data: reps }, { data: aliases }] = await Promise.all([
+  const [{ data: m }, { data: players }, { data: att }, { data: signups }, { data: reps }, { data: aliases }, { data: asts }] = await Promise.all([
     supabase.from("matches").select(MATCH_COLS).eq("id", id).maybeSingle<Match>(),
     supabase.from("players").select(PLAYER_COLS).eq("active", true).order("display_name"),
     supabase.from("attendance").select("player_id,role,starter,goalkeeper").eq("match_id", id),
     supabase.from("match_signups").select("player_id,status").eq("match_id", id),
     supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
     supabase.from("player_aliases").select("alias,player_id"),
+    supabase.from("match_assists").select(ASSIST_COLS).eq("match_id", id),
   ]);
   if (!m) notFound();
   const ps = (players ?? []) as Player[];
@@ -28,6 +29,8 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
   const locked = [...new Set([...Object.keys(roles), ...(signups ?? []).filter((s) => s.status === "attended").map((s) => s.player_id), ...(m?.coach_player_id ? [m.coach_player_id] : [])])];
   const reports = Object.fromEntries(((reps ?? []) as MatchReport[]).map((r) => [r.player_id, r]));
   const lineup = ps.filter((p) => roles[p.id]);
+  const assists = (asts ?? []) as Assist[];
+  const played = lineup.filter((p) => roles[p.id] === "played");
   const soleGk = (att ?? []).filter((a) => a.goalkeeper).length === 1;
 
   return (
@@ -109,7 +112,9 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
                     <ActionForm action={saveReportAdmin.bind(null, id, p.id)} className="rounded-xl border border-line p-3">
                       <p className="mb-2 font-medium">{p.display_name}</p>
                       <ReportFields r={r} played={roles[p.id] === "played"} idPrefix={`rep-${p.id}`}
-                        goalkeeper={!!lineupFlags[p.id]?.goalkeeper} concededDefault={soleGk ? m.goals_against : 0} />
+                        goalkeeper={!!lineupFlags[p.id]?.goalkeeper} concededDefault={soleGk ? m.goals_against : 0}
+                        mates={played.filter((q) => q.id !== p.id).map((q) => ({ id: q.id, name: q.display_name }))}
+                        given={Object.fromEntries(assists.filter((a) => a.assister_id === p.id).map((a) => [a.scorer_id, a.n]))} />
                       <button className="btn-ghost mt-2">Guardar</button>
                     </ActionForm>
                   </li>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
-import { GoalsBalance, MATCH_COLS, REPORT_COLS, ReportFields, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
+import { ASSIST_COLS, GoalsBalance, MATCH_COLS, assistLabels, type Assist, REPORT_COLS, ReportFields, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm, Avatar, TeamCrest } from "../../../ui";
 import { saveReport, signupMatch } from "./actions";
@@ -26,7 +26,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
   if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,starter,goalkeeper,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
@@ -35,6 +35,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.from("match_signups").select("status,signup_role").eq("match_id", id).eq("player_id", player.id).maybeSingle<Signup>(),
     supabase.rpc("match_signup_roster", { p_match: id }),
     supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
+    supabase.from("match_assists").select(ASSIST_COLS).eq("match_id", id),
   ]);
   type Att = { player_id: string; role: string; starter: boolean; goalkeeper: boolean; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
@@ -48,6 +49,11 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   for (const c of (comments ?? []) as { target: string; comment: string }[]) (commentsByName[c.target] ??= []).push(c.comment);
   const myReport = reports[player.id];
   const myRole = attendance.find((a) => a.player_id === player.id)?.role;
+  const assists = (asts ?? []) as Assist[];
+  const names = Object.fromEntries(attendance.map((a) => [a.player_id, a.players?.display_name ?? "?"]));
+  const assistTo = assistLabels(assists, names);
+  const mates = attendance.filter((a) => a.role === "played" && a.player_id !== player.id).map((a) => ({ id: a.player_id, name: names[a.player_id] }));
+  const given = Object.fromEntries(assists.filter((a) => a.assister_id === player.id).map((a) => [a.scorer_id, a.n]));
   const applicants = ((roster ?? []) as SignupEntry[]).filter((entry) => !listed.has(entry.player_id));
 
   return (
@@ -101,7 +107,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
                 {a.goalkeeper && <span className="ml-1" title="Portero">🧤</span>}
                 {reports[a.player_id] && (
                   <span className="ml-2 text-sm">
-                    {"⚽".repeat(reports[a.player_id].goals)}{"👟".repeat(reports[a.player_id].assists ?? 0)}{"🟨".repeat(reports[a.player_id].yellow_cards)}{reports[a.player_id].red_card && "🟥"}
+                    {"⚽".repeat(reports[a.player_id].goals)}{assistTo[a.player_id] ? ` ${assistTo[a.player_id]} ` : "👟".repeat(reports[a.player_id].assists ?? 0)}{"🟨".repeat(reports[a.player_id].yellow_cards)}{reports[a.player_id].red_card && "🟥"}
                   </span>
                 )}
               </span>
@@ -130,7 +136,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         <section id="informe" className="card">
           <h2 className="mb-2 font-semibold">Tu informe</h2>
           <ActionForm action={saveReport.bind(null, id)} className="flex flex-col gap-2">
-            <ReportFields r={myReport} played={myRole === "played"} idPrefix="rep"
+            <ReportFields r={myReport} played={myRole === "played"} idPrefix="rep" mates={mates} given={given}
               goalkeeper={!!attendance.find((a) => a.player_id === player.id)?.goalkeeper}
               concededDefault={attendance.filter((a) => a.goalkeeper).length === 1 ? m.goals_against : 0} />
             <button className="btn w-full">{myReport ? "Actualizar informe" : "Guardar informe"}</button>
@@ -140,7 +146,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
 
       <section className="card">
         <h2 className="mb-2 font-semibold">Resumen del partido</h2>
-        <ResultsList res={res} badges={Object.fromEntries((badges ?? []).map((b) => [b.key, { emoji: b.emoji, label: b.label }]))} comments={commentsByName} reports={reports} />
+        <ResultsList res={res} badges={Object.fromEntries((badges ?? []).map((b) => [b.key, { emoji: b.emoji, label: b.label }]))} comments={commentsByName} reports={reports} assistTo={assistTo} />
         {!!res.length && (
           <Link href={`/partidos/${id}/resumen`} className="btn-ghost mt-3 w-full">Resumen para compartir</Link>
         )}

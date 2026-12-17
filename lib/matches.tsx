@@ -97,10 +97,14 @@ const EXTRA_FIELDS = [
 
 // Campos del informe (goles, en propia, tarjetas como casillas). La 2ª amarilla implica la 1ª (se resuelve al guardar).
 // goalkeeper: muestra "Encajados"; concededDefault: propuesta (goles en contra) si es el único portero.
-export function ReportFields({ r, played, idPrefix, goalkeeper = false, concededDefault = 0 }: {
+// mates: compañeros que jugaron (sin el del informe); given: asistencias ya guardadas por goleador.
+export function ReportFields({ r, played, idPrefix, goalkeeper = false, concededDefault = 0, mates = [], given = {} }: {
   r?: MatchReport; played: boolean; idPrefix: string; goalkeeper?: boolean; concededDefault?: number;
+  mates?: { id: string; name: string }[]; given?: Record<string, number>;
 }) {
   const y = r?.yellow_cards ?? 0;
+  // Informes antiguos (0022) con asistencias sin destinatario.
+  const pending = (r?.assists ?? 0) - Object.values(given).reduce((a, n) => a + n, 0);
   return (
     <div className="flex flex-wrap items-center gap-3">
       {played && (
@@ -109,8 +113,6 @@ export function ReportFields({ r, played, idPrefix, goalkeeper = false, conceded
           <input id={`${idPrefix}-goals`} name="goals" type="number" min={0} max={30} defaultValue={r?.goals ?? 0} className="input w-16" />
           <label htmlFor={`${idPrefix}-own`} className="text-sm">🥅 En propia</label>
           <input id={`${idPrefix}-own`} name="own_goals" type="number" min={0} max={10} defaultValue={r?.own_goals ?? 0} className="input w-16" />
-          <label htmlFor={`${idPrefix}-assists`} className="text-sm">👟 Asist.</label>
-          <input id={`${idPrefix}-assists`} name="assists" type="number" min={0} max={30} defaultValue={r?.assists ?? 0} className="input w-16" />
           {goalkeeper && (
             <>
               <label htmlFor={`${idPrefix}-conceded`} className="text-sm">🧤 Encajados</label>
@@ -126,6 +128,19 @@ export function ReportFields({ r, played, idPrefix, goalkeeper = false, conceded
                   <input id={`${idPrefix}-${k}`} name={k} type="number" min={0} max={10} defaultValue={r?.[k] ?? 0} className="input w-14" />
                 </label>
               ))}
+            </div>
+          </details>
+          <details className="w-full" open={pending > 0}>
+            <summary className="cursor-pointer text-sm text-muted">👟 Asistencias: ¿a quién?</summary>
+            {pending > 0 && <p className="mt-1 text-xs text-danger">Indica a quién diste tus {r?.assists} asistencias.</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {mates.map((p) => (
+                <label key={p.id} htmlFor={`${idPrefix}-as-${p.id}`} className="flex flex-col text-xs">
+                  {p.name}
+                  <input id={`${idPrefix}-as-${p.id}`} name={`assist:${p.id}`} type="number" min={0} max={30} defaultValue={given[p.id] ?? 0} className="input w-14" />
+                </label>
+              ))}
+              {!mates.length && <p className="text-xs text-muted">No hay compañeros que jugaran.</p>}
             </div>
           </details>
         </>
@@ -152,6 +167,30 @@ export function ReportFields({ r, played, idPrefix, goalkeeper = false, conceded
   );
 }
 
+export type Assist = { assister_id: string; scorer_id: string; n: number };
+export const ASSIST_COLS = "assister_id,scorer_id,n";
+
+// assister_id → "👟→Ana ×2 👟→Luis" (sin destinatario guardado, cae al "👟" repetido).
+export function assistLabels(list: Assist[], names: Record<string, string>) {
+  const out: Record<string, string> = {};
+  for (const a of list) out[a.assister_id] = `${out[a.assister_id] ? `${out[a.assister_id]} ` : ""}👟→${names[a.scorer_id] ?? "?"}${a.n > 1 ? ` ×${a.n}` : ""}`;
+  return out;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Campos "assist:<uuid>" → [{ scorer, n }] (solo n de 1 a 30; el servidor revalida todo).
+function readAssists(fd: FormData) {
+  const out: { scorer: string; n: number }[] = [];
+  for (const [k, v] of fd.entries()) {
+    if (!k.startsWith("assist:")) continue;
+    const scorer = k.slice(7);
+    const n = Number.parseInt(String(v), 10);
+    if (UUID_RE.test(scorer) && n >= 1 && n <= 30) out.push({ scorer, n });
+  }
+  return out;
+}
+
 export function readReport(fd: FormData) {
   const n = (k: string) => Number.parseInt(String(fd.get(k) ?? "0"), 10) || 0;
   return {
@@ -159,7 +198,7 @@ export function readReport(fd: FormData) {
     p_own_goals: n("own_goals"),
     p_yellow: fd.get("yellow2") === "on" ? 2 : fd.get("yellow1") === "on" ? 1 : 0,
     p_red: fd.get("red") === "on",
-    p_assists: n("assists"),
+    p_assists_to: readAssists(fd),
     p_red_reason: fd.get("red") === "on" && ["hablar", "patada", "otra"].includes(String(fd.get("red_reason"))) ? String(fd.get("red_reason")) : null,
     p_pen_committed: n("pen_committed"),
     p_pen_missed: n("pen_missed"),
@@ -226,11 +265,13 @@ export function ResultsList({
   badges,
   comments = {},
   reports = {},
+  assistTo = {},
 }: {
   res: Result[];
   badges: Record<string, BadgeInfo>;
   comments?: Record<string, string[]>;
   reports?: Record<string, MatchReport>;
+  assistTo?: Record<string, string>;
 }) {
   if (!res.length) return <p className="text-sm text-muted">Se publican al cerrar la votación si han votado al menos 3.</p>;
   const sorted = [...res].sort((x, y) => (x.kind === y.kind ? Number(y.avg_score) - Number(x.avg_score) : x.kind === "coach" ? 1 : -1));
@@ -248,7 +289,7 @@ export function ResultsList({
                 {r.display_name} {r.kind === "coach" && <span className="text-xs text-muted">(DT)</span>}
                 {rep && (
                   <span className="ml-2 text-sm">
-                    {"⚽".repeat(rep.goals)}{"👟".repeat(rep.assists ?? 0)}{"🥅".repeat(rep.own_goals ?? 0)}{"🟨".repeat(rep.yellow_cards)}{rep.red_card && "🟥"}
+                    {"⚽".repeat(rep.goals)}{assistTo[r.target_id] ? ` ${assistTo[r.target_id]} ` : "👟".repeat(rep.assists ?? 0)}{"🥅".repeat(rep.own_goals ?? 0)}{"🟨".repeat(rep.yellow_cards)}{rep.red_card && "🟥"}
                     <ReportExtras rep={rep} />
                   </span>
                 )}
