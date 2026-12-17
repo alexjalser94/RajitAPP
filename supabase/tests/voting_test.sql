@@ -1,7 +1,7 @@
 begin;
 set local time zone 'UTC';
 create extension if not exists pgtap with schema extensions;
-select plan(215);
+select plan(230);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -746,10 +746,10 @@ select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-0000000
 select is((select count(*) from public.match_reports), 0::bigint, 'no miembros no ven informes');
 
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-select lives_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000010', 3, 0, false, 'b0000000-0000-0000-0000-000000000002')$$,
+select lives_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000010', 0, 2, false, 'b0000000-0000-0000-0000-000000000002')$$,
   'admin corrige el informe de otro');
-select is((select goals::int from public.match_reports where match_id = 'c0000000-0000-0000-0000-000000000010'
-            and player_id = 'b0000000-0000-0000-0000-000000000002'), 3, 'la corrección del admin queda guardada');
+select is((select yellow_cards::int from public.match_reports where match_id = 'c0000000-0000-0000-0000-000000000010'
+            and player_id = 'b0000000-0000-0000-0000-000000000002'), 2, 'la corrección del admin queda guardada');
 select lives_ok($$select public.admin_add_signup('c0000000-0000-0000-0000-000000000013', 'b0000000-0000-0000-0000-000000000003', 'player')$$,
   'admin añade un jugador');
 select is((select status from public.match_signups where match_id = 'c0000000-0000-0000-0000-000000000013'
@@ -792,6 +792,42 @@ select is((select coalesce(jsonb_agg(r order by r.target_id), '[]')::text
   'match_results no cambia tras los informes');
 reset role;
 select is((select count(*) from public.ballots)::text, current_setting('t.ballots'), 'los informes no crean recibos');
+
+-- 0020: hasta 3 chapas por valoracion, cualquier tipo, sin repetir; DT sin chapas; compat pos/neg.
+insert into public.matches (id, played_on, kickoff, opponent, coach_player_id, published, voting_closes_at, created_by) values
+  ('c0000000-0000-0000-0000-000000000020', current_date - 1, '12:00', 'Chapas', 'b0000000-0000-0000-0000-000000000005', true, now() + interval '1 day', 'b0000000-0000-0000-0000-000000000001');
+insert into public.attendance (match_id, player_id, role)
+select 'c0000000-0000-0000-0000-000000000020', ('b0000000-0000-0000-0000-00000000000' || n)::uuid, 'played' from generate_series(1, 4) n;
+select throws_ok($$insert into public.ratings (match_id, target_id, kind, score, badges)
+  values ('c0000000-0000-0000-0000-000000000020', 'b0000000-0000-0000-0000-000000000002', 'player', 5, '{mago,pulpo,coladero,turra}')$$, 'P0001', 'máximo 3 chapas', 'trigger: 4 chapas falla');
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000020', '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":6,"badges":["mago","pulpo","coladero","turra"]},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":6}]', '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$, 'P0001', 'máximo 3 chapas', '4 chapas falla');
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000020', '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":6,"badges":["mago","mago"]},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":6}]', '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$, 'P0001', 'chapas repetidas', 'chapas duplicadas fallan');
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000020', '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":6,"badges":["no_existe"]},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":6}]', '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$, 'P0001', 'chapa inexistente', 'chapa inexistente falla');
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000020', '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":6,"badges":["mago"]}]', '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$, 'P0001', 'el DT no lleva insignias', 'DT con chapas falla');
+select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000020', '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":6,"badges":"mago"},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":6}]', '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$, 'P0001', 'formato invalido', 'badges no array falla');
+select lives_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000020', '[{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":6,"badges":["mago","coladero","pulpo"]},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":6,"badges":["mago"]},{"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":6}]', '{"mvp":"b0000000-0000-0000-0000-000000000002","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$, '3 chapas mixtas aceptadas');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select lives_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000020', '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":6,"pos_badge":"mago"},{"target_id":"b0000000-0000-0000-0000-000000000003","kind":"player","score":6,"neg_badge":"coladero"},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":6,"pos_badge":"mago","neg_badge":"coladero"},{"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":6}]', '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000003","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$, 'compat pos_badge/neg_badge aceptado');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select lives_ok($$select public.submit_ballot('c0000000-0000-0000-0000-000000000020', '[{"target_id":"b0000000-0000-0000-0000-000000000001","kind":"player","score":6,"badges":[]},{"target_id":"b0000000-0000-0000-0000-000000000002","kind":"player","score":6,"badges":["mago"]},{"target_id":"b0000000-0000-0000-0000-000000000004","kind":"player","score":6,"badges":["mago","pulpo","coladero"]},{"target_id":"b0000000-0000-0000-0000-000000000005","kind":"coach","score":6}]', '{"mvp":"b0000000-0000-0000-0000-000000000001","dandy":"b0000000-0000-0000-0000-000000000002","vaya_dia":"b0000000-0000-0000-0000-000000000004"}')$$, 'tercer voto con chapas');
+reset role;
+select is((select badges from public.ratings where match_id = 'c0000000-0000-0000-0000-000000000020' and target_id = 'b0000000-0000-0000-0000-000000000001' and 'mago' = any(badges)),
+  '{mago}'::text[], 'compat: pos_badge pasa al array');
+select is((select count(*) from public.ratings where (pos_badge is not null and not pos_badge = any(badges))
+             or (neg_badge is not null and not neg_badge = any(badges))), 0::bigint, 'backfill: toda chapa antigua esta en badges');
+update public.matches set voting_closes_at = now() - interval '1 second' where id = 'c0000000-0000-0000-0000-000000000020';
+select is((select pos_badges::text || '/' || neg_badges from public.stat_rows() where match_id = 'c0000000-0000-0000-0000-000000000020' and target_id = 'b0000000-0000-0000-0000-000000000004'),
+  '4/2', 'stat_rows: chapas positivas y negativas de p4');
+select hasnt_column('public', 'ratings', 'voter_id', 'ratings sigue sin autor');
+select hasnt_column('public', 'ratings', 'created_at', 'ratings sigue sin fecha');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select is((select badges from public.match_results('c0000000-0000-0000-0000-000000000020') where target_id = 'b0000000-0000-0000-0000-000000000004'),
+  '{"mago":3,"coladero":2,"pulpo":1}'::jsonb, 'match_results: conteo de chapas de p4');
+reset role;
 
 -- anon
 set local role anon;

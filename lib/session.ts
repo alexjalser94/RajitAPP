@@ -63,7 +63,7 @@ export function rpcErrorMessage(msg: string) {
   if (msg.includes("ya votaste")) return "Ya has votado este partido.";
   if (msg.includes("cerrada")) return "La votación está cerrada.";
   if (msg.includes("partido del mes")) return "Solo vota quien jugó algún partido del mes.";
-  if (msg.includes("match_reports") && msg.includes("check")) return "Valores fuera de rango: goles 0-30, amarillas 0-2.";
+  if (msg.includes("match_reports") && msg.includes("check")) return "Valores fuera de rango: goles 0-30, en propia 0-10, amarillas 0-2.";
   if (msg.includes("match_signups_one_coach")) return "El partido ya tiene un DT asignado.";
   if (msg.includes("no asististe")) return "No estás convocado en este partido.";
   return msg;

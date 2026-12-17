@@ -36,8 +36,8 @@ function RatingStep({
   onBack?: () => void;
 }) {
   const [score, setScore] = useState(initial?.score ?? 5);
-  const [pos, setPos] = useState(initial?.pos_badge ?? null);
-  const [neg, setNeg] = useState(initial?.neg_badge ?? null);
+  const [sel, setSel] = useState<string[]>(initial?.badges ?? []);
+  const toggle = (k: string) => setSel((s) => (s.includes(k) ? s.filter((x) => x !== k) : s.length < 3 ? [...s, k] : s));
   const [comment, setComment] = useState(initial?.comment ?? "");
 
   return (
@@ -85,10 +85,11 @@ function RatingStep({
 
       {!isCoach && (
         <section className="card">
-          <h3 className="mb-1 font-semibold">Chapas del partido</h3>
-          <p className="mb-3 text-xs text-muted">Máx. 1 positiva y 1 negativa</p>
+          <h3 className="mb-1 font-semibold">Chapas del partido (máx. 3)</h3>
+          <p className={`mb-3 text-xs ${sel.length >= 3 ? "text-accent font-semibold" : "text-muted"}`}>
+            {sel.length >= 3 ? "Máx. 3 chapas" : `${sel.length} de 3`}
+          </p>
           {(["positive", "negative"] as const).map((kind) => {
-            const [sel, set] = kind === "positive" ? [pos, setPos] : [neg, setNeg];
             return (
               <div key={kind} className="mb-3" role="group" aria-label={kind === "positive" ? "Positivas" : "Negativas"}>
                 <p className={`eyebrow mb-2 ${kind === "positive" ? "text-success" : "text-danger"}`}>
@@ -101,9 +102,10 @@ function RatingStep({
                     <button
                       key={b.key}
                       type="button"
-                      className="chip"
-                      aria-pressed={sel === b.key}
-                      onClick={() => set(sel === b.key ? null : b.key)}
+                      className="chip disabled:opacity-40"
+                      aria-pressed={sel.includes(b.key)}
+                      disabled={!sel.includes(b.key) && sel.length >= 3}
+                      onClick={() => toggle(b.key)}
                     >
                       <span aria-hidden>{b.emoji}</span> {b.label}
                     </button>
@@ -140,8 +142,7 @@ function RatingStep({
               kind: isCoach ? "coach" : "player",
               score,
               comment,
-              pos_badge: isCoach ? null : pos,
-              neg_badge: isCoach ? null : neg,
+              badges: isCoach ? [] : sel,
             })
           }
         >
@@ -278,12 +279,15 @@ export function VoteFlow({
             max={10}
             step={0.5}
             value={rival ?? 5}
-            disabled={rival === null}
+            aria-valuetext={rival === null ? "Sin valorar" : undefined}
             onChange={(e) => setRival(Number(e.target.value))}
+            onPointerDown={() => rival === null && setRival(5)}
+            onTouchStart={() => rival === null && setRival(5)}
+            onKeyDown={() => rival === null && setRival(5)}
             className="range"
           />
           <p className="mt-1 text-sm text-muted">{rival === null ? "Sin valorar" : rivalTier(rival)}</p>
-          <button type="button" className="chip mt-2" aria-pressed={rival === null} onClick={() => setRival(rival === null ? 5 : null)}>
+          <button type="button" className="chip mt-2" aria-pressed={rival === null} onClick={() => setRival(null)}>
             No valorar
           </button>
         </section>
@@ -297,7 +301,7 @@ export function VoteFlow({
     );
 
   const name = (id?: string) => players.find((p) => p.id === id)?.name;
-  const badge = (k: string | null) => badges.find((b) => b.key === k)?.emoji ?? "";
+  const badge = (k: string) => badges.find((b) => b.key === k)?.emoji ?? "";
 
   return (
     <>
@@ -310,7 +314,7 @@ export function VoteFlow({
             <li key={t.id + isCoach}>
               <button type="button" onClick={() => edit(i)} className="flex min-h-11 w-full items-center justify-between text-left">
                 <span>
-                  {t.name} {isCoach && "(DT)"} {badge(r.pos_badge)} {badge(r.neg_badge)}
+                  {t.name} {isCoach && "(DT)"} {r.badges.map(badge).join(" ")}
                 </span>
                 <span className="font-mono font-bold text-accent">{r.score.toFixed(1)}</span>
               </button>

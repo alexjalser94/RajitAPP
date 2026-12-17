@@ -79,7 +79,54 @@ export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
   return (data ?? []) as Match[];
 }
 
-export type MatchReport = { player_id: string; goals: number; yellow_cards: number; red_card: boolean };
+export type MatchReport = { player_id: string; goals: number; yellow_cards: number; red_card: boolean; own_goals: number };
+export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals";
+
+// Campos del informe (goles, en propia, tarjetas como casillas). La 2ª amarilla implica la 1ª (se resuelve al guardar).
+export function ReportFields({ r, played, idPrefix }: { r?: MatchReport; played: boolean; idPrefix: string }) {
+  const y = r?.yellow_cards ?? 0;
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {played && (
+        <>
+          <label htmlFor={`${idPrefix}-goals`} className="text-sm">⚽ Goles</label>
+          <input id={`${idPrefix}-goals`} name="goals" type="number" min={0} max={30} defaultValue={r?.goals ?? 0} className="input w-16" />
+          <label htmlFor={`${idPrefix}-own`} className="text-sm">🥅 En propia</label>
+          <input id={`${idPrefix}-own`} name="own_goals" type="number" min={0} max={10} defaultValue={r?.own_goals ?? 0} className="input w-16" />
+        </>
+      )}
+      <div className="flex gap-2">
+        <label className="chip min-h-11 min-w-11 justify-center" aria-label="Primera tarjeta amarilla">
+          <input name="yellow1" type="checkbox" className="sr-only" defaultChecked={y >= 1} />🟨
+        </label>
+        <label className="chip min-h-11 min-w-11 justify-center" aria-label="Segunda tarjeta amarilla (incluye la primera)">
+          <input name="yellow2" type="checkbox" className="sr-only" defaultChecked={y >= 2} />🟨🟨
+        </label>
+        <label className="chip min-h-11 min-w-11 justify-center" aria-label="Tarjeta roja">
+          <input name="red" type="checkbox" className="sr-only" defaultChecked={r?.red_card ?? false} />🟥
+        </label>
+      </div>
+    </div>
+  );
+}
+
+export function readReport(fd: FormData) {
+  const n = (k: string) => Number.parseInt(String(fd.get(k) ?? "0"), 10) || 0;
+  return {
+    p_goals: n("goals"),
+    p_own_goals: n("own_goals"),
+    p_yellow: fd.get("yellow2") === "on" ? 2 : fd.get("yellow1") === "on" ? 1 : 0,
+    p_red: fd.get("red") === "on",
+  };
+}
+
+// Aviso de cuadre de goles informados frente al marcador.
+export function GoalsBalance({ reports, goalsFor }: { reports: MatchReport[]; goalsFor: number }) {
+  const sum = reports.reduce((n, r) => n + r.goals, 0);
+  if (sum === goalsFor) return <p className="mt-2 text-xs text-success">Los goles cuadran con el marcador ✓</p>;
+  if (sum > goalsFor) return null;
+  return <p className="mt-2 text-xs text-muted">Faltan {goalsFor - sum} goles por asignar al marcador ({sum} de {goalsFor})</p>;
+}
 
 // Partidos terminados en los que estoy en la alineación y aún no he dado mi informe.
 export async function pendingReports(supabase: Db, me: string): Promise<Match[]> {
@@ -150,7 +197,7 @@ export function ResultsList({
                 {r.display_name} {r.kind === "coach" && <span className="text-xs text-muted">(DT)</span>}
                 {rep && (
                   <span className="ml-2 text-sm">
-                    {"⚽".repeat(rep.goals)}{"🟨".repeat(rep.yellow_cards)}{rep.red_card && "🟥"}
+                    {"⚽".repeat(rep.goals)}{"🥅".repeat(rep.own_goals ?? 0)}{"🟨".repeat(rep.yellow_cards)}{rep.red_card && "🟥"}
                   </span>
                 )}
               </span>

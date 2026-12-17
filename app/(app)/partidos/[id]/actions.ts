@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { rpcErrorMessage } from "@/lib/session";
+import { readReport } from "@/lib/matches";
 import type { ActionState } from "../../../ui";
 
 export async function signupMatch(id: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -20,9 +21,7 @@ export async function saveReport(id: string, _: ActionState, form: FormData): Pr
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_match_report", {
     p_match: id,
-    p_goals: Number.parseInt(String(form.get("goals") ?? "0"), 10) || 0,
-    p_yellow: Number.parseInt(String(form.get("yellow") ?? "0"), 10) || 0,
-    p_red: form.get("red") === "on",
+    ...readReport(form),
   });
   if (error) return { error: rpcErrorMessage(error.message) };
   revalidatePath(`/partidos/${id}`);

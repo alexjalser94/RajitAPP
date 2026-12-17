@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
-import { MATCH_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
+import { GoalsBalance, MATCH_COLS, REPORT_COLS, ReportFields, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm, Avatar, TeamCrest } from "../../../ui";
 import { saveReport, signupMatch } from "./actions";
@@ -34,7 +34,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.from("badges").select("key,emoji,label"),
     supabase.from("match_signups").select("status,signup_role").eq("match_id", id).eq("player_id", player.id).maybeSingle<Signup>(),
     supabase.rpc("match_signup_roster", { p_match: id }),
-    supabase.from("match_reports").select("player_id,goals,yellow_cards,red_card").eq("match_id", id),
+    supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
   ]);
   type Att = { player_id: string; role: string; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
@@ -48,7 +48,6 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   for (const c of (comments ?? []) as { target: string; comment: string }[]) (commentsByName[c.target] ??= []).push(c.comment);
   const myReport = reports[player.id];
   const myRole = attendance.find((a) => a.player_id === player.id)?.role;
-  const reportedGoals = Object.values(reports).reduce((n, r) => n + r.goals, 0);
   const applicants = ((roster ?? []) as SignupEntry[]).filter((entry) => !listed.has(entry.player_id));
 
   return (
@@ -122,26 +121,14 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
             </li>
           ))}
         </ul>
-        {m.finished && !!Object.keys(reports).length && reportedGoals !== m.goals_for && (
-          <p className="mt-2 text-xs text-muted">Los goles informados ({reportedGoals}) no suman los del marcador ({m.goals_for}).</p>
-        )}
+        {m.finished && <GoalsBalance reports={Object.values(reports)} goalsFor={m.goals_for} />}
       </section>
 
       {mine && m.finished && m.published && (
         <section id="informe" className="card">
           <h2 className="mb-2 font-semibold">Tu informe</h2>
           <ActionForm action={saveReport.bind(null, id)} className="flex flex-col gap-2">
-            {myRole === "played" && (
-              <>
-                <label htmlFor="rep-goals" className="label">Goles</label>
-                <input id="rep-goals" name="goals" type="number" min={0} max={30} defaultValue={myReport?.goals ?? 0} className="input" />
-              </>
-            )}
-            <label htmlFor="rep-yellow" className="label">Tarjetas amarillas</label>
-            <input id="rep-yellow" name="yellow" type="number" min={0} max={2} defaultValue={myReport?.yellow_cards ?? 0} className="input" />
-            <label className="flex items-center gap-2 text-sm">
-              <input name="red" type="checkbox" className="h-5 w-5" defaultChecked={myReport?.red_card ?? false} /> Tarjeta roja
-            </label>
+            <ReportFields r={myReport} played={myRole === "played"} idPrefix="rep" />
             <button className="btn w-full">{myReport ? "Actualizar informe" : "Guardar informe"}</button>
           </ActionForm>
         </section>

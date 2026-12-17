@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { rpcErrorMessage } from "@/lib/session";
+import { readReport } from "@/lib/matches";
 import type { ActionState } from "../../ui";
 
 // RLS ya exige is_admin(); esto da un error claro y protege la parte con service_role.
@@ -218,9 +219,7 @@ export async function saveReportAdmin(match: string, player: string, _: ActionSt
     const { error } = await supabase.rpc("set_match_report", {
       p_match: match,
       p_player: player,
-      p_goals: Number.parseInt(str(fd, "goals"), 10) || 0,
-      p_yellow: Number.parseInt(str(fd, "yellow"), 10) || 0,
-      p_red: fd.get("red") === "on",
+      ...readReport(fd),
     });
     if (error) throw new Error(rpcErrorMessage(error.message));
   } catch (e) {

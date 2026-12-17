@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
-import { MATCH_COLS, SIGNUP_ROLES, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
+import { GoalsBalance, MATCH_COLS, REPORT_COLS, ReportFields, SIGNUP_ROLES, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
 import { ActionForm } from "../../../../ui";
 import { addSignup, saveReportAdmin, setAttendance, setVoting, updateMatch } from "../../actions";
 
@@ -14,7 +14,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
     supabase.from("players").select(PLAYER_COLS).eq("active", true).order("display_name"),
     supabase.from("attendance").select("player_id,role").eq("match_id", id),
     supabase.from("match_signups").select("player_id,status").eq("match_id", id),
-    supabase.from("match_reports").select("player_id,goals,yellow_cards,red_card").eq("match_id", id),
+    supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
   ]);
   if (!m) notFound();
   const ps = (players ?? []) as Player[];
@@ -95,27 +95,14 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
                   <li key={p.id}>
                     <ActionForm action={saveReportAdmin.bind(null, id, p.id)} className="rounded-xl border border-line p-3">
                       <p className="mb-2 font-medium">{p.display_name}</p>
-                      <div className="flex flex-wrap items-end gap-3">
-                        {roles[p.id] === "played" && (
-                          <label className="text-xs text-muted">
-                            Goles
-                            <input name="goals" type="number" min={0} max={30} defaultValue={r?.goals ?? 0} className="input mt-1 w-16" />
-                          </label>
-                        )}
-                        <label className="text-xs text-muted">
-                          Amarillas
-                          <input name="yellow" type="number" min={0} max={2} defaultValue={r?.yellow_cards ?? 0} className="input mt-1 w-20" />
-                        </label>
-                        <label className="flex min-h-11 items-center gap-2 text-sm">
-                          <input name="red" type="checkbox" className="h-5 w-5" defaultChecked={r?.red_card ?? false} /> Roja
-                        </label>
-                        <button className="btn-ghost ml-auto">Guardar</button>
-                      </div>
+                      <ReportFields r={r} played={roles[p.id] === "played"} idPrefix={`rep-${p.id}`} />
+                      <button className="btn-ghost mt-2">Guardar</button>
                     </ActionForm>
                   </li>
                 );
               })}
             </ul>
+            <GoalsBalance reports={Object.values(reports)} goalsFor={m.goals_for} />
           </>
         )}
       </section>

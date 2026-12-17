@@ -9,8 +9,7 @@ export type Rating = {
   kind: "player" | "coach";
   score: number;
   comment: string;
-  pos_badge: string | null;
-  neg_badge: string | null;
+  badges: string[];
 };
 export type Awards = { mvp: string; dandy: string; vaya_dia: string };
 
@@ -28,7 +27,11 @@ export async function submitBallot(matchId: string, ratings: Rating[], awards: A
         r.score <= 10 &&
         Number.isInteger(r.score * 2) &&
         typeof r.comment === "string" &&
-        r.comment.length <= 280,
+        r.comment.length <= 280 &&
+        Array.isArray(r.badges) &&
+        r.badges.length <= 3 &&
+        r.badges.every((b) => typeof b === "string") &&
+        new Set(r.badges).size === r.badges.length,
     ) &&
     ["mvp", "dandy", "vaya_dia"].every((k) => typeof awards?.[k as keyof Awards] === "string");
   const rivalOk =
