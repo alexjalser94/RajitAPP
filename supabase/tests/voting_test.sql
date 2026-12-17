@@ -1,7 +1,7 @@
 begin;
 set local time zone 'UTC';
 create extension if not exists pgtap with schema extensions;
-select plan(230);
+select plan(234);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -375,7 +375,7 @@ select lives_ok($$select public.open_month_poll((date_trunc('month', current_dat
 select throws_ok($$select public.open_month_poll('2026-01-15', now() + interval '2 days')$$,
   'P0001', 'mes invalido', 'mes que no empieza en dia 1 rechazado');
 select lives_ok($$select * from public.my_notifications()$$, 'my_notifications ejecuta');
-select is((select count(*) from public.my_trophies(extract(year from current_date)::int)), 57::bigint,
+select is((select count(*) from public.my_trophies(extract(year from current_date)::int)), 67::bigint,
   'my_trophies devuelve el catalogo');
 reset role;
 -- Nota -2 y 10 aceptadas por la tabla; -2.5 rechazada.
@@ -827,6 +827,81 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 select is((select badges from public.match_results('c0000000-0000-0000-0000-000000000020') where target_id = 'b0000000-0000-0000-0000-000000000004'),
   '{"mago":3,"coladero":2,"pulpo":1}'::jsonb, 'match_results: conteo de chapas de p4');
+reset role;
+
+-- 0033: trofeos históricos; cada partido cuenta solo al entrar en stat_rows (cierre + k).
+insert into auth.users (id, email) values
+  ('a0000000-0000-0000-0000-000000000099', 'trophies@rajitapp.vercel.app');
+insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed) values
+  ('b0000000-0000-0000-0000-000000000099', 'a0000000-0000-0000-0000-000000000099', 'trophies', 'Trophies', '{MC}', 'a0000000-0000-0000-0000-000000000099/a.png', true);
+
+insert into public.matches (id, played_on, opponent, published, voting_closes_at, created_by, finished)
+select ('c0000000-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid,
+       current_date - n * 20, 'Rival trofeos ' || n, true, now() - interval '1 day',
+       'b0000000-0000-0000-0000-000000000001', true
+  from generate_series(1, 29) n;
+insert into public.ballots (match_id, voter_id)
+select ('c0000000-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, v.player_id
+  from generate_series(1, 29) n
+ cross join (values
+   ('b0000000-0000-0000-0000-000000000001'::uuid),
+   ('b0000000-0000-0000-0000-000000000003'::uuid),
+   ('b0000000-0000-0000-0000-000000000004'::uuid)
+ ) v(player_id);
+insert into public.ratings (match_id, target_id, kind, score, badges)
+select ('c0000000-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid,
+       'b0000000-0000-0000-0000-000000000099', 'player',
+       case when n <= 2 then 4 else 6 end,
+       case r.rater when 1 then '{coladero,escopeta,desaparecido}'::text[]
+                    when 2 then '{salvador,manos_hierro,mago}'::text[]
+                    else '{fundido,mecha_corta,mantequilla}'::text[] end
+  from generate_series(1, 29) n cross join generate_series(1, 3) r(rater);
+
+-- Dos recibos no cuentan, aunque las dos valoraciones lleven la misma chapa.
+insert into public.matches (id, played_on, opponent, published, voting_closes_at, created_by, finished)
+values ('c0000000-0000-0000-0000-000000000131', current_date - 700, 'Rival oculto', true,
+        now() - interval '1 day', 'b0000000-0000-0000-0000-000000000001', true);
+insert into public.ballots (match_id, voter_id) values
+  ('c0000000-0000-0000-0000-000000000131', 'b0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000131', 'b0000000-0000-0000-0000-000000000003');
+insert into public.ratings (match_id, target_id, kind, score, badges) values
+  ('c0000000-0000-0000-0000-000000000131', 'b0000000-0000-0000-0000-000000000099', 'player', 4, '{coladero}'),
+  ('c0000000-0000-0000-0000-000000000131', 'b0000000-0000-0000-0000-000000000099', 'player', 4, '{coladero}');
+
+select ok((select count(distinct extract(year from played_on)) >= 2 from public.matches
+            where id between 'c0000000-0000-0000-0000-000000000101'::uuid and 'c0000000-0000-0000-0000-000000000129'::uuid),
+  'fixture de logros atraviesa más de un año');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
+select is((select count(*) from public.my_trophies(extract(year from current_date)::int)
+            where key = any(array['mala_epoca','queso_suizo','punteria_feria','sturridge','dali','terminator','oliver_y_benji','tieso','cerilla','flan'])
+              and unlocked_at is not null), 0::bigint,
+  '29 chapas y dos votos ocultos no alcanzan los umbrales');
+reset role;
+
+insert into public.matches (id, played_on, opponent, published, voting_closes_at, created_by, finished)
+values ('c0000000-0000-0000-0000-000000000130', current_date - 600, 'Rival trofeos 30', true,
+        now() - interval '1 day', 'b0000000-0000-0000-0000-000000000001', true);
+insert into public.ballots (match_id, voter_id) values
+  ('c0000000-0000-0000-0000-000000000130', 'b0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000130', 'b0000000-0000-0000-0000-000000000003'),
+  ('c0000000-0000-0000-0000-000000000130', 'b0000000-0000-0000-0000-000000000004');
+insert into public.ratings (match_id, target_id, kind, score, badges) values
+  ('c0000000-0000-0000-0000-000000000130', 'b0000000-0000-0000-0000-000000000099', 'player', 4, '{coladero,escopeta,desaparecido}'),
+  ('c0000000-0000-0000-0000-000000000130', 'b0000000-0000-0000-0000-000000000099', 'player', 4, '{salvador,manos_hierro,mago}'),
+  ('c0000000-0000-0000-0000-000000000130', 'b0000000-0000-0000-0000-000000000099', 'player', 4, '{fundido,mecha_corta,mantequilla}');
+set local role authenticated;
+select is((select count(*) from public.my_trophies(extract(year from current_date)::int)
+            where key = any(array['mala_epoca','queso_suizo','punteria_feria','sturridge','dali','terminator','oliver_y_benji','tieso','cerilla','flan'])
+              and unlocked_at is not null), 10::bigint,
+  'al alcanzar 30 chapas y tres medias bajas se conceden los diez trofeos');
+reset role;
+update public.matches set published = false where id = 'c0000000-0000-0000-0000-000000000130';
+set local role authenticated;
+select is((select count(*) from public.my_trophies(extract(year from current_date)::int)
+            where key = any(array['mala_epoca','queso_suizo','punteria_feria','sturridge','dali','terminator','oliver_y_benji','tieso','cerilla','flan'])
+              and unlocked_at is not null), 10::bigint,
+  'los trofeos históricos concedidos permanecen desbloqueados');
 reset role;
 
 -- anon

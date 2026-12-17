@@ -3,6 +3,7 @@ export const TROPHY_SVG = new Set<string>([
   "bocas","constante","debutante","diana","el_elegido","fijo_10","fijo_20","fijo_5","goat","jirafa","juanma_miranda","la_12","metela_tu","mis_amigos","mvp_1","mvp_3","nirafa","notable","omnipresente","pablo_alfaro","pep_guardiola","pitichi","racha_7","rajado","rey_tangana","rompepiernas","saco_boxeo","tu_quien_eres","vaya_dia_1","vaya_dia_3",
   "torpe","metepatas","sergio_ramos","deja_intentarlo","triple_20","nueve_mm","pillo","salmonete","francotirador","juninho","puskas","rogerio_ceni","puchimbol","amigos_bronco","estatua","t_rex","el_pupas","sinverguenza","willy_fog",
   "mejor_amigo","hermanos_otra_madre","juan_palomo","impecable","chupapollas","caza_tesoros","cristobal_colon","francesco",
+  "mala_epoca","queso_suizo","punteria_feria","sturridge","dali","terminator","oliver_y_benji","tieso","cerilla","flan",
 ]);
 
 // Animación al pulsar el trofeo (keyframes en globals.css); por defecto "boing".
