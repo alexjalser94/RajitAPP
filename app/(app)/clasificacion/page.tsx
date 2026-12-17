@@ -31,7 +31,8 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
   const { value, fmt } = TABS[tab];
   const rows = ((data ?? []) as Row[])
     .filter((r) => (tab === "medias" ? r.avg_score != null : value(r) > 0))
-    .sort((a, b) => value(b) - value(a) || a.display_name.localeCompare(b.display_name));
+    // Desempate de MVP: mejor media de puntos.
+    .sort((a, b) => value(b) - value(a) || (tab === "mvp" ? (b.avg_score ?? -1) - (a.avg_score ?? -1) : 0) || a.display_name.localeCompare(b.display_name));
   const top = Math.max(1, ...rows.map(value));
   const urls = await signAvatars(supabase, rows.map((r) => r.avatar_path));
 
