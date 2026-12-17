@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { rpcErrorMessage } from "@/lib/session";
+import { rpcErrorMessage, safeMessage } from "@/lib/session";
 import { readReport } from "@/lib/matches";
 import type { ActionState } from "../../ui";
 
@@ -16,7 +16,7 @@ async function admin() {
   return { supabase, me: me as string };
 }
 
-const fail = (e: unknown): ActionState => ({ error: e instanceof Error ? e.message : String(e) });
+const fail = (e: unknown): ActionState => ({ error: safeMessage(e instanceof Error ? e.message : String(e)) });
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const kickoffTime = (fd: FormData) => {
   const value = str(fd, "kickoff");

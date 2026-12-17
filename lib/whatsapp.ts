@@ -52,7 +52,7 @@ export function parseWhatsapp(text: string): Parsed {
     warnings.push(`El mensaje supera ${MAX_CHARS} caracteres; se ha recortado.`);
     text = text.slice(0, MAX_CHARS);
   }
-  let rows = text.split(/\r?\n/).map((l) => l.trimEnd());
+  let rows = text.split(/\r?\n/).map((l) => l.slice(0, 500).trimEnd());
   if (rows.length > MAX_LINES) {
     warnings.push(`El mensaje supera ${MAX_LINES} líneas; se ignoran las siguientes.`);
     rows = rows.slice(0, MAX_LINES);

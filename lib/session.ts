@@ -53,6 +53,15 @@ export async function signAvatars(
   );
 }
 
+const GENERIC_ERROR = "No se pudo completar la acción. Inténtalo de nuevo.";
+const TECHNICAL = /\b(violates|constraint|relation|column|duplicate key|null value|permission denied|function|syntax|invalid input)\b/i;
+// Pasa los mensajes de negocio (texto con espacios); oculta errores técnicos de Postgres.
+export function safeMessage(msg: string) {
+  if (/\p{L}+\s+\p{L}+/u.test(msg) && !TECHNICAL.test(msg)) return msg;
+  console.error("[rpc]", msg);
+  return GENERIC_ERROR;
+}
+
 export function rpcErrorMessage(msg: string) {
   if (msg.includes("alineación cerrada")) return "La alineación está cerrada: ya hay votos.";
   if (msg.includes("ya estás en la alineación")) return "Ya estás en la alineación de este partido.";
@@ -66,5 +75,5 @@ export function rpcErrorMessage(msg: string) {
   if (msg.includes("match_reports") && msg.includes("check")) return "Valores fuera de rango: goles y asistencias 0-30, en propia 0-10, amarillas 0-2.";
   if (msg.includes("match_signups_one_coach")) return "El partido ya tiene un DT asignado.";
   if (msg.includes("no asististe")) return "No estás convocado en este partido.";
-  return msg;
+  return safeMessage(msg);
 }

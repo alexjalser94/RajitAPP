@@ -3,7 +3,9 @@ import { MATCH_COLS, type Match } from "@/lib/matches";
 
 // Calendario de partidos en formato iCalendar (.ics): se abre en Google Calendar, iPhone, Outlook…
 // Solo miembros (la RLS limita a los partidos visibles); la hora de inicio es de Madrid.
-const esc = (t: string) => t.replace(/([\;,])/g, "\\$1").replace(/\n/g, "\\n");
+const esc = (t: string) => t.replace(/\\/g, "\\\\").replace(/([;,])/g, "\\$1").replace(/\r\n|\r|\n/g, "\\n");
+// Pliegue RFC 5545 simplificado: 70 caracteres por línea (seguro con multibyte), continuación con CRLF + espacio.
+const fold = (l: string) => (Array.from(l).length <= 70 ? l : (Array.from(l).join("").match(/[\s\S]{1,70}/gu) ?? [l]).join("\r\n "));
 const TZ = [
   "BEGIN:VTIMEZONE", "TZID:Europe/Madrid",
   "BEGIN:DAYLIGHT", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "TZNAME:CEST", "DTSTART:19700329T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "END:DAYLIGHT",
@@ -34,7 +36,7 @@ export async function GET() {
       `SUMMARY:${esc(`${m.jornada ? `J${m.jornada} · ` : ""}${who}`)}`,
       ...(m.venue ? [`LOCATION:${esc(m.venue)}`] : []),
       "END:VEVENT",
-    ].join("\r\n");
+    ].map(fold).join("\r\n");
   });
   const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//RajitAPP//Calendario//ES", "CALSCALE:GREGORIAN", "X-WR-CALNAME:RajitAPP · Partidos", "X-WR-TIMEZONE:Europe/Madrid", TZ, ...events, "END:VCALENDAR"].join("\r\n");
   return new Response(body, {
