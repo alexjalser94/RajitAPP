@@ -82,9 +82,9 @@ export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
 export type MatchReport = {
   player_id: string; goals: number; yellow_cards: number; red_card: boolean; own_goals: number; assists: number; red_reason: string | null;
   pen_committed: number; pen_missed: number; pen_scored: number; pen_won: number; fk_goals: number; bicycle_goals: number; goals_conceded: number;
-  normal_goals: number; bicycle_pending: number; bicycle_revision: number;
+  normal_goals: number; bicycle_pending: number; bicycle_revision: number; pen_saved: number;
 };
-export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals,assists,red_reason,pen_committed,pen_missed,pen_scored,pen_won,fk_goals,bicycle_goals,goals_conceded,normal_goals,bicycle_pending,bicycle_revision";
+export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals,assists,red_reason,pen_committed,pen_missed,pen_scored,pen_won,fk_goals,bicycle_goals,goals_conceded,normal_goals,bicycle_pending,bicycle_revision,pen_saved";
 
 export type Assist = { assister_id: string; scorer_id: string; n: number };
 export const ASSIST_COLS = "assister_id,scorer_id,n";
@@ -134,6 +134,8 @@ export function readReport(fd: FormData) {
     p_fk_goals: n("fk_goals"),
     p_bicycle_goals: n("bicycle_goals"),
     p_conceded: n("conceded"),
+    // Solo el portero ve la casilla; sin ella se conserva lo guardado (null).
+    p_pen_saved: fd.has("pen_saved") ? n("pen_saved") : null,
   };
 }
 
@@ -260,7 +262,7 @@ export function ResultsList({
 function ReportExtras({ rep }: { rep: MatchReport }) {
   const parts = [
     [rep.pen_scored, "pen. ✓"], [rep.pen_missed, "pen. ✗"], [rep.pen_won, "pen. provocado"],
-    [rep.pen_committed, "pen. cometido"], [rep.fk_goals, "falta"], [rep.bicycle_goals, "chilena"], [rep.goals_conceded, "🧤 encajados"],
+    [rep.pen_committed, "pen. cometido"], [rep.fk_goals, "falta"], [rep.bicycle_goals, "chilena"], [rep.goals_conceded, "🧤 encajados"], [rep.pen_saved, "🧤 pen. parado"],
   ].filter(([n]) => Number(n) > 0);
   if (!parts.length) return null;
   return <span className="ml-1 text-xs text-muted">{parts.map(([n, l]) => `${n} ${l}`).join(" · ")}</span>;

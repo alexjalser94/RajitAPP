@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireMember, signAvatars } from "@/lib/session";
+import { Delta, FormArrow, StatusIcon, Trend, fmtEur, fmtPct, marketEquivalence, marketValues } from "@/lib/market";
 import { Avatar } from "../../ui";
 
 type Row = {
@@ -20,19 +21,39 @@ const TABS = {
   medias: { label: "Medias", value: (r: Row) => r.avg_score ?? -1, fmt: (r: Row) => (r.avg_score == null ? "—" : Number(r.avg_score).toFixed(2)) },
   mvp: { label: "MVP 🏆", value: (r: Row) => r.mvp, fmt: (r: Row) => `${r.mvp}` },
   nvp: { label: "ÑVP 💩", value: (r: Row) => r.vaya_dia, fmt: (r: Row) => `${r.vaya_dia}` },
+  valor: { label: "Valor 💶", value: () => 0, fmt: () => "" },
 } as const;
 
 export default async function ClasificacionPage({ searchParams }: PageProps<"/clasificacion">) {
   const sp = await searchParams;
   const tab = (typeof sp.t === "string" && sp.t in TABS ? sp.t : "medias") as keyof typeof TABS;
+  // Pestaña Valor: orden por valor (defecto), mayores subidas o mayores bajadas.
+  const order = sp.o === "sube" || sp.o === "baja" ? sp.o : "valor";
   const { supabase, player } = await requireMember();
   const year = new Date().getFullYear();
-  const { data } = await supabase.rpc("season_rankings", { p_year: year });
+  const [{ data }, market, { data: players }] = await Promise.all([
+    supabase.rpc("season_rankings", { p_year: year }),
+    marketValues(supabase),
+    tab === "valor"
+      ? supabase.from("players").select("id,display_name,avatar_path").eq("active", true)
+      : Promise.resolve({ data: null }),
+  ]);
   const { value, fmt } = TABS[tab];
-  const rows = ((data ?? []) as Row[])
-    .filter((r) => (tab === "medias" ? r.avg_score != null : value(r) > 0))
-    // Desempate de MVP: mejor media de puntos.
-    .sort((a, b) => value(b) - value(a) || (tab === "mvp" ? (b.avg_score ?? -1) - (a.avg_score ?? -1) : 0) || a.display_name.localeCompare(b.display_name));
+  const rows = tab === "valor"
+    // Valor de mercado: todos los jugadores activos, de mayor a menor.
+    ? ((players ?? []) as { id: string; display_name: string; avatar_path: string | null }[])
+        .map((p) => ({ player_id: p.id, display_name: p.display_name, avatar_path: p.avatar_path } as Row))
+        .filter((r) => market[r.player_id])
+        .sort((a, b) => {
+          const [x, y] = [market[a.player_id], market[b.player_id]];
+          const by = order === "valor" ? Number(y.value) - Number(x.value)
+            : (order === "sube" ? 1 : -1) * (Number(y.delta_last ?? 0) - Number(x.delta_last ?? 0));
+          return by || a.display_name.localeCompare(b.display_name);
+        })
+    : ((data ?? []) as Row[])
+        .filter((r) => (tab === "medias" ? r.avg_score != null : value(r) > 0))
+        // Desempate de MVP: mejor media de puntos.
+        .sort((a, b) => value(b) - value(a) || (tab === "mvp" ? (b.avg_score ?? -1) - (a.avg_score ?? -1) : 0) || a.display_name.localeCompare(b.display_name));
   const top = Math.max(1, ...rows.map(value));
   const urls = await signAvatars(supabase, rows.map((r) => r.avatar_path));
 
@@ -46,6 +67,15 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
           </Link>
         ))}
       </nav>
+      {tab === "valor" && (
+        <nav className="flex gap-2" aria-label="Orden del valor de mercado">
+          {([["valor", "Valor"], ["sube", "▲ Mayores subidas"], ["baja", "▼ Mayores bajadas"]] as const).map(([k, label]) => (
+            <Link key={k} href={`/clasificacion?t=valor${k === "valor" ? "" : `&o=${k}`}`} className="chip min-h-11 flex-1 justify-center text-xs" aria-pressed={k === order}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
       {!rows.length ? (
         <p className="card text-sm text-muted">Aún no hay datos visibles esta temporada.</p>
       ) : (
@@ -53,16 +83,39 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
           {rows.map((r, i) => {
             const me = r.player_id === player.id;
             const medal = i < 3 ? ["🥇", "🥈", "🥉"][i] : null;
+            const mv = market[r.player_id];
             return (
               <li key={r.player_id} className={`row rounded-xl px-2 py-2 ${me ? "bg-[var(--brand-tint)] font-semibold text-accent" : ""}`}>
                 <div className="flex items-center gap-3">
                   <span className={`w-6 text-center font-mono ${medal ? "text-lg" : "text-muted"}`} aria-label={`Puesto ${i + 1}`}>{medal ?? i + 1}</span>
                   <Avatar url={urls[r.avatar_path ?? ""]} name={r.display_name} size={i < 3 ? 40 : 32} />
-                  <Link href={`/jugadores/${r.player_id}`} className="flex min-h-11 min-w-0 flex-1 items-center truncate">{r.display_name}{me ? " (tú)" : ""}</Link>
-                  <span className="text-xs text-muted">{r.played} PJ</span>
-                  <span className={`w-12 text-right font-mono font-extrabold ${i < 3 ? "text-xl" : ""}`}>{fmt(r)}</span>
+                  <Link href={`/jugadores/${r.player_id}`} className="flex min-h-11 min-w-0 flex-1 items-center">
+                    <span className="truncate">{r.display_name}{me ? " (tú)" : ""}</span>
+                    <FormArrow avg={mv?.form_avg} />
+                  </Link>
+                  {tab === "valor" ? (
+                    <span className="flex flex-col items-end">
+                      <span className="font-mono font-extrabold">{fmtEur(Number(mv.value))}</span>
+                      <span className="text-xs text-muted">ant. {fmtEur(Number(mv.prev_value))}</span>
+                      <span className="flex items-center gap-1"><Delta d={mv.delta_last} /><span className="text-[10px] text-muted">{fmtPct(mv.pct_last)}</span></span>
+                      <Trend mv={mv} />
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-xs text-muted">{r.played} PJ</span>
+                      <span className={`w-12 text-right font-mono font-extrabold ${i < 3 ? "text-xl" : ""}`}>{fmt(r)}</span>
+                    </>
+                  )}
                 </div>
-                {tab !== "medias" && (
+                {tab === "valor" && (
+                  <details className="mt-1 pl-9 text-xs text-muted">
+                    <summary className="flex min-h-11 cursor-pointer items-center gap-2">
+                      <StatusIcon status={mv.status} size={24} /> {mv.status}
+                    </summary>
+                    {marketEquivalence(Number(mv.value)) && <p className="italic">Vale lo mismo que… {marketEquivalence(Number(mv.value))}</p>}
+                  </details>
+                )}
+                {tab !== "medias" && tab !== "valor" && (
                   <div className="bar mt-2" aria-hidden>
                     <i style={{ transform: `scaleX(${value(r) / top})` }} />
                   </div>

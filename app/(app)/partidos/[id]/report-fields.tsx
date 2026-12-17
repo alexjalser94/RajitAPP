@@ -100,6 +100,12 @@ export function ReportFields({ r, played, idPrefix, goalkeeper = false, conceded
               <input id={`${idPrefix}-conceded`} name="conceded" type="number" inputMode="numeric" min={0} max={30} defaultValue={r?.goals_conceded ?? concededDefault} className={REPORT_NUMBER_CLASS} />
             </div>
           )}
+          {goalkeeper && (
+            <div className="flex items-center gap-2">
+              <label htmlFor={`${idPrefix}-pen-saved`} className="text-sm">🧤 Penaltis parados</label>
+              <input id={`${idPrefix}-pen-saved`} name="pen_saved" type="number" inputMode="numeric" min={0} max={10} defaultValue={r?.pen_saved ?? 0} className={REPORT_NUMBER_CLASS} />
+            </div>
+          )}
           <details className="w-full">
             <summary className="cursor-pointer text-sm text-muted">Otros penaltis</summary>
             <div className="mt-2 flex flex-wrap gap-2">

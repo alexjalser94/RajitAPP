@@ -8,13 +8,15 @@ import { ActionForm } from "../../ui";
 import { changePassword, sendSuggestion } from "./actions";
 import { wrappedAvailable } from "@/lib/wrapped-availability";
 import { TrophyPages, type ProfileTrophy } from "./trophy-pages";
+import { MarketCard, marketValues } from "@/lib/market";
 
 export default async function PerfilPage() {
   const { supabase, user, player } = await requireMember();
-  const [{ data: trophies }, urls, canSeeWrapped] = await Promise.all([
+  const [{ data: trophies }, urls, canSeeWrapped, market] = await Promise.all([
     supabase.rpc("my_trophies", { p_year: new Date().getFullYear() }),
     signAvatars(supabase, [player.avatar_path]),
     wrappedAvailable(supabase),
+    marketValues(supabase),
   ]);
   return (
     <>
@@ -29,6 +31,7 @@ export default async function PerfilPage() {
         avatarPath={player.avatar_path}
         avatarUrl={urls[player.avatar_path ?? ""]}
       />
+      <MarketCard supabase={supabase} playerId={player.id} mv={market[player.id]} />
       <TrophyPages trophies={(trophies ?? []) as ProfileTrophy[]} />
       <Suspense fallback={null}>
         <MyComments />

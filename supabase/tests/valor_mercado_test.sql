@@ -1,0 +1,115 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(28);
+
+-- 5 jugadores; P5 es portero. 4 partidos: M1-M2 y M4 visibles, M3 por debajo de k (2 recibos).
+insert into auth.users (id, email)
+select ('ae400000-0000-0000-0000-00000000000' || n)::uuid, 'mercado' || n || '@rajitapp.vercel.app'
+  from generate_series(1, 5) n;
+insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed)
+select ('be400000-0000-0000-0000-00000000000' || n)::uuid, ('ae400000-0000-0000-0000-00000000000' || n)::uuid,
+       'mercado' || n, 'Mercado ' || n, '{MC}', 'mercado' || n || '/avatar.png', true
+  from generate_series(1, 5) n;
+
+insert into public.matches (id, jornada, played_on, opponent, goals_for, goals_against, published, finished, voting_closes_at, created_by)
+values
+  ('ce400000-0000-0000-0000-000000000001', 91, current_date - 4, 'M1', 3, 0, true, true, now() - interval '1 day', 'be400000-0000-0000-0000-000000000001'),
+  ('ce400000-0000-0000-0000-000000000002', 92, current_date - 3, 'M2', 5, 4, true, true, now() - interval '1 day', 'be400000-0000-0000-0000-000000000001'),
+  ('ce400000-0000-0000-0000-000000000003', 93, current_date - 2, 'M3', 2, 0, true, true, now() - interval '1 day', 'be400000-0000-0000-0000-000000000001'),
+  ('ce400000-0000-0000-0000-000000000004', 94, current_date - 1, 'M4', 0, 1, true, true, now() - interval '1 day', 'be400000-0000-0000-0000-000000000001');
+
+-- Alineaciones antes de los recibos (se congelan con el primero).
+insert into public.attendance (match_id, player_id, role, goalkeeper) values
+  ('ce400000-0000-0000-0000-000000000001', 'be400000-0000-0000-0000-000000000001', 'played', false),
+  ('ce400000-0000-0000-0000-000000000001', 'be400000-0000-0000-0000-000000000002', 'played', false),
+  ('ce400000-0000-0000-0000-000000000001', 'be400000-0000-0000-0000-000000000003', 'played', false),
+  ('ce400000-0000-0000-0000-000000000001', 'be400000-0000-0000-0000-000000000004', 'played', false),
+  ('ce400000-0000-0000-0000-000000000001', 'be400000-0000-0000-0000-000000000005', 'played', true),
+  ('ce400000-0000-0000-0000-000000000002', 'be400000-0000-0000-0000-000000000001', 'played', false),
+  ('ce400000-0000-0000-0000-000000000002', 'be400000-0000-0000-0000-000000000002', 'injured_bench', false),
+  ('ce400000-0000-0000-0000-000000000002', 'be400000-0000-0000-0000-000000000003', 'played', false),
+  ('ce400000-0000-0000-0000-000000000002', 'be400000-0000-0000-0000-000000000004', 'played', false),
+  ('ce400000-0000-0000-0000-000000000002', 'be400000-0000-0000-0000-000000000005', 'played', true),
+  ('ce400000-0000-0000-0000-000000000003', 'be400000-0000-0000-0000-000000000001', 'played', false),
+  ('ce400000-0000-0000-0000-000000000004', 'be400000-0000-0000-0000-000000000003', 'played', false);
+
+insert into public.ballots (match_id, voter_id)
+select ('ce400000-0000-0000-0000-00000000000' || m)::uuid, ('be400000-0000-0000-0000-00000000000' || p)::uuid
+  from generate_series(1, 4) m cross join generate_series(1, 3) p
+ where not (m = 3 and p = 3);
+
+-- Notas (3 por objetivo; P4 en M1 solo 2 → sin media visible).
+insert into public.ratings (match_id, target_id, kind, score)
+select ('ce400000-0000-0000-0000-00000000000' || s.m)::uuid, ('be400000-0000-0000-0000-00000000000' || s.p)::uuid, 'player', s.score
+  from (values (1,1,8,3), (1,2,10,3), (1,3,0,3), (1,4,9,2), (1,5,5,3),
+               (2,1,6,3), (2,3,1,3), (2,4,7,3), (2,5,9,3),
+               (3,1,10,3), (4,3,9.5,3)) s(m, p, score, n)
+ cross join lateral generate_series(1, s.n);
+insert into public.award_votes (match_id, award, target_id)
+select 'ce400000-0000-0000-0000-000000000001', s.award::public.award, ('be400000-0000-0000-0000-00000000000' || s.p)::uuid
+  from (values ('mvp', 2), ('dandy', 1), ('vaya_dia', 3)) s(award, p)
+ cross join generate_series(1, 3);
+
+insert into public.match_reports (match_id, player_id, goals, pen_scored, bicycle_goals, assists, yellow_cards, red_card, red_reason) values
+  ('ce400000-0000-0000-0000-000000000001', 'be400000-0000-0000-0000-000000000001', 2, 0, 0, 1, 0, false, null),
+  ('ce400000-0000-0000-0000-000000000001', 'be400000-0000-0000-0000-000000000002', 1, 1, 0, 0, 0, false, null),
+  ('ce400000-0000-0000-0000-000000000002', 'be400000-0000-0000-0000-000000000001', 4, 0, 1, 0, 0, false, null),
+  ('ce400000-0000-0000-0000-000000000002', 'be400000-0000-0000-0000-000000000003', 0, 0, 0, 0, 1, true, 'hablar'),
+  ('ce400000-0000-0000-0000-000000000002', 'be400000-0000-0000-0000-000000000004', 0, 0, 0, 0, 2, false, null),
+  ('ce400000-0000-0000-0000-000000000002', 'be400000-0000-0000-0000-000000000005', 1, 0, 0, 0, 0, false, null),
+  ('ce400000-0000-0000-0000-000000000003', 'be400000-0000-0000-0000-000000000001', 2, 0, 0, 0, 0, false, null);
+
+select ok(not has_function_privilege('anon', 'public.market_values(int)', 'execute'), 'anon no ejecuta market_values');
+select ok(not has_function_privilege('anon', 'public.market_value_history(uuid)', 'execute'), 'anon no ejecuta market_value_history');
+select ok(not has_function_privilege('authenticated', 'public.market_moves(int)', 'execute'), 'market_moves es interna');
+select is(public.market_status(1.99), 'Exfutbolista', 'estatus < 2');
+select is(public.market_status(2), 'Transferible', 'estatus = 2');
+select is(public.market_status(10), 'Cono con ficha federativa', 'estatus = 10');
+select is(public.market_status(100), 'Candidato al Balón de Oro', 'estatus = 100');
+select is(public.market_status(100.01), 'Patrimonio de la humanidad', 'estatus > 100');
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"ae400000-0000-0000-0000-000000000005","role":"authenticated"}', true);
+select lives_ok($$select public.set_match_report('ce400000-0000-0000-0000-000000000001', 0, 0, false, p_pen_saved => 1)$$,
+  'el portero anota un penalti parado');
+select set_config('request.jwt.claims', '{"sub":"ae400000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select throws_ok($$select public.set_match_report('ce400000-0000-0000-0000-000000000001', 0, 0, false, p_pen_saved => 1)$$,
+  'solo el portero que jugó anota penaltis parados', 'un jugador de campo no anota penaltis parados');
+
+select set_config('request.jwt.claims', '{"sub":"ae400000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+create temp table v as select * from public.market_values(null);
+create temp table h as select h.*, p.n from generate_series(1, 5) p(n)
+  cross join lateral public.market_value_history(('be400000-0000-0000-0000-00000000000' || p.n)::uuid) h;
+
+-- P1: M1 media 8 (+3) Dandy (+2) doblete (+3,50) asistencia (+0,20) = 18,70;
+--     M2 media 6 (0) hat-trick 3 (+6) chilena (+15) >3 encajados (-1) = 38,70. M3 (<k) no cuenta.
+select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000001'), 38.70, 'P1 doblete, hat-trick, chilena, Dandy');
+select is((select status from v where player_id = 'be400000-0000-0000-0000-000000000001'), 'Titular indiscutible', 'estatus de P1');
+select is((select count(*) from h where n = 1), 2::bigint, 'partido por debajo de k no cuenta');
+-- P2: media 10 (+10) MVP (+4) penalti (+1) = 25; en M2 no jugó.
+select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000002'), 25.00, 'P2 media 10, MVP y penalti');
+select is((select delta_last from v where player_id = 'be400000-0000-0000-0000-000000000002'), 15.00, 'quien no juega no cambia');
+-- P3: M1 media 0 (-5) ÑVP (-4) = 1; M2 media 1 (-3) roja por hablar (-10) -1 → suelo 0; M4 media 9,5 (+5) = 5.
+select is((select value_after from h where n = 3 and match_id = 'ce400000-0000-0000-0000-000000000002'), 0.00, 'suelo en 0');
+select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000003'), 5.00, 'orden cronológico tras el suelo');
+select is((select form_avg from v where player_id = 'be400000-0000-0000-0000-000000000003'), 9.50, 'forma = media del último partido');
+-- P4: M1 sin media visible (0); M2 media 7 (+2) doble amarilla (-5) >3 encajados (-1) = 6.
+select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000004'), 6.00, 'P4 doble amarilla');
+-- P5 portero: M1 media 5 (0) portería a cero (+2) penalti parado (+5) = 17;
+--             M2 media 9 (+5) gol de portero (+3) >3 encajados (-2) = 23.
+select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000005'), 23.00, 'portero: cero, penalti parado, gol');
+select is((select value_after from h where n = 5 and match_id = 'ce400000-0000-0000-0000-000000000001'), 17.00, 'portero en M1');
+-- Tendencia. P1: +8,70 y +20 → up, 2 partidos, keep; pct = 20/18,70.
+select is((select row(trend, trend_matches, accel)::text from v where player_id = 'be400000-0000-0000-0000-000000000001'), '(up,2,keep)', 'tendencia P1');
+select is((select pct_last from v where player_id = 'be400000-0000-0000-0000-000000000001'), 107.0, 'porcentaje P1');
+select is((select prev_value from v where player_id = 'be400000-0000-0000-0000-000000000001'), 18.70, 'valor anterior P1');
+-- P5: +7 y +6 → up, 2, slow (se frena).
+select is((select row(trend, trend_matches, accel)::text from v where player_id = 'be400000-0000-0000-0000-000000000005'), '(up,2,slow)', 'tendencia P5 se frena');
+-- P3: -9, -1 (suelo), +5 → up, 1; pct null porque el valor anterior es 0.
+select is((select row(trend, trend_matches)::text from v where player_id = 'be400000-0000-0000-0000-000000000003'), '(up,1)', 'tendencia P3 cambia de signo');
+select ok((select pct_last is null from v where player_id = 'be400000-0000-0000-0000-000000000003'), 'sin porcentaje si el valor anterior es 0');
+reset role;
+select is((select count(*) from public.market_moves(1900)), 0::bigint, 'filtro de año');
+
+select * from finish();
+rollback;
