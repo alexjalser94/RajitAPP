@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { requireMember } from "@/lib/session";
 import { Brand, TabBar } from "../ui";
 import { ThemeToggle } from "../theme-toggle";
+import { HomeOnly } from "./home-only";
 import { RajadaAlert } from "./rajada-alert";
+import { StandingsChip } from "./standings-chip";
 
 // La sesión depende de cookies (dinámica): se lee dentro de Suspense para que el layout no bloquee la navegación.
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -11,6 +13,13 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <main className="page-in flex flex-1 flex-col gap-4 p-4 pb-24">
         <header className="flex items-center justify-between">
           <Brand size={24} />
+          <div className="ml-3 flex-1">
+            <HomeOnly>
+              <Suspense fallback={null}>
+                <StandingsChip />
+              </Suspense>
+            </HomeOnly>
+          </div>
           <ThemeToggle compact />
         </header>
         {children}

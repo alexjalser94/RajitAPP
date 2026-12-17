@@ -1,22 +1,19 @@
 import Link from "next/link";
 import { requireMember } from "@/lib/session";
-import { MATCH_COLS, ResultChip, fmtDate, fmtTime, monthKey, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
-import { getStandings } from "@/lib/league";
+import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import { TeamCrest } from "../ui";
 
 export default async function Home() {
   const { supabase, player } = await requireMember();
   // Sin filtro published: la RLS limita a miembros a lo publicado; el admin ve todo.
-  const [pending, { data }, standings] = await Promise.all([
+  const [pending, { data }] = await Promise.all([
     pendingVotes(supabase, player.id),
     supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
-    getStandings(),
   ]);
   const all = (data ?? []) as Match[];
   const today = todayMadrid();
   const next = all.find((m) => !m.finished && m.played_on >= today);
   const last = [...all].reverse().find((m) => m.finished);
-  const us = standings?.find((r) => r.isUs);
 
   return (
     <>
@@ -51,19 +48,6 @@ export default async function Home() {
       ) : (
         !next && <p className="card text-muted">Aún no hay partidos.</p>
       )}
-      {us && (
-        <Link href="/liga" className="card block">
-          <p className="text-sm text-muted">Clasificación de la liga</p>
-          <p className="mt-1 font-semibold">
-            {us.pos}º · {us.pts} pts <span className="text-sm font-normal text-muted">({us.pj} PJ · {us.g}G {us.e}E {us.p}P)</span>
-          </p>
-        </Link>
-      )}
-
-      <div className="grid grid-cols-3 gap-2 text-center text-sm">
-        <Link href="/clasificacion" className="btn-ghost">Ranking</Link>
-        <Link href={`/mes/${monthKey()}`} className="btn-ghost">Mes</Link>
-      </div>
     </>
   );
 }
