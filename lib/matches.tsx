@@ -195,12 +195,15 @@ export function ResultsList({
   comments = {},
   reports = {},
   assistTo = {},
+  live = false,
 }: {
   res: Result[];
   badges: Record<string, BadgeInfo>;
   comments?: Record<string, string[]>;
   reports?: Record<string, MatchReport>;
   assistTo?: Record<string, string>;
+  /** En vivo: media en pasos de 0,5 y sin recuentos (solo presencia). */
+  live?: boolean;
 }) {
   if (!res.length) return <p className="text-sm text-muted">Se publican al cerrar la votación si han votado al menos 3.</p>;
   const sorted = [...res].sort((x, y) => (x.kind === y.kind ? Number(y.avg_score) - Number(x.avg_score) : x.kind === "coach" ? 1 : -1));
@@ -224,14 +227,14 @@ export function ResultsList({
                 )}
               </span>
               <span className="text-right">
-                <span className="block font-mono text-2xl font-extrabold text-accent">{Number(r.avg_score).toFixed(2)}</span>
-                <span className="text-[10px] text-muted">{r.n_ratings} votos</span>
+                <span className="block font-mono text-2xl font-extrabold text-accent">{Number(r.avg_score).toFixed(live ? 1 : 2)}</span>
+                {!live && <span className="text-[10px] text-muted">{r.n_ratings} votos</span>}
               </span>
             </div>
             {!!awards.length && (
               <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
                 {awards.map(([k, n]) => (
-                  <span key={k} className="chip" aria-pressed="true">{AWARDS[k as keyof typeof AWARDS] ?? k} ×{n}</span>
+                  <span key={k} className="chip" aria-pressed="true">{AWARDS[k as keyof typeof AWARDS] ?? k}{live ? " (provisional)" : ` ×${n}`}</span>
                 ))}
               </p>
             )}
@@ -239,7 +242,7 @@ export function ResultsList({
               <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
                 {chapas.map(([k, n]) => (
                   <span key={k} className="chip">
-                    <span aria-hidden>{badges[k]?.emoji}</span> {badges[k]?.label ?? k} ×{n}
+                    <span aria-hidden>{badges[k]?.emoji}</span> {badges[k]?.label ?? k}{!live && ` ×${n}`}
                   </span>
                 ))}
               </p>

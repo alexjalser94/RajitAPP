@@ -44,6 +44,7 @@ Next.js habla con Supabase con la clave pública (anon) y la sesión del usuario
 - **Votos sin autor.** `ratings`, `award_votes` y `month_votes` no guardan quién votó ni cuándo. Quién ha votado se registra aparte, en `ballots` y `month_ballots` (el "recibo"), sin ningún vínculo con el voto.
 - **Sin acceso directo.** RLS activo en todas las tablas y permisos revocados a `anon` y `authenticated`. Los votos solo se escriben y leen mediante RPCs `security definer` con `search_path = ''`.
 - **Umbral de anonimato.** `anon_threshold()` vale 3. Los resultados y comentarios solo se muestran con la votación cerrada, con al menos 3 recibos y, por jugador o DT, al menos 3 valoraciones; si no, esa fila se suprime.
+- **Resultados en vivo.** Con la votación abierta, quien ya ha votado ve una instantánea agregada (`match_live_snapshots`) que se guarda cada 3 recibos, con el mismo umbral por objetivo y sin comentarios (`match_live_results`).
 - **Estadísticas.** Clasificaciones, candidatos del mes, Wrapped y resumen salen de la función interna `stat_rows()`, que aplica ese mismo umbral. Nunca exponen votos individuales.
 - **RPCs principales:** `submit_ballot`, `match_results`, `match_comments`, `match_summary`, `season_rankings`, `season_wrapped`, `open_month_poll`, `month_candidates`, `submit_month_vote`, `month_results`, `redeem_invite`, `complete_profile`, `update_profile`.
 - **Avatares** en un bucket privado de Storage: lectura para miembros, escritura solo en la carpeta propia.

@@ -5,6 +5,7 @@ import { ASSIST_COLS, GoalsBalance, MATCH_COLS, assistLabels, type Assist, REPOR
 import { positionsText } from "@/lib/positions";
 import { ActionForm, Avatar, TeamCrest } from "../../../ui";
 import { saveReport, signupMatch } from "./actions";
+import { LiveRefresh } from "./live-refresh";
 import { RefreshAtOpening } from "./refresh-at-opening";
 import { ReportFields } from "./report-fields";
 
@@ -27,7 +28,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
   if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,starter,goalkeeper,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
@@ -37,6 +38,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.rpc("match_signup_roster", { p_match: id }),
     supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
     supabase.from("match_assists").select(ASSIST_COLS).eq("match_id", id),
+    supabase.rpc("match_live_results", { p_match: id }),
   ]);
   type Att = { player_id: string; role: string; starter: boolean; goalkeeper: boolean; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
@@ -55,6 +57,10 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const assistTo = assistLabels(assists, names);
   const mates = attendance.filter((a) => a.role === "played" && a.player_id !== player.id).map((a) => ({ id: a.player_id, name: names[a.player_id] }));
   const given = Object.fromEntries(assists.filter((a) => a.assister_id === player.id).map((a) => [a.scorer_id, a.n]));
+  // Resultados en vivo (provisionales): solo con la votación abierta; null si no aplica.
+  type Live = { state: "needs_vote" | "final" | "waiting" | "live"; published_ballots?: number; results?: Result[] };
+  const liveData = status === "open" ? (live as Live | null) : null;
+  const badgeMap = Object.fromEntries((badges ?? []).map((b) => [b.key, { emoji: b.emoji, label: b.label }]));
   const applicants = ((roster ?? []) as SignupEntry[]).filter((entry) => !listed.has(entry.player_id));
 
   return (
@@ -145,9 +151,30 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         </section>
       )}
 
+      {liveData && liveData.state !== "final" && (
+        <section className="card">
+          <h2 className="mb-2 font-semibold">Resultados en vivo (provisionales)</h2>
+          {liveData.state === "needs_vote" ? (
+            <>
+              <p className="text-sm text-muted">Vota para ver los resultados en vivo.</p>
+              {mine && <Link href={`/partidos/${id}/votar`} className="btn mt-3 w-full">Votar</Link>}
+            </>
+          ) : liveData.state === "waiting" ? (
+            <p className="text-sm text-muted">Aún no hay suficientes votos (mínimo 3).</p>
+          ) : (
+            <>
+              <p className="mb-2 text-xs text-muted">Basado en {liveData.published_ballots} votos · se actualiza cada 3 votos</p>
+              <ResultsList res={liveData.results ?? []} badges={badgeMap} reports={reports} assistTo={assistTo} live />
+            </>
+          )}
+          {liveData.state !== "needs_vote" && <LiveRefresh />}
+          <p className="mt-2 text-xs text-muted">Los resultados provisionales solo muestran conjuntos de al menos 3 votos y no permiten saber quién votó qué.</p>
+        </section>
+      )}
+
       <section className="card">
         <h2 className="mb-2 font-semibold">Resumen del partido</h2>
-        <ResultsList res={res} badges={Object.fromEntries((badges ?? []).map((b) => [b.key, { emoji: b.emoji, label: b.label }]))} comments={commentsByName} reports={reports} assistTo={assistTo} />
+        <ResultsList res={res} badges={badgeMap} comments={commentsByName} reports={reports} assistTo={assistTo} />
         {!!res.length && (
           <Link href={`/partidos/${id}/resumen`} className="btn-ghost mt-3 w-full">Resumen para compartir</Link>
         )}
