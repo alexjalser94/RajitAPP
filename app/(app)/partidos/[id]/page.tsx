@@ -27,7 +27,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   if (!m) notFound();
 
   const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }] = await Promise.all([
-    supabase.from("attendance").select("player_id,role,players(display_name,avatar_path,positions)").eq("match_id", id),
+    supabase.from("attendance").select("player_id,role,starter,goalkeeper,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
     supabase.rpc("match_comments", { p_match: id }),
@@ -36,7 +36,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.rpc("match_signup_roster", { p_match: id }),
     supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
   ]);
-  type Att = { player_id: string; role: string; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
+  type Att = { player_id: string; role: string; starter: boolean; goalkeeper: boolean; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
   const urls = await signAvatars(supabase, attendance.map((a) => a.players?.avatar_path));
   const mine = attendance.some((a) => a.player_id === player.id);
@@ -97,6 +97,8 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
               <Avatar url={urls[a.players?.avatar_path ?? ""]} name={a.players?.display_name ?? "?"} size={36} />
               <span className="flex-1">
                 {a.players?.display_name}
+                {a.starter && <span className="ml-1" title="Titular">⭐</span>}
+                {a.goalkeeper && <span className="ml-1" title="Portero">🧤</span>}
                 {reports[a.player_id] && (
                   <span className="ml-2 text-sm">
                     {"⚽".repeat(reports[a.player_id].goals)}{"👟".repeat(reports[a.player_id].assists ?? 0)}{"🟨".repeat(reports[a.player_id].yellow_cards)}{reports[a.player_id].red_card && "🟥"}
@@ -128,7 +130,9 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         <section id="informe" className="card">
           <h2 className="mb-2 font-semibold">Tu informe</h2>
           <ActionForm action={saveReport.bind(null, id)} className="flex flex-col gap-2">
-            <ReportFields r={myReport} played={myRole === "played"} idPrefix="rep" />
+            <ReportFields r={myReport} played={myRole === "played"} idPrefix="rep"
+              goalkeeper={!!attendance.find((a) => a.player_id === player.id)?.goalkeeper}
+              concededDefault={attendance.filter((a) => a.goalkeeper).length === 1 ? m.goals_against : 0} />
             <button className="btn w-full">{myReport ? "Actualizar informe" : "Guardar informe"}</button>
           </ActionForm>
         </section>

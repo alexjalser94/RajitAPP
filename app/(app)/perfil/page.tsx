@@ -7,7 +7,8 @@ import { MyComments } from "./my-comments";
 import { ActionForm } from "../../ui";
 import { changePassword, sendSuggestion } from "./actions";
 import { wrappedAvailable } from "@/lib/wrapped-availability";
-import { TrophyIcon } from "@/lib/trophies";
+import { TROPHY_ANIM, TrophyIcon } from "@/lib/trophies";
+import { TrophyCard } from "./trophy-card";
 
 type Trophy = { key: string; label: string; emoji: string; unlocked_at: string | null };
 
@@ -36,7 +37,9 @@ export default async function PerfilPage() {
         <ul className="grid grid-cols-2 gap-2">
           {((trophies ?? []) as Trophy[]).map((t) => (
             <li key={t.key} className={`card flex flex-col gap-1 ${t.unlocked_at ? "" : "opacity-50 grayscale"}`}>
-              <span className="text-3xl" aria-hidden="true">{t.unlocked_at ? <TrophyIcon k={t.key} emoji={t.emoji} /> : "🔒"}</span>
+              <TrophyCard label={t.label} anim={t.unlocked_at ? TROPHY_ANIM[t.key] ?? "boing" : "shake"}>
+                {t.unlocked_at ? <TrophyIcon k={t.key} emoji={t.emoji} /> : "🔒"}
+              </TrophyCard>
               <span className="font-bold">{t.label}</span>
               {t.unlocked_at && (
                 <span className="text-xs text-accent">

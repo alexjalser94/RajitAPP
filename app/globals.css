@@ -399,7 +399,35 @@ body {
     animation-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .shimmer::after {
+  .shimmer::after,
+  .trophy-anim[data-anim] {
     animation: none !important;
   }
 }
+
+/* Animaciones de trofeos al pulsar (perfil/trophy-card.tsx). Van en el contenedor, no en el <img>. */
+.trophy-anim { display: inline-block; }
+.trophy-anim[data-anim="boing"] { animation: t-boing .6s ease; }
+.trophy-anim[data-anim="spin"] { animation: t-spin .8s ease; }
+.trophy-anim[data-anim="shake"] { animation: t-shake .5s ease; }
+.trophy-anim[data-anim="wobble"] { animation: t-wobble .8s ease; }
+.trophy-anim[data-anim="flip"] { animation: t-flip .8s ease; }
+.trophy-anim[data-anim="kick"] { animation: t-kick .6s ease; }
+.trophy-anim[data-anim="fall"] { animation: t-fall .8s ease; }
+.trophy-anim[data-anim="fly"] { animation: t-fly .9s ease; }
+.trophy-anim[data-anim="punch"] { animation: t-punch .5s ease; }
+.trophy-anim[data-anim="zoom"] { animation: t-zoom .6s ease; }
+.trophy-anim[data-anim="sad"] { animation: t-sad 1s ease; }
+.trophy-anim[data-anim="freeze"] { animation: t-freeze 1s ease; }
+@keyframes t-boing { 30% { transform: scale(1.25, .8); } 60% { transform: scale(.9, 1.15) translateY(-8px); } }
+@keyframes t-spin { to { transform: rotate(360deg); } }
+@keyframes t-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@keyframes t-wobble { 25% { transform: rotate(-15deg); } 50% { transform: rotate(12deg); } 75% { transform: rotate(-6deg); } }
+@keyframes t-flip { to { transform: rotateY(360deg); } }
+@keyframes t-kick { 30% { transform: rotate(-20deg) translateX(-4px); } 60% { transform: rotate(10deg) translateX(10px); } }
+@keyframes t-fall { 40% { transform: translateY(14px) rotate(25deg); } 70% { transform: translateY(10px) rotate(20deg); } }
+@keyframes t-fly { 50% { transform: translate(14px, -18px) rotate(15deg); opacity: .4; } }
+@keyframes t-punch { 30% { transform: scale(.8) translateX(-6px); } 50% { transform: scale(1.3) translateX(6px); } }
+@keyframes t-zoom { 50% { transform: scale(1.5); } }
+@keyframes t-sad { 50% { transform: translateY(6px) scale(.9); filter: saturate(.3); } }
+@keyframes t-freeze { 20%, 80% { filter: hue-rotate(180deg) brightness(1.2); transform: scale(1.05); } }

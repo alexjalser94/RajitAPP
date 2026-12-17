@@ -28,7 +28,8 @@ npm run build             # build de producción
 npm run lint              # ESLint
 npx tsc --noEmit          # tipos
 supabase db push          # aplicar migraciones al proyecto vinculado
-supabase test db          # tests pgTAP (supabase/tests/voting_test.sql)
+supabase test db          # tests pgTAP (supabase/tests/*.sql)
+npm test                  # tests del parser de WhatsApp (lib/whatsapp.test.mjs, node --test)
 ```
 
 ## Convenciones
@@ -73,6 +74,10 @@ supabase test db          # tests pgTAP (supabase/tests/voting_test.sql)
 | 0021 | `match_reports.own_goals` (goles en propia, 0-10, cuentan en `goals_against`); `set_match_report(..., p_own_goals)` bloquea el partido y falla si la suma de goles supera `goals_for` o la de propia supera `goals_against`; tests en `supabase/tests/match_reports_test.sql` |
 | 0022 | `match_reports.assists` (0-30) y `red_reason` (`hablar`/`patada`/`otra`, solo con roja); `set_match_report(..., p_assists, p_red_reason)`: asistencias solo de quien jugó y su suma <= goles a favor |
 | 0023 | `trophies.season`/`revocable` y 20 trofeos nuevos (por año natural); `season_closed(p_year)`; `trophy_status(p_player, p_year)` INTERNA (sin grant) con todas las reglas; `my_trophies` concede en cualquier año y retira los revocables (salen de `match_reports`) |
+| 0025 | `attendance.starter`/`goalkeeper` (solo con `played`); `attendance_frozen` permite con votos cambiar solo titular/portero (no rol, INSERT ni DELETE) |
+| 0026 | `match_reports`: `pen_committed`, `pen_missed`, `pen_scored`, `pen_won`, `fk_goals`, `bicycle_goals` (0-10), `goals_conceded` (0-30, solo portero, suma <= `goals_against`); `set_match_report` de 15 args (los 8 primeros como 0022) |
+| 0027 | `match_signups.absence_reason` (`viaje`/`lesion`/`familia`/`trabajo`/`otro`, solo lo ven el jugador y el admin); `player_aliases` (lectura solo admin); `apply_whatsapp_roster(p_match, p_entries, p_aliases)` (solo admin, sin texto libre; no toca `attendance`) |
+| 0028 | 19 trofeos nuevos (sort 31-49) y `trophy_status` con penaltis, faltas, chilenas, portero, ausencias y titulares con el mismo DT; puchimbol reutiliza `rt` (k >= umbral) |
 
 `match_signups` (0011): inscripción del jugador a un partido (`pending` → `approved`/`rejected` por el admin → tras jugarse `attended`/`absent` con `confirm_attendance`, que escribe en `attendance`). Solo lectura directa (propias o admin); escritura solo por RPC. No se relaciona con `ballots` ni votos. Con el primer recibo del partido la alineación (`attendance`) queda congelada.
 

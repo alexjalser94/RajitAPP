@@ -1,0 +1,132 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { normalizeName, parseWhatsapp, resolve, type AliasRef, type PlayerRef, type Reason, type Resolved } from "@/lib/whatsapp";
+import { ActionForm, type ActionState } from "../../../../ui";
+
+const REASONS: Record<Reason, string> = { viaje: "✈️ Viaje", lesion: "🤕 Lesión", familia: "🍼 Familia", trabajo: "💼 Trabajo", otro: "Otro" };
+const IGNORE = "ignore";
+
+export function WhatsappImport({ action, players, aliases, playedOn, opponent, locked }: {
+  action: (s: ActionState, f: FormData) => Promise<ActionState>;
+  players: PlayerRef[];
+  aliases: AliasRef[];
+  playedOn: string; // YYYY-MM-DD
+  opponent: string;
+  locked: string[]; // en la alineación, asistió o DT: su ausencia se omite
+}) {
+  const [text, setText] = useState("");
+  // Por nombre normalizado: jugador elegido (o IGNORE), recordar alias y motivo editado.
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const [remember, setRemember] = useState<Record<string, boolean>>({});
+  const [reason, setReason] = useState<Record<string, Reason | "">>({});
+
+  const parsed = useMemo(() => parseWhatsapp(text), [text]);
+  const { entries, warnings: resWarnings } = useMemo(() => resolve(parsed.lines, players, aliases), [parsed, players, aliases]);
+  const names = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p.display_name])), [players]);
+  const lockedSet = useMemo(() => new Set(locked), [locked]);
+
+  const warnings = [...parsed.warnings, ...resWarnings];
+  const h = parsed.header;
+  const [, mm, dd] = playedOn.split("-").map(Number);
+  if (h.day && h.month && (h.day !== dd || h.month !== mm)) warnings.push(`La fecha del mensaje (${h.day}/${h.month}) no coincide con el partido (${dd}/${mm}).`);
+  if (h.opponent && !normalizeName(opponent).includes(normalizeName(h.opponent)) && !normalizeName(h.opponent).includes(normalizeName(opponent))) {
+    warnings.push(`El rival del mensaje (${h.opponent}) no coincide con el partido (${opponent}).`);
+  }
+
+  const saved = entries.filter((e) => e.section !== "noreply");
+  const target = (e: Resolved) => (e.status === "ok" ? e.playerId : pick[e.norm] || null);
+  const pending = saved.filter((e) => !target(e)).length;
+
+  const payload = (() => {
+    const seen = new Set<string>();
+    const out: { player_id: string; status: "approved" | "absent"; reason: Reason | null }[] = [];
+    // ✅ primero: si un jugador sale dos veces, gana el apuntado.
+    for (const e of [...saved].sort((a, b) => (a.section === "in" ? 0 : 1) - (b.section === "in" ? 0 : 1))) {
+      const id = target(e);
+      if (!id || id === IGNORE || seen.has(id)) continue;
+      seen.add(id);
+      out.push({ player_id: id, status: e.section === "in" ? "approved" : "absent", reason: e.section === "out" ? (reason[e.norm] ?? e.reason) || null : null });
+    }
+    const al = saved
+      .filter((e) => e.status !== "ok" && remember[e.norm] && pick[e.norm] && pick[e.norm] !== IGNORE && e.norm.length <= 40)
+      .map((e) => ({ alias: e.norm, player: pick[e.norm] }));
+    return JSON.stringify({ entries: out, aliases: al });
+  })();
+
+  const row = (e: Resolved, i: number) => {
+    const id = target(e);
+    const skipped = e.section === "out" && id && id !== IGNORE && lockedSet.has(id);
+    return (
+      <li key={`${e.section}-${i}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-2 text-sm">
+        <span className="min-w-0 flex-1">
+          {e.name}
+          {e.note && <span className="ml-1 text-xs text-muted">({e.note})</span>}
+          {e.status === "ok" && e.playerId && names[e.playerId] !== e.name && <span className="ml-1 text-xs text-muted">→ {names[e.playerId]}</span>}
+          {skipped && <span className="ml-1 text-xs text-danger">se omitirá (ya consta en la alineación)</span>}
+        </span>
+        {e.status !== "ok" && (
+          <>
+            <select aria-label={`Jugador para ${e.name}`} required value={pick[e.norm] ?? ""} className="input w-auto"
+              onChange={(ev) => setPick({ ...pick, [e.norm]: ev.target.value })}>
+              <option value="" disabled>{e.status === "ambiguous" ? "¿Cuál?" : "No reconocido"}</option>
+              <option value={IGNORE}>Ignorar</option>
+              {[...e.candidates.map((c) => players.find((p) => p.id === c)!), ...players.filter((p) => !e.candidates.includes(p.id))].map((p) => (
+                <option key={p.id} value={p.id}>{p.display_name}</option>
+              ))}
+            </select>
+            <label className="flex items-center gap-1 text-xs">
+              <input type="checkbox" checked={!!remember[e.norm]} onChange={(ev) => setRemember({ ...remember, [e.norm]: ev.target.checked })} />
+              Recordar alias
+            </label>
+          </>
+        )}
+        {e.section === "out" && (
+          <select aria-label={`Motivo de ${e.name}`} value={reason[e.norm] ?? e.reason ?? ""} className="input w-auto"
+            onChange={(ev) => setReason({ ...reason, [e.norm]: ev.target.value as Reason | "" })}>
+            <option value="">Sin motivo</option>
+            {Object.entries(REASONS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        )}
+      </li>
+    );
+  };
+
+  const list = (s: "in" | "out", title: string) => {
+    const xs = entries.filter((e) => e.section === s);
+    return !!xs.length && (
+      <>
+        <h3 className="mt-2 font-semibold">{title} ({xs.length})</h3>
+        <ul className="flex flex-col gap-1">{xs.map(row)}</ul>
+      </>
+    );
+  };
+  const noreply = entries.filter((e) => e.section === "noreply");
+
+  return (
+    <ActionForm action={action} className="flex flex-col gap-2">
+      <label className="label" htmlFor="wa-text">Pega aquí el mensaje de WhatsApp</label>
+      <textarea id="wa-text" value={text} onChange={(e) => setText(e.target.value)} rows={6} maxLength={5000} className="input" />
+      {(h.day || h.time || h.opponent || h.venue) && (
+        <p className="text-xs text-muted">
+          {h.day && h.month && `📅 ${h.day}/${h.month} `}{h.time && `⏰ ${h.time} `}{h.callTime && `(convocatoria ${h.callTime}) `}
+          {h.opponent && `⚽ ${h.opponent} `}{h.venue && `📍 ${h.venue}`}
+        </p>
+      )}
+      {!!warnings.length && (
+        <ul className="flex flex-col gap-1 text-xs text-danger">{warnings.map((w, i) => <li key={i}>⚠️ {w}</li>)}</ul>
+      )}
+      {list("in", "✅ Apuntados")}
+      {list("out", "❌ No pueden")}
+      {!!noreply.length && (
+        <p className="mt-2 text-sm text-muted">🤷 Sin respuesta (no se guarda): {noreply.map((e) => e.name).join(", ")}</p>
+      )}
+      <input type="hidden" name="payload" value={payload} />
+      {!!text.trim() && (
+        <button className="btn" disabled={!saved.length || pending > 0}>
+          {pending > 0 ? `Resuelve ${pending} nombre${pending > 1 ? "s" : ""}` : "Aplicar convocatoria"}
+        </button>
+      )}
+    </ActionForm>
+  );
+}

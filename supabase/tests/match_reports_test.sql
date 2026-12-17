@@ -20,7 +20,7 @@ insert into public.attendance (match_id, player_id, role) values
   ('c1000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000003', 'played'),
   ('c1000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000004', 'injured_bench');
 
-select ok(not has_function_privilege('anon', 'public.set_match_report(uuid, int, int, boolean, uuid, int, int, text)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.set_match_report(uuid, int, int, boolean, uuid, int, int, text, int, int, int, int, int, int, int)', 'execute'),
   'anon sin ejecución');
 
 set local role authenticated;

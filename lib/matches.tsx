@@ -79,11 +79,27 @@ export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
   return (data ?? []) as Match[];
 }
 
-export type MatchReport = { player_id: string; goals: number; yellow_cards: number; red_card: boolean; own_goals: number; assists: number; red_reason: string | null };
-export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals,assists,red_reason";
+export type MatchReport = {
+  player_id: string; goals: number; yellow_cards: number; red_card: boolean; own_goals: number; assists: number; red_reason: string | null;
+  pen_committed: number; pen_missed: number; pen_scored: number; pen_won: number; fk_goals: number; bicycle_goals: number; goals_conceded: number;
+};
+export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals,assists,red_reason,pen_committed,pen_missed,pen_scored,pen_won,fk_goals,bicycle_goals,goals_conceded";
+
+// Campos extra del informe: [columna, etiqueta corta].
+const EXTRA_FIELDS = [
+  ["pen_scored", "Pen. marcado"],
+  ["pen_missed", "Pen. fallado"],
+  ["pen_won", "Pen. provocado"],
+  ["pen_committed", "Pen. cometido"],
+  ["fk_goals", "Gol de falta"],
+  ["bicycle_goals", "Gol de chilena"],
+] as const;
 
 // Campos del informe (goles, en propia, tarjetas como casillas). La 2ª amarilla implica la 1ª (se resuelve al guardar).
-export function ReportFields({ r, played, idPrefix }: { r?: MatchReport; played: boolean; idPrefix: string }) {
+// goalkeeper: muestra "Encajados"; concededDefault: propuesta (goles en contra) si es el único portero.
+export function ReportFields({ r, played, idPrefix, goalkeeper = false, concededDefault = 0 }: {
+  r?: MatchReport; played: boolean; idPrefix: string; goalkeeper?: boolean; concededDefault?: number;
+}) {
   const y = r?.yellow_cards ?? 0;
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -95,6 +111,23 @@ export function ReportFields({ r, played, idPrefix }: { r?: MatchReport; played:
           <input id={`${idPrefix}-own`} name="own_goals" type="number" min={0} max={10} defaultValue={r?.own_goals ?? 0} className="input w-16" />
           <label htmlFor={`${idPrefix}-assists`} className="text-sm">👟 Asist.</label>
           <input id={`${idPrefix}-assists`} name="assists" type="number" min={0} max={30} defaultValue={r?.assists ?? 0} className="input w-16" />
+          {goalkeeper && (
+            <>
+              <label htmlFor={`${idPrefix}-conceded`} className="text-sm">🧤 Encajados</label>
+              <input id={`${idPrefix}-conceded`} name="conceded" type="number" min={0} max={30} defaultValue={r?.goals_conceded ?? concededDefault} className="input w-16" />
+            </>
+          )}
+          <details className="w-full">
+            <summary className="cursor-pointer text-sm text-muted">Penaltis, faltas, chilena</summary>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {EXTRA_FIELDS.map(([k, label]) => (
+                <label key={k} htmlFor={`${idPrefix}-${k}`} className="flex flex-col text-xs">
+                  {label}
+                  <input id={`${idPrefix}-${k}`} name={k} type="number" min={0} max={10} defaultValue={r?.[k] ?? 0} className="input w-14" />
+                </label>
+              ))}
+            </div>
+          </details>
         </>
       )}
       <div className="flex gap-2">
@@ -128,6 +161,13 @@ export function readReport(fd: FormData) {
     p_red: fd.get("red") === "on",
     p_assists: n("assists"),
     p_red_reason: fd.get("red") === "on" && ["hablar", "patada", "otra"].includes(String(fd.get("red_reason"))) ? String(fd.get("red_reason")) : null,
+    p_pen_committed: n("pen_committed"),
+    p_pen_missed: n("pen_missed"),
+    p_pen_scored: n("pen_scored"),
+    p_pen_won: n("pen_won"),
+    p_fk_goals: n("fk_goals"),
+    p_bicycle_goals: n("bicycle_goals"),
+    p_conceded: n("conceded"),
   };
 }
 
@@ -209,6 +249,7 @@ export function ResultsList({
                 {rep && (
                   <span className="ml-2 text-sm">
                     {"⚽".repeat(rep.goals)}{"👟".repeat(rep.assists ?? 0)}{"🥅".repeat(rep.own_goals ?? 0)}{"🟨".repeat(rep.yellow_cards)}{rep.red_card && "🟥"}
+                    <ReportExtras rep={rep} />
                   </span>
                 )}
               </span>
@@ -245,6 +286,16 @@ export function ResultsList({
       })}
     </ol>
   );
+}
+
+// Extras compactos del informe (solo los que no son 0).
+function ReportExtras({ rep }: { rep: MatchReport }) {
+  const parts = [
+    [rep.pen_scored, "pen. ✓"], [rep.pen_missed, "pen. ✗"], [rep.pen_won, "pen. provocado"],
+    [rep.pen_committed, "pen. cometido"], [rep.fk_goals, "falta"], [rep.bicycle_goals, "chilena"], [rep.goals_conceded, "🧤 encajados"],
+  ].filter(([n]) => Number(n) > 0);
+  if (!parts.length) return null;
+  return <span className="ml-1 text-xs text-muted">{parts.map(([n, l]) => `${n} ${l}`).join(" · ")}</span>;
 }
 
 // "2026-12" (mes en hora de Madrid).

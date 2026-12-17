@@ -3,26 +3,32 @@ import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
 import { GoalsBalance, MATCH_COLS, REPORT_COLS, ReportFields, SIGNUP_ROLES, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
 import { ActionForm } from "../../../../ui";
-import { addSignup, saveReportAdmin, setAttendance, setVoting, updateMatch } from "../../actions";
+import { addSignup, applyWhatsapp, saveReportAdmin, setAttendance, setVoting, updateMatch } from "../../actions";
+import { WhatsappImport } from "./whatsapp-import";
 
 export default async function AdminMatchPage({ params }: PageProps<"/admin/partidos/[id]">) {
   const { id } = await params;
   const { supabase, player } = await requireMember();
   if (!player.is_admin) notFound();
-  const [{ data: m }, { data: players }, { data: att }, { data: signups }, { data: reps }] = await Promise.all([
+  const [{ data: m }, { data: players }, { data: att }, { data: signups }, { data: reps }, { data: aliases }] = await Promise.all([
     supabase.from("matches").select(MATCH_COLS).eq("id", id).maybeSingle<Match>(),
     supabase.from("players").select(PLAYER_COLS).eq("active", true).order("display_name"),
-    supabase.from("attendance").select("player_id,role").eq("match_id", id),
+    supabase.from("attendance").select("player_id,role,starter,goalkeeper").eq("match_id", id),
     supabase.from("match_signups").select("player_id,status").eq("match_id", id),
     supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
+    supabase.from("player_aliases").select("alias,player_id"),
   ]);
   if (!m) notFound();
   const ps = (players ?? []) as Player[];
   const roles = Object.fromEntries((att ?? []).map((a) => [a.player_id, a.role]));
+  const lineupFlags = Object.fromEntries((att ?? []).map((a) => [a.player_id, a as { starter: boolean; goalkeeper: boolean }]));
   const deadlinePassed = votingDeadlinePassed(m);
-  const signed = new Set((signups ?? []).filter((s) => s.status !== "rejected").map((s) => s.player_id));
+  // Los ausentes (p. ej. importados de WhatsApp) no cuentan como convocados.
+  const signed = new Set((signups ?? []).filter((s) => s.status !== "rejected" && s.status !== "absent").map((s) => s.player_id));
+  const locked = [...new Set([...Object.keys(roles), ...(signups ?? []).filter((s) => s.status === "attended").map((s) => s.player_id), ...(m?.coach_player_id ? [m.coach_player_id] : [])])];
   const reports = Object.fromEntries(((reps ?? []) as MatchReport[]).map((r) => [r.player_id, r]));
   const lineup = ps.filter((p) => roles[p.id]);
+  const soleGk = (att ?? []).filter((a) => a.goalkeeper).length === 1;
 
   return (
     <>
@@ -81,6 +87,13 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
                 <option value="played">Jugó</option>
                 <option value="injured_bench">Lesión/banquillo</option>
               </select>
+              {/* Solo cuentan si "Jugó": el servidor los guarda en false en otro caso. */}
+              <label className="flex items-center gap-1 text-xs" title="Titular">
+                <input type="checkbox" name={`starter:${p.id}`} defaultChecked={lineupFlags[p.id]?.starter ?? false} />Titular
+              </label>
+              <label className="flex items-center gap-1 text-xs" title="Portero">
+                <input type="checkbox" name={`gk:${p.id}`} defaultChecked={lineupFlags[p.id]?.goalkeeper ?? false} />🧤 Portero
+              </label>
             </div>
           ))}
           <button className="btn-ghost mt-2">Guardar asistencia</button>
@@ -95,7 +108,8 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
                   <li key={p.id}>
                     <ActionForm action={saveReportAdmin.bind(null, id, p.id)} className="rounded-xl border border-line p-3">
                       <p className="mb-2 font-medium">{p.display_name}</p>
-                      <ReportFields r={r} played={roles[p.id] === "played"} idPrefix={`rep-${p.id}`} />
+                      <ReportFields r={r} played={roles[p.id] === "played"} idPrefix={`rep-${p.id}`}
+                        goalkeeper={!!lineupFlags[p.id]?.goalkeeper} concededDefault={soleGk ? m.goals_against : 0} />
                       <button className="btn-ghost mt-2">Guardar</button>
                     </ActionForm>
                   </li>
@@ -105,6 +119,12 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
             <GoalsBalance reports={Object.values(reports)} goalsFor={m.goals_for} />
           </>
         )}
+      </section>
+
+      <section className="card">
+        <h2 className="mb-3 font-semibold">Convocatoria desde WhatsApp</h2>
+        <WhatsappImport action={applyWhatsapp.bind(null, id)} players={ps} aliases={aliases ?? []}
+          playedOn={m.played_on} opponent={m.opponent} locked={locked} />
       </section>
 
       <section className="card">

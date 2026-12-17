@@ -102,7 +102,12 @@ export async function setAttendance(id: string, _: ActionState, fd: FormData): P
     const { supabase } = await admin();
     const rows = [...fd.entries()]
       .filter(([k, v]) => k.startsWith("role:") && (v === "played" || v === "injured_bench"))
-      .map(([k, v]) => ({ match_id: id, player_id: k.slice(5), role: v as string }));
+      .map(([k, v]) => {
+        const player = k.slice(5);
+        // Mismas columnas en todas las filas: con votos solo cambia titular/portero y el trigger lo permite.
+        const flag = (name: string) => v === "played" && fd.get(`${name}:${player}`) === "on";
+        return { match_id: id, player_id: player, role: v as string, starter: flag("starter"), goalkeeper: flag("gk") };
+      });
     // ponytail: upsert + borrado no atómicos; mover a RPC si se edita con votos en curso.
     if (rows.length) {
       const { error } = await supabase.from("attendance").upsert(rows);
@@ -256,6 +261,43 @@ export async function setSuggestionDone(id: string, done: boolean): Promise<Acti
     if (error) throw new Error(error.message);
     revalidatePath("/admin");
     return null;
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ABSENCE = ["viaje", "lesion", "familia", "trabajo", "otro"];
+
+// Importa la convocatoria de WhatsApp ya resuelta en el cliente. Solo viajan uuid y valores cerrados.
+export async function applyWhatsapp(match: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    if (!UUID.test(match)) throw new Error("Partido inválido.");
+    const raw: unknown = JSON.parse(str(fd, "payload") || "{}");
+    const { entries, aliases } = (raw ?? {}) as { entries?: unknown; aliases?: unknown };
+    if (!Array.isArray(entries) || !Array.isArray(aliases) || entries.length > 60 || aliases.length > 60) {
+      throw new Error("Datos de convocatoria inválidos.");
+    }
+    const e = entries.map((x) => {
+      const { player_id, status, reason } = (x ?? {}) as Record<string, unknown>;
+      if (typeof player_id !== "string" || !UUID.test(player_id)) throw new Error("Jugador inválido.");
+      if (status !== "approved" && status !== "absent") throw new Error("Estado inválido.");
+      if (reason != null && (typeof reason !== "string" || !ABSENCE.includes(reason))) throw new Error("Motivo inválido.");
+      return { player_id, status, reason: status === "absent" ? (reason ?? null) : null };
+    });
+    const a = aliases.map((x) => {
+      const { alias, player } = (x ?? {}) as Record<string, unknown>;
+      if (typeof alias !== "string" || !alias || alias.length > 40 || alias !== alias.toLowerCase()) throw new Error("Alias inválido.");
+      if (typeof player !== "string" || !UUID.test(player)) throw new Error("Jugador inválido.");
+      return { alias, player };
+    });
+    const { supabase } = await admin();
+    const { data, error } = await supabase.rpc("apply_whatsapp_roster", { p_match: match, p_entries: e, p_aliases: a });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+    revalidatePath("/admin");
+    revalidatePath(`/admin/partidos/${match}`);
+    revalidatePath(`/partidos/${match}`);
+    return { ok: `Convocatoria aplicada (${data ?? 0} cambios).` };
   } catch (e) {
     return fail(e);
   }
