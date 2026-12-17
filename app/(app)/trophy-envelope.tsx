@@ -1,0 +1,157 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { TROPHY_ANIM, TrophyIcon } from "@/lib/trophies";
+import { checkTrophies, markTrophiesSeen, type NewTrophy } from "./trophy-actions";
+
+const CHECK_EVERY = 5 * 60 * 1000;
+const STORAGE_KEY = "trophies-checked-at";
+
+// Sobre de trofeo nuevo: un sobre por trofeo; se marca como visto al abrirlo (o todos al saltar/cerrar).
+export function TrophyEnvelope() {
+  const [queue, setQueue] = useState<NewTrophy[]>([]);
+  const [idx, setIdx] = useState(0);
+  const [opened, setOpened] = useState(false);
+  const pathname = usePathname();
+  const busy = useRef(false); // sobre en pantalla o consulta en curso
+  const dialog = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (busy.current) return;
+    const last = Number(sessionStorage.getItem(STORAGE_KEY) ?? 0);
+    if (Date.now() - last < CHECK_EVERY) return;
+    sessionStorage.setItem(STORAGE_KEY, String(Date.now()));
+    busy.current = true;
+    checkTrophies()
+      .then((list) => {
+        busy.current = list.length > 0;
+        if (list.length) {
+          setIdx(0);
+          setOpened(false);
+          setQueue(list);
+        }
+      })
+      .catch(() => (busy.current = false));
+  }, [pathname]);
+
+  if (!queue.length) return null;
+  const done = idx >= queue.length;
+  const t = queue[Math.min(idx, queue.length - 1)];
+
+  function finish() {
+    const pending = queue.slice(opened ? idx + 1 : idx).map((x) => x.key);
+    if (pending.length) markTrophiesSeen(pending).catch(() => {});
+    setQueue([]);
+    busy.current = false;
+  }
+
+  function open() {
+    if (opened) return;
+    setOpened(true);
+    markTrophiesSeen([t.key]).catch(() => {});
+  }
+
+  function next() {
+    setOpened(false);
+    setIdx((i) => i + 1);
+  }
+
+  // Foco atrapado; Escape no cierra (el sobre se cierra con sus botones y queda marcado).
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Escape") e.preventDefault();
+    if (e.key !== "Tab") return;
+    const f = dialog.current?.querySelectorAll<HTMLElement>("button, a[href]");
+    if (!f?.length) return;
+    const first = f[0];
+    const last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  return (
+    <div
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="envelope-t"
+      onKeyDown={onKeyDown}
+      className="envelope-backdrop fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-black/85 p-6 text-center text-white"
+    >
+      {done ? (
+        <div key="done" className="flex w-full max-w-xs flex-col gap-3">
+          <h2 id="envelope-t" className="text-2xl font-extrabold">
+            {queue.length > 1 ? `¡${queue.length} trofeos nuevos!` : "¡Trofeo nuevo!"}
+          </h2>
+          <Link href="/perfil" className="btn min-h-11 w-full" onClick={finish} autoFocus>
+            Ver mis trofeos
+          </Link>
+          <button type="button" className="btn-ghost min-h-11 w-full" onClick={finish}>
+            Cerrar
+          </button>
+        </div>
+      ) : (
+        <>
+          <h2 id="envelope-t" className="text-2xl font-extrabold">
+            {opened ? t.label : "¡Has ganado un trofeo!"}
+          </h2>
+          {queue.length > 1 && <p className="text-sm opacity-80">{idx + 1} de {queue.length}</p>}
+          <button
+            key={t.key}
+            type="button"
+            className="envelope"
+            data-open={opened || undefined}
+            onClick={open}
+            aria-label={opened ? `Trofeo ${t.label}` : "Abrir el sobre"}
+            autoFocus
+          >
+            <span className="envelope-back" />
+            <span className="envelope-card">
+              {opened && (
+                <span className="envelope-pop">
+                  <span className="trophy-anim envelope-trophy" data-anim={TROPHY_ANIM[t.key] ?? "boing"}>
+                    <TrophyIcon k={t.key} emoji={t.emoji} />
+                  </span>
+                </span>
+              )}
+            </span>
+            <span className="envelope-front" />
+            <span className="envelope-flap" />
+            {opened && (
+              <span className="envelope-sparks" aria-hidden="true">
+                {Array.from({ length: 12 }, (_, i) => (
+                  <i key={i} style={{ "--a": `${i * 30}deg` } as React.CSSProperties} />
+                ))}
+              </span>
+            )}
+          </button>
+          <div className="flex w-full max-w-xs flex-col gap-3">
+            {opened ? (
+              <button type="button" className="btn min-h-11 w-full" onClick={next}>
+                {idx + 1 < queue.length ? "Siguiente" : "Continuar"}
+              </button>
+            ) : (
+              <p className="text-sm opacity-80">Toca el sobre para abrirlo</p>
+            )}
+            {queue.length > 1 && idx + 1 < queue.length && (
+              <button type="button" className="btn-ghost min-h-11 w-full" onClick={finish}>
+                Saltar todos
+              </button>
+            )}
+            {queue.length === 1 && !opened && (
+              <button type="button" className="btn-ghost min-h-11 w-full" onClick={finish}>
+                Cerrar
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

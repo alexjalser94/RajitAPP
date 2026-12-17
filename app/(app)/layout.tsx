@@ -5,6 +5,7 @@ import { ThemeToggle } from "../theme-toggle";
 import { HomeOnly } from "./home-only";
 import { RajadaAlert } from "./rajada-alert";
 import { StandingsChip } from "./standings-chip";
+import { TrophyEnvelope } from "./trophy-envelope";
 
 // La sesión depende de cookies (dinámica): se lee dentro de Suspense para que el layout no bloquee la navegación.
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -41,6 +42,8 @@ async function MemberTabBar() {
     <>
       <TabBar isAdmin={player.is_admin} pendingSignups={count ?? 0} />
       <RajadaAlert />
+
+      <TrophyEnvelope />
     </>
   );
 }
