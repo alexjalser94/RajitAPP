@@ -7,10 +7,7 @@ import { MyComments } from "./my-comments";
 import { ActionForm } from "../../ui";
 import { changePassword, sendSuggestion } from "./actions";
 import { wrappedAvailable } from "@/lib/wrapped-availability";
-import { TROPHY_ANIM, TrophyIcon } from "@/lib/trophies";
-import { TrophyCard } from "./trophy-card";
-
-type Trophy = { key: string; label: string; emoji: string; unlocked_at: string | null };
+import { TrophyPages, type ProfileTrophy } from "./trophy-pages";
 
 export default async function PerfilPage() {
   const { supabase, user, player } = await requireMember();
@@ -32,24 +29,7 @@ export default async function PerfilPage() {
         avatarPath={player.avatar_path}
         avatarUrl={urls[player.avatar_path ?? ""]}
       />
-      <section aria-labelledby="trofeos-t" className="flex flex-col gap-2">
-        <h2 id="trofeos-t">Trofeos</h2>
-        <ul className="grid grid-cols-2 gap-2">
-          {((trophies ?? []) as Trophy[]).map((t) => (
-            <li key={t.key} className={`card flex flex-col gap-1 ${t.unlocked_at ? "" : "opacity-50 grayscale"}`}>
-              <TrophyCard label={t.label} anim={t.unlocked_at ? TROPHY_ANIM[t.key] ?? "boing" : "shake"}>
-                {t.unlocked_at ? <TrophyIcon k={t.key} emoji={t.emoji} /> : "🔒"}
-              </TrophyCard>
-              <span className="font-bold">{t.label}</span>
-              {t.unlocked_at && (
-                <span className="text-xs text-accent">
-                  {new Date(t.unlocked_at).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <TrophyPages trophies={(trophies ?? []) as ProfileTrophy[]} />
       <Suspense fallback={null}>
         <MyComments />
       </Suspense>
@@ -73,11 +53,6 @@ export default async function PerfilPage() {
           <button className="btn-ghost">Enviar a los administradores</button>
         </ActionForm>
       </section>
-      <details className="card">
-        <summary className="cursor-pointer font-semibold">Privacidad de tus votos</summary>
-        <p className="mt-2 text-sm text-muted">Tus notas, chapas y comentarios son anónimos. Para el trofeo Chupapollas la app cuenta internamente cuántos 10 das a cada compañero (hasta 3), sin partido, fecha ni comentario. Nadie puede verlo en la app, tampoco los administradores. El voto no se puede cambiar después.</p>
-        <p className="mt-2 text-sm text-muted">Ese recuento empezó a contar con la actualización de diciembre de 2026; los votos anteriores no cuentan. Quien gestiona técnicamente la base de datos podría consultarlo directamente en el servidor.</p>
-      </details>
       <form action={signOut}>
         <button className="btn-ghost w-full">Cerrar sesión</button>
       </form>
