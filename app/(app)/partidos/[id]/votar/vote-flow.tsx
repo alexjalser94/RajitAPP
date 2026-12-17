@@ -169,6 +169,7 @@ export function VoteFlow({
 }) {
   const targets = [...players.map((t) => ({ t, isCoach: false })), ...(coach ? [{ t: coach, isCoach: true }] : [])];
   const [step, setStep] = useState(0);
+  const [inList, setInList] = useState(true); // true: lista de pendientes; false: puntuando a targets[step]
   const [ratings, setRatings] = useState<Record<string, Rating>>({});
   const [awards, setAwards] = useState<Partial<Awards>>({});
   const [rival, setRival] = useState<number | null>(null); // null = sin valorar
@@ -177,16 +178,55 @@ export function VoteFlow({
 
   if (!players.length) return <p className="card">No hay compañeros que puntuar en este partido.</p>;
 
-  const total = targets.length + 2; // + premios + confirmar
+  const keyOf = (t: Target, isCoach: boolean) => `${isCoach ? "c" : "p"}:${t.id}`;
+  const done = targets.filter(({ t, isCoach }) => ratings[keyOf(t, isCoach)]).length;
   const progress = (
     <p className="text-sm text-muted">
-      vs {opponent} · paso {step + 1} de {total}
+      vs {opponent} · {done} de {targets.length} valorados
     </p>
   );
+  const edit = (i: number) => {
+    setStep(i);
+    setInList(false);
+  };
+
+  if (step < targets.length && inList)
+    return (
+      <>
+        {progress}
+        <h2 className="text-xl font-bold">¿A quién valoras?</h2>
+        <ul className="flex flex-col gap-2">
+          {targets.map(({ t, isCoach }, i) => {
+            const r = ratings[keyOf(t, isCoach)];
+            return (
+              <li key={keyOf(t, isCoach)}>
+                <button type="button" onClick={() => edit(i)} className="card flex min-h-14 w-full items-center gap-3 text-left">
+                  <Avatar url={t.avatarUrl} name={t.name} size={40} square />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">
+                      {t.name} {isCoach && <span className="text-sm text-muted">(DT)</span>}
+                    </span>
+                    <span className="eyebrow text-muted">{isCoach ? "DT" : positionsText(t.positions)}</span>
+                  </span>
+                  {r ? (
+                    <span className="font-mono font-bold text-accent">{r.score.toFixed(1)}</span>
+                  ) : (
+                    <span className="text-sm font-semibold text-muted">Pendiente</span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <button type="button" className="btn" disabled={done < targets.length} onClick={() => setStep(targets.length)}>
+          {done < targets.length ? `Faltan ${targets.length - done} por valorar` : "Continuar a premios"}
+        </button>
+      </>
+    );
 
   if (step < targets.length) {
     const { t, isCoach } = targets[step];
-    const key = `${isCoach ? "c" : "p"}:${t.id}`;
+    const key = keyOf(t, isCoach);
     return (
       <>
         {progress}
@@ -197,10 +237,10 @@ export function VoteFlow({
           badges={badges}
           voterName={voterName}
           initial={ratings[key]}
-          onBack={step > 0 ? () => setStep(step - 1) : undefined}
+          onBack={() => setInList(true)}
           onSave={(r) => {
             setRatings((s) => ({ ...s, [key]: r }));
-            setStep(step + 1);
+            setInList(true);
           }}
         />
       </>
@@ -248,7 +288,7 @@ export function VoteFlow({
           </button>
         </section>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setStep(step - 1)} className="btn-ghost">Atrás</button>
+          <button type="button" onClick={() => { setStep(0); setInList(true); }} className="btn-ghost">Atrás</button>
           <button type="button" className="btn flex-1" disabled={!awardsDone} onClick={() => setStep(step + 1)}>
             Continuar
           </button>
@@ -268,7 +308,7 @@ export function VoteFlow({
           const r = ratings[`${isCoach ? "c" : "p"}:${t.id}`];
           return (
             <li key={t.id + isCoach}>
-              <button type="button" onClick={() => setStep(i)} className="flex min-h-11 w-full items-center justify-between text-left">
+              <button type="button" onClick={() => edit(i)} className="flex min-h-11 w-full items-center justify-between text-left">
                 <span>
                   {t.name} {isCoach && "(DT)"} {badge(r.pos_badge)} {badge(r.neg_badge)}
                 </span>
