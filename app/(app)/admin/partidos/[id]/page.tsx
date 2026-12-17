@@ -26,7 +26,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
 
   return (
     <>
-      <Link href="/admin" className="text-sm text-muted">← Admin</Link>
+      <Link href="/admin" className="inline-flex min-h-11 items-center text-sm text-muted">← Admin</Link>
       <h1 className="text-xl font-bold">{fmtDate(m.played_on)} · vs {m.opponent}</h1>
       <p className="text-sm text-muted">
         {votingMessage(m, votingStatus(m))}
@@ -93,14 +93,24 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
                 const r = reports[p.id];
                 return (
                   <li key={p.id}>
-                    <ActionForm action={saveReportAdmin.bind(null, id, p.id)} className="flex flex-wrap items-center gap-2">
-                      <span className="flex-1">{p.display_name}</span>
-                      {roles[p.id] === "played" && (
-                        <input name="goals" type="number" min={0} max={30} defaultValue={r?.goals ?? 0} aria-label={`Goles de ${p.display_name}`} className="input w-16" />
-                      )}
-                      <input name="yellow" type="number" min={0} max={2} defaultValue={r?.yellow_cards ?? 0} aria-label={`Amarillas de ${p.display_name}`} className="input w-16" />
-                      <label className="text-sm"><input name="red" type="checkbox" defaultChecked={r?.red_card ?? false} /> Roja</label>
-                      <button className="btn-ghost">Guardar</button>
+                    <ActionForm action={saveReportAdmin.bind(null, id, p.id)} className="rounded-xl border border-line p-3">
+                      <p className="mb-2 font-medium">{p.display_name}</p>
+                      <div className="flex flex-wrap items-end gap-3">
+                        {roles[p.id] === "played" && (
+                          <label className="text-xs text-muted">
+                            Goles
+                            <input name="goals" type="number" min={0} max={30} defaultValue={r?.goals ?? 0} className="input mt-1 w-16" />
+                          </label>
+                        )}
+                        <label className="text-xs text-muted">
+                          Amarillas
+                          <input name="yellow" type="number" min={0} max={2} defaultValue={r?.yellow_cards ?? 0} className="input mt-1 w-20" />
+                        </label>
+                        <label className="flex min-h-11 items-center gap-2 text-sm">
+                          <input name="red" type="checkbox" className="h-5 w-5" defaultChecked={r?.red_card ?? false} /> Roja
+                        </label>
+                        <button className="btn-ghost ml-auto">Guardar</button>
+                      </div>
                     </ActionForm>
                   </li>
                 );

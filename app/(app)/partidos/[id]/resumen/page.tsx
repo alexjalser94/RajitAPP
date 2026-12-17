@@ -37,7 +37,7 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
 
   return (
     <>
-      <Link href={`/partidos/${id}`} className="text-sm text-muted">← Partido</Link>
+      <Link href={`/partidos/${id}`} className="inline-flex min-h-11 items-center text-sm text-muted">← Partido</Link>
       <article className="card flex flex-col gap-3 text-center">
         <p className="text-sm text-muted">{fmtDate(s.played_on)} · vs {s.opponent}</p>
         <p className="font-mono text-5xl font-bold">{s.goals_for} - {s.goals_against}</p>

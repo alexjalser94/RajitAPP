@@ -60,7 +60,7 @@ export default async function MesesPage() {
                   ) : (
                     <p className="text-sm text-muted">Aún no hay datos visibles de este mes.</p>
                   )}
-                  <Link href={`/mes/${ym}`} className="btn-ghost mt-3 block text-center">Ver votación del mes</Link>
+                  <Link href={`/mes/${ym}`} className="btn-ghost mt-3 w-full">Ver votación del mes</Link>
                 </div>
               </details>
             </li>

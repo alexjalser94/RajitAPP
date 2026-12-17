@@ -54,12 +54,12 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   return (
     <>
       <div className="flex items-center justify-between">
-        <Link href="/partidos" className="text-sm text-muted">← Partidos</Link>
+        <Link href="/partidos" className="inline-flex min-h-11 items-center text-sm text-muted">← Partidos</Link>
         {player.is_admin && <Link href={`/admin/partidos/${id}`} className="chip">Gestionar partido</Link>}
       </div>
       <section className="card text-center">
         <p className="text-sm text-muted">{fmtDate(m.played_on)}</p>
-        <p className="my-1 inline-flex items-center justify-center gap-2 text-lg font-semibold">vs <TeamCrest name={m.opponent} size={30} />{m.opponent}</p>
+        <p className="my-1 flex items-center justify-center gap-2 text-lg font-semibold">vs <TeamCrest name={m.opponent} size={30} />{m.opponent}</p>
         <Score m={m} />
         <p className="mt-2 text-sm text-muted">
           {votingMessage(m, status)}
@@ -140,7 +140,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
             <label htmlFor="rep-yellow" className="label">Tarjetas amarillas</label>
             <input id="rep-yellow" name="yellow" type="number" min={0} max={2} defaultValue={myReport?.yellow_cards ?? 0} className="input" />
             <label className="flex items-center gap-2 text-sm">
-              <input name="red" type="checkbox" defaultChecked={myReport?.red_card ?? false} /> Tarjeta roja
+              <input name="red" type="checkbox" className="h-5 w-5" defaultChecked={myReport?.red_card ?? false} /> Tarjeta roja
             </label>
             <button className="btn w-full">{myReport ? "Actualizar informe" : "Guardar informe"}</button>
           </ActionForm>
