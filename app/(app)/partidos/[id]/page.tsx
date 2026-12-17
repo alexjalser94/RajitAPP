@@ -99,7 +99,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
                 {a.players?.display_name}
                 {reports[a.player_id] && (
                   <span className="ml-2 text-sm">
-                    {"⚽".repeat(reports[a.player_id].goals)}{"🟨".repeat(reports[a.player_id].yellow_cards)}{reports[a.player_id].red_card && "🟥"}
+                    {"⚽".repeat(reports[a.player_id].goals)}{"👟".repeat(reports[a.player_id].assists ?? 0)}{"🟨".repeat(reports[a.player_id].yellow_cards)}{reports[a.player_id].red_card && "🟥"}
                   </span>
                 )}
               </span>

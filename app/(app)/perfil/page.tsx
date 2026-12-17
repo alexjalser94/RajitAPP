@@ -7,8 +7,9 @@ import { MyComments } from "./my-comments";
 import { ActionForm } from "../../ui";
 import { changePassword, sendSuggestion } from "./actions";
 import { wrappedAvailable } from "@/lib/wrapped-availability";
+import { TrophyIcon } from "@/lib/trophies";
 
-type Trophy = { key: string; label: string; emoji: string; descripcion: string; unlocked_at: string | null };
+type Trophy = { key: string; label: string; emoji: string; unlocked_at: string | null };
 
 export default async function PerfilPage() {
   const { supabase, user, player } = await requireMember();
@@ -35,9 +36,8 @@ export default async function PerfilPage() {
         <ul className="grid grid-cols-2 gap-2">
           {((trophies ?? []) as Trophy[]).map((t) => (
             <li key={t.key} className={`card flex flex-col gap-1 ${t.unlocked_at ? "" : "opacity-50 grayscale"}`}>
-              <span className="text-3xl" aria-hidden="true">{t.unlocked_at ? t.emoji : "🔒"}</span>
+              <span className="text-3xl" aria-hidden="true">{t.unlocked_at ? <TrophyIcon k={t.key} emoji={t.emoji} /> : "🔒"}</span>
               <span className="font-bold">{t.label}</span>
-              <span className="text-xs text-muted">{t.descripcion}</span>
               {t.unlocked_at && (
                 <span className="text-xs text-accent">
                   {new Date(t.unlocked_at).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}

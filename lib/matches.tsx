@@ -79,8 +79,8 @@ export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
   return (data ?? []) as Match[];
 }
 
-export type MatchReport = { player_id: string; goals: number; yellow_cards: number; red_card: boolean; own_goals: number };
-export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals";
+export type MatchReport = { player_id: string; goals: number; yellow_cards: number; red_card: boolean; own_goals: number; assists: number; red_reason: string | null };
+export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals,assists,red_reason";
 
 // Campos del informe (goles, en propia, tarjetas como casillas). La 2ª amarilla implica la 1ª (se resuelve al guardar).
 export function ReportFields({ r, played, idPrefix }: { r?: MatchReport; played: boolean; idPrefix: string }) {
@@ -93,6 +93,8 @@ export function ReportFields({ r, played, idPrefix }: { r?: MatchReport; played:
           <input id={`${idPrefix}-goals`} name="goals" type="number" min={0} max={30} defaultValue={r?.goals ?? 0} className="input w-16" />
           <label htmlFor={`${idPrefix}-own`} className="text-sm">🥅 En propia</label>
           <input id={`${idPrefix}-own`} name="own_goals" type="number" min={0} max={10} defaultValue={r?.own_goals ?? 0} className="input w-16" />
+          <label htmlFor={`${idPrefix}-assists`} className="text-sm">👟 Asist.</label>
+          <input id={`${idPrefix}-assists`} name="assists" type="number" min={0} max={30} defaultValue={r?.assists ?? 0} className="input w-16" />
         </>
       )}
       <div className="flex gap-2">
@@ -105,6 +107,13 @@ export function ReportFields({ r, played, idPrefix }: { r?: MatchReport; played:
         <label className="chip min-h-11 min-w-11 justify-center" aria-label="Tarjeta roja">
           <input name="red" type="checkbox" className="sr-only" defaultChecked={r?.red_card ?? false} />🟥
         </label>
+        {/* Solo cuenta con la roja marcada: sin roja el servidor guarda null. */}
+        <select name="red_reason" aria-label="Motivo de la roja" defaultValue={r?.red_reason ?? ""} className="input w-auto">
+          <option value="">Motivo</option>
+          <option value="hablar">Hablar</option>
+          <option value="patada">Patada</option>
+          <option value="otra">Otra</option>
+        </select>
       </div>
     </div>
   );
@@ -117,6 +126,8 @@ export function readReport(fd: FormData) {
     p_own_goals: n("own_goals"),
     p_yellow: fd.get("yellow2") === "on" ? 2 : fd.get("yellow1") === "on" ? 1 : 0,
     p_red: fd.get("red") === "on",
+    p_assists: n("assists"),
+    p_red_reason: fd.get("red") === "on" && ["hablar", "patada", "otra"].includes(String(fd.get("red_reason"))) ? String(fd.get("red_reason")) : null,
   };
 }
 
@@ -197,7 +208,7 @@ export function ResultsList({
                 {r.display_name} {r.kind === "coach" && <span className="text-xs text-muted">(DT)</span>}
                 {rep && (
                   <span className="ml-2 text-sm">
-                    {"⚽".repeat(rep.goals)}{"🥅".repeat(rep.own_goals ?? 0)}{"🟨".repeat(rep.yellow_cards)}{rep.red_card && "🟥"}
+                    {"⚽".repeat(rep.goals)}{"👟".repeat(rep.assists ?? 0)}{"🥅".repeat(rep.own_goals ?? 0)}{"🟨".repeat(rep.yellow_cards)}{rep.red_card && "🟥"}
                   </span>
                 )}
               </span>
