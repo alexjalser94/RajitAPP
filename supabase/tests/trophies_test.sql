@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(35);
 
 -- Fixtures (año 2001, aislado): p1 admin. Liga L1..L6 terminada y con votación cerrada.
 insert into auth.users (id, email)
@@ -8,7 +8,7 @@ select ('a2000000-0000-0000-0000-00000000000' || n)::uuid, 'tr' || n || '@rajita
   from generate_series(1, 5) n;
 insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed, is_admin)
 select ('b2000000-0000-0000-0000-00000000000' || n)::uuid, ('a2000000-0000-0000-0000-00000000000' || n)::uuid,
-       'tr' || n, 'TR' || n, '{MC}'::public.player_position[], 'x/a.png', true, n = 1
+       'tr' || n, 'TR' || n, case when n = 2 then '{POR}'::public.player_position[] else '{MC}'::public.player_position[] end, 'x/a.png', true, n = 1
   from generate_series(1, 5) n;
 -- L1-L3: 1-0 con p5 de DT (3 victorias). L4 0-7, L5 0-1, L6 1-1 con p4 de DT.
 insert into public.matches (id, played_on, opponent, jornada, published, finished, goals_for, goals_against,
@@ -24,6 +24,10 @@ select ('c2000000-0000-0000-0000-00000000000' || n)::uuid, ('b2000000-0000-0000-
        case when p = 3 and n = 3 then 'injured_bench' else 'played' end::public.attendance_role
   from generate_series(1, 6) n, generate_series(1, 3) p
  where not (p = 2 and n = 6);
+update public.attendance set goalkeeper = true
+ where player_id = 'b2000000-0000-0000-0000-000000000001'
+   and match_id in ('c2000000-0000-0000-0000-000000000001', 'c2000000-0000-0000-0000-000000000002',
+                    'c2000000-0000-0000-0000-000000000003', 'c2000000-0000-0000-0000-000000000004');
 insert into public.ballots
 select ('c2000000-0000-0000-0000-00000000000' || n)::uuid, ('b2000000-0000-0000-0000-00000000000' || p)::uuid
   from generate_series(1, 5) n, generate_series(1, 3) p;
@@ -62,6 +66,8 @@ select ok((select ok from ts where n = 5 and key = 'pep_guardiola'), 'Pep: 3 vic
 select ok(not (select ok from ts where n = 4 and key = 'juanma_miranda'), 'Juanma: el empate no cuenta');
 select ok((select ok from ts where n = 1 and key = 'jirafa'), 'jirafa: 3 porterías a cero');
 select ok((select ok from ts where n = 1 and key = 'nirafa'), 'ñirafa: encajar 6 o más');
+select ok(not (select ok from ts where n = 2 and key = 'jirafa'), 'jirafa: no cuenta la posición POR del perfil sin marca de portero en el partido');
+select ok(not (select ok from ts where n = 2 and key = 'nirafa'), 'ñirafa: no cuenta la posición POR del perfil sin marca de portero en el partido');
 select ok((select ok from ts where n = 1 and key = 'rey_tangana'), 'rey de la tangana con 10 mecha corta visibles');
 select ok(not (select ok from ts where n = 3 and key = 'rey_tangana'), 'rey de la tangana: k < 3 no cuenta');
 select ok((select ok from ts where n = 1 and key = 'goat'), 'GOAT: mejor media');

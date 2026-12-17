@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(18);
 
 insert into auth.users (id, email)
 select ('ad360000-0000-0000-0000-00000000000' || n)::uuid,
@@ -66,6 +66,8 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"ad360000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 select throws_ok('select * from public.mvp_winners()', '42501', null,
   'el helper no es ejecutable directamente por authenticated');
+select throws_ok('select * from public.match_award_winners(''cd360000-0000-0000-0000-000000000001''::uuid)', '42501', null,
+  'el helper acotado tampoco es ejecutable por authenticated');
 reset role;
 
 select is((select target_id from public.mvp_winners() where match_id = 'cd360000-0000-0000-0000-000000000001'),
@@ -104,5 +106,12 @@ select is((select count(*) from public.match_results('cd360000-0000-0000-0000-00
 select is((select count(*) from public.match_results('cd360000-0000-0000-0000-000000000006')),
   0::bigint, 'no se muestran resultados mientras sigue abierta la votación');
 
+select is((select array_agg(award::text || ':' || target_id::text order by award, target_id)
+             from public.match_award_winners('cd360000-0000-0000-0000-000000000001')),
+          (select array_agg(award::text || ':' || target_id::text order by award, target_id)
+             from public.match_award_winners() where match_id = 'cd360000-0000-0000-0000-000000000001'),
+          'scoped helper keeps awards identical to history helper');
+select is((select count(*) from public.match_award_winners('cd360000-0000-0000-0000-000000000006')),
+          0::bigint, 'scoped helper respects open voting');
 select * from finish();
 rollback;
