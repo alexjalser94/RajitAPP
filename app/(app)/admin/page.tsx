@@ -31,6 +31,9 @@ export default async function AdminPage() {
   ]);
   const ps = (players ?? []) as Player[];
   const today = todayMadrid();
+  const allMatches = (matches ?? []) as Match[];
+  const upcoming = allMatches.filter((m) => !m.finished).sort((a, b) => `${a.played_on} ${a.kickoff ?? ""}`.localeCompare(`${b.played_on} ${b.kickoff ?? ""}`));
+  const played = allMatches.filter((m) => m.finished); // ya vienen de más reciente a más antiguo
   const pend = ((signups ?? []) as unknown as Signup[]).filter(
     (s) => s.status === "pending" || (s.matches && s.matches.played_on <= today),
   );
@@ -113,16 +116,25 @@ export default async function AdminPage() {
 
       <section className="card">
         <h2 className="mb-2 font-semibold">Partidos</h2>
-        <ul className="flex flex-col">
-          {((matches ?? []) as Match[]).map((m) => (
-            <li key={m.id}>
-              <Link href={`/admin/partidos/${m.id}`} className="flex min-h-11 items-center justify-between">
-                <span>{fmtDate(m.played_on)} · vs {m.opponent}</span>
-                <span className="text-xs text-muted">{VOTING_STATUS_LABEL[votingStatus(m)]}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {[["Próximos", upcoming], ["Jugados", played]].map(([title, list]) =>
+          (list as Match[]).length ? (
+            <div key={title as string} className="mb-2 last:mb-0">
+              <h3 className="mb-1 flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
+                {title as string} <span className="font-mono">{(list as Match[]).length}</span>
+              </h3>
+              <ul className="flex flex-col">
+                {(list as Match[]).map((m) => (
+                  <li key={m.id}>
+                    <Link href={`/admin/partidos/${m.id}`} className="flex min-h-11 items-center justify-between">
+                      <span>{fmtDate(m.played_on)} · vs {m.opponent}</span>
+                      <span className="text-xs text-muted">{VOTING_STATUS_LABEL[votingStatus(m)]}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null,
+        )}
       </section>
 
       <section className="card">

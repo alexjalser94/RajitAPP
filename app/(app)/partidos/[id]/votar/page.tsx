@@ -36,7 +36,10 @@ export default async function VotarPage({ params }: PageProps<"/partidos/[id]/vo
   if (block)
     return (
       <>
-        <p className="card">{block}</p>
+        <section className="card text-center">
+          <h1 className="text-lg">{status === "open" && !ballot && !mine ? "No puedes votar" : ballot ? "Votación completada" : "Votación no disponible"}</h1>
+          <p className="mt-2 text-muted">{block}</p>
+        </section>
         {status === "scheduled" && mine && !ballot && m.voting_opens_at && <RefreshAtOpening opensAt={m.voting_opens_at} />}
         <Link href={`/partidos/${id}`} className="btn-ghost">Volver al partido</Link>
       </>

@@ -34,14 +34,9 @@ export default async function PartidosPage() {
   const allMatches = (data ?? []) as Match[];
   const dateKey = (m: Match) => `${m.played_on} ${m.kickoff ?? ""}`;
   const byRecent = (a: Match, b: Match) => dateKey(b).localeCompare(dateKey(a));
-  const latestPlayed = allMatches.filter((m) => m.finished).sort(byRecent)[0];
-  const nextUnplayed = allMatches.filter((m) => !m.finished).sort((a, b) => dateKey(a).localeCompare(dateKey(b)))[0];
-  const featuredIds = new Set([latestPlayed?.id, nextUnplayed?.id]);
-  const matches = [
-    ...(latestPlayed ? [latestPlayed] : []),
-    ...(nextUnplayed ? [nextUnplayed] : []),
-    ...allMatches.filter((m) => !featuredIds.has(m.id)).sort(byRecent),
-  ];
+  const matches = allMatches;
+  const upcoming = allMatches.filter((m) => !m.finished).sort((a, b) => dateKey(a).localeCompare(dateKey(b)));
+  const played = allMatches.filter((m) => m.finished).sort(byRecent);
   lazyResultSync(matches);
   const s = seasonSummary(matches);
 
@@ -59,29 +54,38 @@ export default async function PartidosPage() {
           </div>
         </section>
       )}
-      <ul className="flex flex-col gap-3">
-        {matches.map((m) => (
-          <li key={m.id}>
-            <Link href={`/partidos/${m.id}`} className="card flex min-h-11 items-center gap-3">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-sunken p-1 [&_img]:rounded-none">
-                <TeamCrest name={m.opponent} size={40} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs text-muted">
-                  {m.jornada ? `J${m.jornada} · ` : ""}{m.is_home ? "Local" : "Visitante"}
-                </span>
-                <span className="mt-1 block break-words font-semibold leading-tight">{m.opponent}</span>
-                <span className="mt-1 block text-xs text-muted">
-                  {fmtDate(m.played_on)}{m.kickoff ? ` · ${fmtTime(m.kickoff)}` : ""}
-                  {m.published && m.finished ? ` · ${VOTING_STATUS_LABEL[votingStatus(m)].toLowerCase()}` : ""}
-                </span>
-                {player.is_admin && !m.published && <span className="ml-0 block text-xs text-accent">Sin publicar</span>}
-              </span>
-              <span className="shrink-0 whitespace-nowrap"><ResultChip m={m} /></span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {[["Próximos", upcoming], ["Jugados", played]].map(([title, list]) =>
+        (list as Match[]).length ? (
+          <section key={title as string} className="flex flex-col gap-3">
+            <h2 className="flex items-baseline gap-2 text-sm font-semibold uppercase tracking-wide text-muted">
+              {title as string} <span className="font-mono text-xs">{(list as Match[]).length}</span>
+            </h2>
+            <ul className="flex flex-col gap-3">
+              {(list as Match[]).map((m) => (
+              <li key={m.id}>
+                <Link href={`/partidos/${m.id}`} className="card flex min-h-11 items-center gap-3">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-sunken p-1 [&_img]:rounded-none">
+                    <TeamCrest name={m.opponent} size={40} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs text-muted">
+                      {m.jornada ? `J${m.jornada} · ` : ""}{m.is_home ? "Local" : "Visitante"}
+                    </span>
+                    <span className="mt-1 block break-words font-semibold leading-tight">{m.opponent}</span>
+                    <span className="mt-1 block text-xs text-muted">
+                      {fmtDate(m.played_on)}{m.kickoff ? ` · ${fmtTime(m.kickoff)}` : ""}
+                      {m.published && m.finished ? ` · ${VOTING_STATUS_LABEL[votingStatus(m)].toLowerCase()}` : ""}
+                    </span>
+                    {player.is_admin && !m.published && <span className="ml-0 block text-xs text-accent">Sin publicar</span>}
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap"><ResultChip m={m} /></span>
+                </Link>
+              </li>
+                  ))}
+            </ul>
+          </section>
+        ) : null,
+      )}
     </>
   );
 }
