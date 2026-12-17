@@ -36,7 +36,7 @@ export default async function Home() {
           <p className="text-sm text-muted">Próximo partido{next.jornada ? ` · Jornada ${next.jornada}` : ""}</p>
           <p className="mt-1 inline-flex items-center gap-2 text-lg font-semibold">{next.is_home ? "Local" : "Visitante"} vs <TeamCrest name={next.opponent} size={28} />{next.opponent}</p>
           <p className="text-sm text-muted">
-            {fmtDate(next.played_on)}{next.kickoff ? ` · ${fmtTime(next.kickoff)}` : ""}{next.venue ? ` · ${next.venue}` : ""}
+            {fmtDate(next.played_on)}{next.kickoff && <> · <strong className="text-2xl font-extrabold text-ink">{fmtTime(next.kickoff)}</strong></>}{next.venue ? ` · ${next.venue}` : ""}
           </p>
         </Link>
       )}

@@ -73,7 +73,7 @@ export default async function PartidosPage() {
                     </span>
                     <span className="mt-1 block break-words font-semibold leading-tight">{m.opponent}</span>
                     <span className="mt-1 block text-xs text-muted">
-                      {fmtDate(m.played_on)}{m.kickoff ? ` · ${fmtTime(m.kickoff)}` : ""}
+                      {fmtDate(m.played_on)}{m.kickoff && <> · <strong className="text-lg font-extrabold text-ink">{fmtTime(m.kickoff)}</strong></>}
                       {m.published && m.finished ? ` · ${VOTING_STATUS_LABEL[votingStatus(m)].toLowerCase()}` : ""}
                     </span>
                     {player.is_admin && !m.published && <span className="ml-0 block text-xs text-accent">Sin publicar</span>}
