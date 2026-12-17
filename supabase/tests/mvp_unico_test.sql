@@ -55,7 +55,7 @@ select ('cd360000-0000-0000-0000-00000000000' || m)::uuid, 'mvp',
     (5, 1), (5, 1), (5, 2),
     (6, 1), (6, 1), (6, 2)
   ) v(m, p);
--- Dandy and Vaya día retain their tied winners.
+-- Dandy conserva el empate; Vaya solo se asigna a un candidato aún elegible.
 insert into public.award_votes (match_id, award, target_id) values
   ('cd360000-0000-0000-0000-000000000001', 'dandy', 'bd360000-0000-0000-0000-000000000001'),
   ('cd360000-0000-0000-0000-000000000001', 'dandy', 'bd360000-0000-0000-0000-000000000002'),
@@ -95,7 +95,7 @@ select is((public.match_summary('cd360000-0000-0000-0000-000000000003')->'mvp'),
 select is((select count(*) from public.stat_rows() where match_id = 'cd360000-0000-0000-0000-000000000001' and dandy),
   2::bigint, 'Dandy conserva los empates');
 select is((select count(*) from public.stat_rows() where match_id = 'cd360000-0000-0000-0000-000000000001' and vaya_dia),
-  2::bigint, 'Vaya día conserva los empates');
+  0::bigint, 'Vaya día no se asigna si sus candidatos ya ganaron MVP o Dandy');
 select is((select count(*) from public.mvp_winners() where match_id = 'cd360000-0000-0000-0000-000000000005'),
   0::bigint, 'no se calcula MVP sin suficientes recibos');
 select is((select count(*) from public.match_results('cd360000-0000-0000-0000-000000000002')
