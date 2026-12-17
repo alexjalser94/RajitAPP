@@ -248,7 +248,8 @@ export function VoteFlow({
     );
   }
 
-  const awardsDone = (Object.keys(AWARDS) as (keyof Awards)[]).every((k) => awards[k]);
+  const missingAwards = (Object.keys(AWARDS) as (keyof Awards)[]).filter((k) => !awards[k]).map((k) => AWARDS[k]);
+  const awardsDone = missingAwards.length === 0;
 
   if (step === targets.length)
     return (
@@ -294,7 +295,7 @@ export function VoteFlow({
         <div className="flex gap-2">
           <button type="button" onClick={() => { setStep(0); setInList(true); }} className="btn-ghost">Atrás</button>
           <button type="button" className="btn flex-1" disabled={!awardsDone} onClick={() => setStep(step + 1)}>
-            Continuar
+            {awardsDone ? "Continuar" : `Falta elegir: ${missingAwards.join(", ")}`}
           </button>
         </div>
       </>
