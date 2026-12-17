@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { requireMember } from "@/lib/session";
-import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
+import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import { TeamCrest } from "../ui";
 
 export default async function Home() {
   const { supabase, player } = await requireMember();
   // Sin filtro published: la RLS limita a miembros a lo publicado; el admin ve todo.
-  const [pending, { data }] = await Promise.all([
+  const [pending, reports, { data }] = await Promise.all([
     pendingVotes(supabase, player.id),
+    pendingReports(supabase, player.id),
     supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
   ]);
   const all = (data ?? []) as Match[];
@@ -26,6 +27,14 @@ export default async function Home() {
             {fmtDate(m.played_on)} · cierra {new Date(m.voting_closes_at).toLocaleString("es-ES", { timeZone: "Europe/Madrid" })}
           </p>
           <span className="btn mt-3 w-full">Votar</span>
+        </Link>
+      ))}
+      {reports.map((m) => (
+        <Link key={m.id} href={`/partidos/${m.id}#informe`} className="card block border-line-strong">
+          <p className="text-sm text-accent">Pendiente de informe</p>
+          <p className="text-lg font-semibold">vs {m.opponent}</p>
+          <p className="text-sm text-muted">{fmtDate(m.played_on)} · goles y tarjetas</p>
+          <span className="btn mt-3 w-full">Rellenar informe</span>
         </Link>
       ))}
       {next && (

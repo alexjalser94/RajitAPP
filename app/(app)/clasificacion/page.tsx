@@ -18,14 +18,14 @@ type Row = {
 };
 
 const TABS = {
+  medias: { label: "Medias", value: (r: Row) => r.avg_score ?? -1, fmt: (r: Row) => (r.avg_score == null ? "—" : Number(r.avg_score).toFixed(2)) },
   mvp: { label: "MVP 🏆", value: (r: Row) => r.mvp, fmt: (r: Row) => `${r.mvp}` },
   nvp: { label: "ÑVP 💩", value: (r: Row) => r.vaya_dia, fmt: (r: Row) => `${r.vaya_dia}` },
-  medias: { label: "Medias", value: (r: Row) => r.avg_score ?? -1, fmt: (r: Row) => (r.avg_score == null ? "—" : Number(r.avg_score).toFixed(2)) },
 } as const;
 
 export default async function ClasificacionPage({ searchParams }: PageProps<"/clasificacion">) {
   const sp = await searchParams;
-  const tab = (typeof sp.t === "string" && sp.t in TABS ? sp.t : "mvp") as keyof typeof TABS;
+  const tab = (typeof sp.t === "string" && sp.t in TABS ? sp.t : "medias") as keyof typeof TABS;
   const { supabase, player } = await requireMember();
   const year = new Date().getFullYear();
   const { data } = await supabase.rpc("season_rankings", { p_year: year });

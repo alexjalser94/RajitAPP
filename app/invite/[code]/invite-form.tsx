@@ -15,8 +15,8 @@ export function InviteForm({ code }: { code: string }) {
     const username = String(f.get("username")).trim().toLowerCase();
     const name = String(f.get("name")).trim();
     const password = String(f.get("password"));
-    if (!/^[a-z0-9_]{3,20}$/.test(username)) return setError("Usuario: 3-20 caracteres: letras, números o _.");
-    if (!name || name.length > 40) return setError("Nombre: 1-40 caracteres.");
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) return setError("Apodo: 3-20 caracteres: letras, números o _.");
+    if (!name || name.length > 40) return setError("Nombre real: 1-40 caracteres.");
     if (password.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
     if (password !== f.get("password2")) return setError("Las contraseñas no coinciden.");
 
@@ -51,12 +51,12 @@ export function InviteForm({ code }: { code: string }) {
       <h1>Únete al equipo</h1>
       <form onSubmit={onSubmit} className="card flex flex-col gap-4">
         <div>
-          <label htmlFor="username" className="label">Usuario (para entrar)</label>
-          <input id="username" name="username" required autoComplete="username" autoCapitalize="none" pattern="[A-Za-z0-9_]{3,20}" title="3-20 caracteres: letras, números o _" className="input" />
+          <label htmlFor="name" className="label">Nombre real</label>
+          <input id="name" name="name" required maxLength={40} autoComplete="name" className="input" />
         </div>
         <div>
-          <label htmlFor="name" className="label">Nombre visible</label>
-          <input id="name" name="name" required maxLength={40} className="input" />
+          <label htmlFor="username" className="label">Apodo (es tu usuario para entrar)</label>
+          <input id="username" name="username" required autoComplete="username" autoCapitalize="none" pattern="[A-Za-z0-9_]{3,20}" title="3-20 caracteres: letras, números o _" className="input" />
         </div>
         <div>
           <label htmlFor="password" className="label">Contraseña</label>

@@ -193,21 +193,6 @@ export async function createInvite(_: ActionState, fd: FormData): Promise<Action
   }
 }
 
-export async function resetPassword(_: ActionState, fd: FormData): Promise<ActionState> {
-  try {
-    // Solo la propia: cambia la cuenta de la sesion; no se acepta ningun id de jugador del cliente.
-    const { supabase } = await admin();
-    const password = String(fd.get("password") ?? "");
-    if (password.length < 8) throw new Error("Mínimo 8 caracteres.");
-    if (password !== String(fd.get("password2") ?? "")) throw new Error("Las contraseñas no coinciden.");
-    const { error } = await supabase.auth.updateUser({ password });
-    if (error) throw new Error(error.message);
-    return { ok: "Contraseña cambiada." };
-  } catch (e) {
-    return fail(e);
-  }
-}
-
 export async function openMonthPoll(_: ActionState, fd: FormData): Promise<ActionState> {
   try {
     const { supabase } = await admin();
@@ -222,6 +207,56 @@ export async function openMonthPoll(_: ActionState, fd: FormData): Promise<Actio
     if (error) throw new Error(error.message);
     revalidatePath(`/mes/${month}`);
     return { ok: `Votación de ${month} abierta.` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function saveReportAdmin(match: string, player: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    const { supabase } = await admin();
+    const { error } = await supabase.rpc("set_match_report", {
+      p_match: match,
+      p_player: player,
+      p_goals: Number.parseInt(str(fd, "goals"), 10) || 0,
+      p_yellow: Number.parseInt(str(fd, "yellow"), 10) || 0,
+      p_red: fd.get("red") === "on",
+    });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(`/admin/partidos/${match}`);
+  revalidatePath(`/partidos/${match}`);
+  revalidatePath("/");
+  return { ok: "Informe guardado." };
+}
+
+export async function addSignup(match: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const role = str(fd, "signup_role");
+  const player = str(fd, "player");
+  if (!player) return { error: "Elige un jugador." };
+  if (role !== "player" && role !== "coach" && role !== "spectator") return { error: "Elige Jugador, DT o Espectador." };
+  try {
+    const { supabase } = await admin();
+    const { error } = await supabase.rpc("admin_add_signup", { p_match: match, p_player: player, p_role: role });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/admin");
+  revalidatePath(`/admin/partidos/${match}`);
+  revalidatePath(`/partidos/${match}`);
+  return { ok: "Añadido a la convocatoria." };
+}
+
+export async function setSuggestionDone(id: string, done: boolean): Promise<ActionState> {
+  try {
+    const { supabase } = await admin();
+    const { error } = await supabase.rpc("set_suggestion_done", { p_id: id, p_done: done });
+    if (error) throw new Error(error.message);
+    revalidatePath("/admin");
+    return null;
   } catch (e) {
     return fail(e);
   }

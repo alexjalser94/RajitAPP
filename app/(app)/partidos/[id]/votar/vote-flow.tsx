@@ -11,7 +11,7 @@ export type Target = { id: string; name: string; positions: string[]; avatarUrl?
 export type Badge = { key: string; label: string; emoji: string; kind: "positive" | "negative" };
 
 const MARKS = [
-  [-2, "Puñalada"],
+  [-2, "Deja el fútbol"],
   [1, "Desastre"],
   [5, "Cumplidor"],
   [7.5, "Notable"],

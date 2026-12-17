@@ -15,3 +15,17 @@ export async function signupMatch(id: string, _: ActionState, form: FormData): P
   revalidatePath("/admin");
   return { ok: "Solicitud enviada." };
 }
+
+export async function saveReport(id: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_match_report", {
+    p_match: id,
+    p_goals: Number.parseInt(String(form.get("goals") ?? "0"), 10) || 0,
+    p_yellow: Number.parseInt(String(form.get("yellow") ?? "0"), 10) || 0,
+    p_red: form.get("red") === "on",
+  });
+  if (error) return { error: rpcErrorMessage(error.message) };
+  revalidatePath(`/partidos/${id}`);
+  revalidatePath("/");
+  return { ok: "Informe guardado." };
+}

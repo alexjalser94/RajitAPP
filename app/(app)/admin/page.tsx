@@ -1,11 +1,12 @@
-import Link from "next/link";
+import { Suspense } from "react";
 import { CopyLink } from "./copy-link";
+import { Suggestions } from "./suggestions";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
-import { MATCH_COLS, SIGNUP_ROLES, VOTING_STATUS_LABEL, fmtDate, monthKey, todayMadrid, votingStatus, type Match, type SignupRole } from "@/lib/matches";
+import { SIGNUP_ROLES, fmtDate, monthKey, todayMadrid, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm } from "../../ui";
-import { confirmAttendance, createInvite, createMatch, openMonthPoll, resetPassword, reviewSignup } from "./actions";
+import { confirmAttendance, createInvite, openMonthPoll, reviewSignup } from "./actions";
 
 type Signup = {
   match_id: string;
@@ -19,8 +20,7 @@ type Signup = {
 export default async function AdminPage() {
   const { supabase, player } = await requireMember();
   if (!player.is_admin) notFound();
-  const [{ data: matches }, { data: players }, { data: invites }, { data: signups }] = await Promise.all([
-    supabase.from("matches").select(MATCH_COLS).order("played_on", { ascending: false }).limit(30),
+  const [{ data: players }, { data: invites }, { data: signups }] = await Promise.all([
     supabase.from("players").select(PLAYER_COLS).order("display_name"),
     supabase.from("invites").select("code,expires_at,player_id,is_admin").is("used_at", null).gt("expires_at", new Date().toISOString()),
     supabase
@@ -31,9 +31,6 @@ export default async function AdminPage() {
   ]);
   const ps = (players ?? []) as Player[];
   const today = todayMadrid();
-  const allMatches = (matches ?? []) as Match[];
-  const upcoming = allMatches.filter((m) => !m.finished).sort((a, b) => `${a.played_on} ${a.kickoff ?? ""}`.localeCompare(`${b.played_on} ${b.kickoff ?? ""}`));
-  const played = allMatches.filter((m) => m.finished); // ya vienen de más reciente a más antiguo
   const pend = ((signups ?? []) as unknown as Signup[]).filter(
     (s) => s.status === "pending" || (s.matches && s.matches.played_on <= today),
   );
@@ -90,54 +87,6 @@ export default async function AdminPage() {
       )}
 
       <section className="card">
-        <h2 className="mb-3 font-semibold">Nuevo partido</h2>
-        <ActionForm action={createMatch} className="flex flex-col gap-3">
-          <label className="label" htmlFor="played_on">Fecha</label>
-          <input id="played_on" name="played_on" type="date" required className="input" />
-          <label className="label" htmlFor="kickoff">Hora de inicio (Madrid)</label>
-          <input id="kickoff" name="kickoff" type="time" required className="input" />
-          <label className="label" htmlFor="opponent">Rival</label>
-          <input id="opponent" name="opponent" required className="input" />
-          <div className="flex gap-2">
-            <div className="flex-1">
-              <label className="label" htmlFor="goals_for">Goles a favor</label>
-              <input id="goals_for" name="goals_for" type="number" min={0} max={99} defaultValue={0} className="input" />
-            </div>
-            <div className="flex-1">
-              <label className="label" htmlFor="goals_against">Goles en contra</label>
-              <input id="goals_against" name="goals_against" type="number" min={0} max={99} defaultValue={0} className="input" />
-            </div>
-          </div>
-          <label className="label" htmlFor="hours">Votación abierta (horas desde ahora)</label>
-          <input id="hours" name="hours" type="number" min={1} max={720} defaultValue={72} className="input" />
-          <button className="btn">Crear partido (borrador)</button>
-        </ActionForm>
-      </section>
-
-      <section className="card">
-        <h2 className="mb-2 font-semibold">Partidos</h2>
-        {[["Próximos", upcoming], ["Jugados", played]].map(([title, list]) =>
-          (list as Match[]).length ? (
-            <div key={title as string} className="mb-2 last:mb-0">
-              <h3 className="mb-1 flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                {title as string} <span className="font-mono">{(list as Match[]).length}</span>
-              </h3>
-              <ul className="flex flex-col">
-                {(list as Match[]).map((m) => (
-                  <li key={m.id}>
-                    <Link href={`/admin/partidos/${m.id}`} className="flex min-h-11 items-center justify-between">
-                      <span>{fmtDate(m.played_on)} · vs {m.opponent}</span>
-                      <span className="text-xs text-muted">{VOTING_STATUS_LABEL[votingStatus(m)]}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null,
-        )}
-      </section>
-
-      <section className="card">
         <h2 className="mb-3 font-semibold">Jugador del mes</h2>
         <ActionForm action={openMonthPoll} className="flex flex-col gap-3">
           <label className="label" htmlFor="month">Mes</label>
@@ -191,15 +140,9 @@ export default async function AdminPage() {
           ))}
         </ul>
       </section>
-
-      <section className="card">
-        <h2 className="mb-2 font-semibold">Mi contraseña</h2>
-        <ActionForm action={resetPassword} className="flex flex-col gap-2">
-          <input name="password" type="password" minLength={8} required aria-label="Nueva contraseña" placeholder="Nueva contraseña" autoComplete="new-password" className="input" />
-          <input name="password2" type="password" minLength={8} required aria-label="Repite la nueva contraseña" placeholder="Repite la contraseña" autoComplete="new-password" className="input" />
-          <button className="btn-ghost">Guardar</button>
-        </ActionForm>
-      </section>
+      <Suspense fallback={null}>
+        <Suggestions supabase={supabase} />
+      </Suspense>
     </>
   );
 }

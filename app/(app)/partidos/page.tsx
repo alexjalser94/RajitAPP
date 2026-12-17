@@ -43,6 +43,7 @@ export default async function PartidosPage() {
   return (
     <>
       <h1>Partidos</h1>
+      <a href="/api/calendario" download className="btn-ghost text-center">📅 Añadir a mi calendario (Google / iPhone)</a>
       {!matches.length && <p className="text-muted">Aún no hay partidos.</p>}
       {s.pj > 0 && (
         <section className="card">

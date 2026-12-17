@@ -1,23 +1,28 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
-import { MATCH_COLS, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match } from "@/lib/matches";
+import { MATCH_COLS, SIGNUP_ROLES, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
 import { ActionForm } from "../../../../ui";
-import { setAttendance, setVoting, updateMatch } from "../../actions";
+import { addSignup, saveReportAdmin, setAttendance, setVoting, updateMatch } from "../../actions";
 
 export default async function AdminMatchPage({ params }: PageProps<"/admin/partidos/[id]">) {
   const { id } = await params;
   const { supabase, player } = await requireMember();
   if (!player.is_admin) notFound();
-  const [{ data: m }, { data: players }, { data: att }] = await Promise.all([
+  const [{ data: m }, { data: players }, { data: att }, { data: signups }, { data: reps }] = await Promise.all([
     supabase.from("matches").select(MATCH_COLS).eq("id", id).maybeSingle<Match>(),
     supabase.from("players").select(PLAYER_COLS).eq("active", true).order("display_name"),
     supabase.from("attendance").select("player_id,role").eq("match_id", id),
+    supabase.from("match_signups").select("player_id,status").eq("match_id", id),
+    supabase.from("match_reports").select("player_id,goals,yellow_cards,red_card").eq("match_id", id),
   ]);
   if (!m) notFound();
   const ps = (players ?? []) as Player[];
   const roles = Object.fromEntries((att ?? []).map((a) => [a.player_id, a.role]));
   const deadlinePassed = votingDeadlinePassed(m);
+  const signed = new Set((signups ?? []).filter((s) => s.status !== "rejected").map((s) => s.player_id));
+  const reports = Object.fromEntries(((reps ?? []) as MatchReport[]).map((r) => [r.player_id, r]));
+  const lineup = ps.filter((p) => roles[p.id]);
 
   return (
     <>
@@ -79,6 +84,45 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
             </div>
           ))}
           <button className="btn-ghost mt-2">Guardar asistencia</button>
+        </ActionForm>
+        {m.finished && m.published && !!lineup.length && (
+          <>
+            <h3 className="mt-4 mb-2 font-semibold">Informes (goles y tarjetas)</h3>
+            <ul className="flex flex-col gap-2">
+              {lineup.map((p) => {
+                const r = reports[p.id];
+                return (
+                  <li key={p.id}>
+                    <ActionForm action={saveReportAdmin.bind(null, id, p.id)} className="flex flex-wrap items-center gap-2">
+                      <span className="flex-1">{p.display_name}</span>
+                      {roles[p.id] === "played" && (
+                        <input name="goals" type="number" min={0} max={30} defaultValue={r?.goals ?? 0} aria-label={`Goles de ${p.display_name}`} className="input w-16" />
+                      )}
+                      <input name="yellow" type="number" min={0} max={2} defaultValue={r?.yellow_cards ?? 0} aria-label={`Amarillas de ${p.display_name}`} className="input w-16" />
+                      <label className="text-sm"><input name="red" type="checkbox" defaultChecked={r?.red_card ?? false} /> Roja</label>
+                      <button className="btn-ghost">Guardar</button>
+                    </ActionForm>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section className="card">
+        <h2 className="mb-3 font-semibold">Añadir a la convocatoria</h2>
+        <ActionForm action={addSignup.bind(null, id)} className="flex flex-col gap-2">
+          <label className="label" htmlFor="add-player">Jugador</label>
+          <select id="add-player" name="player" required defaultValue="" className="input">
+            <option value="" disabled>Elige jugador</option>
+            {ps.filter((p) => !signed.has(p.id) && !roles[p.id]).map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
+          </select>
+          <label className="label" htmlFor="add-role">Rol</label>
+          <select id="add-role" name="signup_role" defaultValue="player" className="input">
+            {Object.entries(SIGNUP_ROLES).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+          </select>
+          <button className="btn">Añadir</button>
         </ActionForm>
       </section>
     </>

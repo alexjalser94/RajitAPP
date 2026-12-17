@@ -4,6 +4,8 @@ import { ProfileForm } from "../../profile-form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { MyComments } from "./my-comments";
+import { ActionForm } from "../../ui";
+import { changePassword, sendSuggestion } from "./actions";
 import { wrappedAvailable } from "@/lib/wrapped-availability";
 
 type Trophy = { key: string; label: string; emoji: string; descripcion: string; unlocked_at: string | null };
@@ -52,6 +54,21 @@ export default async function PerfilPage() {
       <section className="card">
         <h2 className="font-semibold">Wrapped de temporada</h2>
         {canSeeWrapped ? <Link className="btn-ghost mt-2 block text-center" href={`/wrapped/${new Date().getFullYear()}`}>Ver mi Wrapped</Link> : <p className="mt-1 text-sm text-muted">Estará disponible cuando termine la temporada, se jueguen todos los partidos y cierren las votaciones.</p>}
+      </section>
+      <section className="card">
+        <h2 className="mb-2 font-semibold">Cambiar contraseña</h2>
+        <ActionForm action={changePassword} className="flex flex-col gap-2">
+          <input name="password" type="password" minLength={8} required aria-label="Nueva contraseña" placeholder="Nueva contraseña" autoComplete="new-password" className="input" />
+          <input name="password2" type="password" minLength={8} required aria-label="Repite la nueva contraseña" placeholder="Repite la contraseña" autoComplete="new-password" className="input" />
+          <button className="btn-ghost">Guardar</button>
+        </ActionForm>
+      </section>
+      <section className="card">
+        <h2 className="mb-2 font-semibold">Buzón de mejoras y sugerencias</h2>
+        <ActionForm action={sendSuggestion} className="flex flex-col gap-2">
+          <textarea name="body" required maxLength={1000} rows={4} aria-label="Tu sugerencia" placeholder="¿Qué mejorarías de la app?" className="input py-3" />
+          <button className="btn-ghost">Enviar a los administradores</button>
+        </ActionForm>
       </section>
       <form action={signOut}>
         <button className="btn-ghost w-full">Cerrar sesión</button>

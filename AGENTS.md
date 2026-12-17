@@ -68,6 +68,7 @@ supabase test db          # tests pgTAP (supabase/tests/voting_test.sql)
 | 0011 | `invites.is_admin` (rol en la invitación, `redeem_invite` nunca degrada); `match_signups`; `signup_match`, `review_signup`, `confirm_attendance`; miembros ven partidos próximos sin publicar; trigger `attendance_frozen` |
 | 0012 | `match_signups.signup_role` (`player`/`coach`), un solo DT aprobado por partido; `signup_match(p_match, p_signup_role)`, `match_signup_roster` (convocatoria sin exponer recibos ni votos); `confirm_attendance` actualizado |
 | 0013 | `matches.voting_opens_at` (inicio + 1 h, generada); rol `spectator` en la convocatoria; actualiza `signup_match`, `confirm_attendance` y `submit_ballot` |
+| 0014 | `match_reports` (goles, amarillas 0-2, roja por jugador de la alineación; sin fecha ni vínculo con votos; lectura como `attendance`); `set_match_report` (propio, o de otro si admin; solo partidos publicados y terminados; goles solo si `played`); `admin_add_signup` (admin inscribe aprobado, un DT por partido) |
 
 `match_signups` (0011): inscripción del jugador a un partido (`pending` → `approved`/`rejected` por el admin → tras jugarse `attended`/`absent` con `confirm_attendance`, que escribe en `attendance`). Solo lectura directa (propias o admin); escritura solo por RPC. No se relaciona con `ballots` ni votos. Con el primer recibo del partido la alineación (`attendance`) queda congelada.
 

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
-import { MATCH_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type Result, type SignupRole } from "@/lib/matches";
+import { MATCH_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm, Avatar, TeamCrest } from "../../../ui";
-import { signupMatch } from "./actions";
+import { saveReport, signupMatch } from "./actions";
 import { RefreshAtOpening } from "./refresh-at-opening";
 
 
@@ -26,7 +26,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
   if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
@@ -34,6 +34,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.from("badges").select("key,emoji,label"),
     supabase.from("match_signups").select("status,signup_role").eq("match_id", id).eq("player_id", player.id).maybeSingle<Signup>(),
     supabase.rpc("match_signup_roster", { p_match: id }),
+    supabase.from("match_reports").select("player_id,goals,yellow_cards,red_card").eq("match_id", id),
   ]);
   type Att = { player_id: string; role: string; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
@@ -42,11 +43,18 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const status = votingStatus(m);
   const res = (results ?? []) as Result[];
   const listed = new Set(attendance.map((a) => a.player_id));
+  const reports = Object.fromEntries(((reps ?? []) as MatchReport[]).map((r) => [r.player_id, r]));
+  const myReport = reports[player.id];
+  const myRole = attendance.find((a) => a.player_id === player.id)?.role;
+  const reportedGoals = Object.values(reports).reduce((n, r) => n + r.goals, 0);
   const applicants = ((roster ?? []) as SignupEntry[]).filter((entry) => !listed.has(entry.player_id));
 
   return (
     <>
-      <Link href="/partidos" className="text-sm text-muted">← Partidos</Link>
+      <div className="flex items-center justify-between">
+        <Link href="/partidos" className="text-sm text-muted">← Partidos</Link>
+        {player.is_admin && <Link href={`/admin/partidos/${id}`} className="chip">Gestionar partido</Link>}
+      </div>
       <section className="card text-center">
         <p className="text-sm text-muted">{fmtDate(m.played_on)}</p>
         <p className="my-1 inline-flex items-center justify-center gap-2 text-lg font-semibold">vs <TeamCrest name={m.opponent} size={30} />{m.opponent}</p>
@@ -86,7 +94,14 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
           {attendance.map((a) => (
             <li key={a.player_id} className="flex items-center gap-3">
               <Avatar url={urls[a.players?.avatar_path ?? ""]} name={a.players?.display_name ?? "?"} size={36} />
-              <span className="flex-1">{a.players?.display_name}</span>
+              <span className="flex-1">
+                {a.players?.display_name}
+                {reports[a.player_id] && (
+                  <span className="ml-2 text-sm">
+                    {"⚽".repeat(reports[a.player_id].goals)}{"🟨".repeat(reports[a.player_id].yellow_cards)}{reports[a.player_id].red_card && "🟥"}
+                  </span>
+                )}
+              </span>
               <span className="text-xs text-muted">
                 {a.player_id === m.coach_player_id ? "DT" : a.role === "played" ? a.players && positionsText(a.players.positions) : "Lesionado o banquillo"}
               </span>
@@ -105,7 +120,30 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
             </li>
           ))}
         </ul>
+        {m.finished && !!Object.keys(reports).length && reportedGoals !== m.goals_for && (
+          <p className="mt-2 text-xs text-muted">Los goles informados ({reportedGoals}) no suman los del marcador ({m.goals_for}).</p>
+        )}
       </section>
+
+      {mine && m.finished && m.published && (
+        <section id="informe" className="card">
+          <h2 className="mb-2 font-semibold">Tu informe</h2>
+          <ActionForm action={saveReport.bind(null, id)} className="flex flex-col gap-2">
+            {myRole === "played" && (
+              <>
+                <label htmlFor="rep-goals" className="label">Goles</label>
+                <input id="rep-goals" name="goals" type="number" min={0} max={30} defaultValue={myReport?.goals ?? 0} className="input" />
+              </>
+            )}
+            <label htmlFor="rep-yellow" className="label">Tarjetas amarillas</label>
+            <input id="rep-yellow" name="yellow" type="number" min={0} max={2} defaultValue={myReport?.yellow_cards ?? 0} className="input" />
+            <label className="flex items-center gap-2 text-sm">
+              <input name="red" type="checkbox" defaultChecked={myReport?.red_card ?? false} /> Tarjeta roja
+            </label>
+            <button className="btn w-full">{myReport ? "Actualizar informe" : "Guardar informe"}</button>
+          </ActionForm>
+        </section>
+      )}
 
       <section className="card">
         <h2 className="mb-2 font-semibold">Resultados</h2>

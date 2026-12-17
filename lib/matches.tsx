@@ -79,6 +79,27 @@ export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
   return (data ?? []) as Match[];
 }
 
+export type MatchReport = { player_id: string; goals: number; yellow_cards: number; red_card: boolean };
+
+// Partidos terminados en los que estoy en la alineación y aún no he dado mi informe.
+export async function pendingReports(supabase: Db, me: string): Promise<Match[]> {
+  const [{ data: att }, { data: reps }] = await Promise.all([
+    supabase.from("attendance").select("match_id").eq("player_id", me),
+    supabase.from("match_reports").select("match_id").eq("player_id", me),
+  ]);
+  const done = new Set((reps ?? []).map((r) => r.match_id));
+  const ids = (att ?? []).map((a) => a.match_id).filter((id) => !done.has(id));
+  if (!ids.length) return [];
+  const { data } = await supabase
+    .from("matches")
+    .select(MATCH_COLS)
+    .in("id", ids)
+    .eq("published", true)
+    .eq("finished", true)
+    .order("played_on");
+  return (data ?? []) as Match[];
+}
+
 export function Score({ m }: { m: Pick<Match, "goals_for" | "goals_against"> }) {
   const color = m.goals_for > m.goals_against ? "text-success" : m.goals_for < m.goals_against ? "text-danger" : "text-muted";
   return (
