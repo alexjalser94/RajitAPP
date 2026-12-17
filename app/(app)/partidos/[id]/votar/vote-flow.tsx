@@ -334,7 +334,6 @@ export function VoteFlow({
           Rival ({opponent}): <strong>{rival.toFixed(1)}</strong> · {rivalTier(rival)}
         </p>
       )}
-      <p className="text-xs text-muted">Tus notas, chapas y comentarios son anónimos. Para el trofeo Chupapollas la app cuenta internamente cuántos 10 das a cada compañero (hasta 3), sin partido, fecha ni comentario. Nadie puede verlo en la app, tampoco los administradores. El voto no se puede cambiar después.</p>
       {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={() => setStep(step - 1)} className="btn-ghost" disabled={pending}>Atrás</button>
