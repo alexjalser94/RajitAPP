@@ -19,7 +19,7 @@ export const TROPHY_ANIM: Record<string, string> = {
   chupapollas: "wobble", caza_tesoros: "spin", cristobal_colon: "spin", francesco: "shake",
 };
 
-export function TrophyIcon({ k, emoji }: { k: string; emoji: string }) {
+export function TrophyIcon({ k, emoji, className }: { k: string; emoji: string; className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return TROPHY_SVG.has(k) ? <img src={`/trophies/${k}.svg`} alt="" className="inline-block h-9 w-9" /> : <>{emoji}</>;
+  return TROPHY_SVG.has(k) ? <img src={`/trophies/${k}.svg`} alt="" className={className ?? "inline-block h-9 w-9"} /> : <span className={className}>{emoji}</span>;
 }
