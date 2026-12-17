@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireMember } from "@/lib/session";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import { TeamCrest } from "../ui";
+import { InstallButton } from "./install-button";
 
 export default async function Home() {
   const { supabase, player } = await requireMember();
@@ -57,6 +58,7 @@ export default async function Home() {
       ) : (
         !next && <p className="card text-muted">Aún no hay partidos.</p>
       )}
+      <InstallButton />
     </>
   );
 }
