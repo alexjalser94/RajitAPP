@@ -1,7 +1,7 @@
 begin;
 set local time zone 'UTC';
 create extension if not exists pgtap with schema extensions;
-select plan(164);
+select plan(215);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -208,6 +208,31 @@ select is((select count(*) from public.match_comments('c0000000-0000-0000-0000-0
 select is((select count(*) from public.match_comments('c0000000-0000-0000-0000-000000000001')
             where comment = 'crack'), 1::bigint,
   'comentario a objetivo con 3 ratings visible');
+
+-- 0016: player_feedback (p1 miembro). p2 tiene 3 ratings en M1; p1 solo 2.
+select is((public.player_feedback('b0000000-0000-0000-0000-000000000002')->>'n_ratings')::int, 3,
+  'feedback: agregados con >= 3 ratings');
+select ok(public.player_feedback('b0000000-0000-0000-0000-000000000002')->'comments' ? 'crack',
+  'feedback: comentario visible con >= 3 ratings');
+select ok(public.player_feedback('b0000000-0000-0000-0000-000000000002')::text !~ '[0-9a-f]{8}-[0-9a-f]{4}-',
+  'feedback: sin ids');
+select is(public.player_feedback('b0000000-0000-0000-0000-000000000001'),
+  '{"n_matches":0,"n_ratings":0,"avg_score":null,"n_comments":0,"top_positive":[],"top_negative":[],"comments":[]}'::jsonb,
+  'feedback: vacio con < 3 ratings');
+reset role;
+insert into public.ratings (match_id, target_id, kind, score, comment)
+select 'c0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002', 'player', 5, 'oculto'
+  from generate_series(1, 3);
+set local role authenticated;
+select ok(not (public.player_feedback('b0000000-0000-0000-0000-000000000002')->'comments' ? 'oculto'),
+  'feedback: partido no visible no aparece');
+reset role;
+delete from public.ratings where comment = 'oculto';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000006","role":"authenticated"}', true);
+select throws_ok($$select public.player_feedback('b0000000-0000-0000-0000-000000000002')$$,
+  '42501', 'sin permiso', 'feedback: no miembro no la ejecuta');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 
 -- Funciones internas: authenticated no las ejecuta.
 select throws_ok($$select public.results_visible('c0000000-0000-0000-0000-000000000001')$$,
@@ -667,6 +692,107 @@ select throws_ok($$select public.submit_ballot('c0000000-0000-0000-0000-00000000
   'P0001', 'votacion cerrada', 'el límite de cierre se mantiene');
 reset role;
 
+-- 0014: informe propio de goles y tarjetas; admin añade a la convocatoria.
+insert into public.matches (id, played_on, opponent, goals_for, published, finished, voting_closes_at, created_by) values
+  ('c0000000-0000-0000-0000-000000000010', current_date - 1, 'Informe', 2, true, true, now() - interval '1 day', 'b0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000011', current_date - 1, 'Oculto', 0, false, true, now() - interval '1 day', 'b0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000012', current_date - 1, 'Sin acabar', 0, true, false, now() + interval '1 day', 'b0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000013', current_date + 5, 'Futuro', 0, false, false, now() + interval '9 day', 'b0000000-0000-0000-0000-000000000001');
+insert into public.attendance (match_id, player_id, role) values
+  ('c0000000-0000-0000-0000-000000000010', 'b0000000-0000-0000-0000-000000000001', 'played'),
+  ('c0000000-0000-0000-0000-000000000010', 'b0000000-0000-0000-0000-000000000002', 'played'),
+  ('c0000000-0000-0000-0000-000000000010', 'b0000000-0000-0000-0000-000000000004', 'injured_bench'),
+  ('c0000000-0000-0000-0000-000000000011', 'b0000000-0000-0000-0000-000000000002', 'played'),
+  ('c0000000-0000-0000-0000-000000000012', 'b0000000-0000-0000-0000-000000000002', 'played');
+select set_config('t.ballots', (select count(*) from public.ballots)::text, true);
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select set_config('t.mr', (select coalesce(jsonb_agg(r order by r.target_id), '[]')::text
+                             from public.match_results('c0000000-0000-0000-0000-000000000001') r), true);
+select lives_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000010', 1, 1, false)$$, 'informe propio aceptado');
+select lives_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000010', 2, 0, false)$$, 'informe propio se actualiza');
+select is((select goals::int from public.match_reports where match_id = 'c0000000-0000-0000-0000-000000000010'
+            and player_id = 'b0000000-0000-0000-0000-000000000002'), 2, 'upsert guarda el último informe');
+select is((select count(*) from public.match_reports where player_id = 'b0000000-0000-0000-0000-000000000002'), 1::bigint,
+  'upsert no duplica filas');
+select throws_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000010', 0, 0, false, 'b0000000-0000-0000-0000-000000000001')$$,
+  '42501', null, 'no admin no informa de otro');
+select throws_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000010', 0, 3, false)$$,
+  '23514', null, 'más de 2 amarillas falla');
+select throws_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000011', 0, 0, false)$$,
+  'P0001', 'partido no disponible', 'partido no publicado no admite informe');
+select throws_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000012', 0, 0, false)$$,
+  'P0001', 'partido no disponible', 'partido no terminado no admite informe');
+select throws_ok($$insert into public.match_reports (match_id, player_id) values ('c0000000-0000-0000-0000-000000000010', 'b0000000-0000-0000-0000-000000000001')$$,
+  '42501', null, 'insert directo en match_reports denegado');
+select throws_ok($$update public.match_reports set goals = 9$$, '42501', null, 'update directo en match_reports denegado');
+select throws_ok($$delete from public.match_reports$$, '42501', null, 'delete directo en match_reports denegado');
+select throws_ok($$select public.admin_add_signup('c0000000-0000-0000-0000-000000000013', 'b0000000-0000-0000-0000-000000000003', 'player')$$,
+  '42501', null, 'no admin no añade a la convocatoria');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select throws_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000010', 1, 0, false)$$,
+  'P0001', 'solo quien jugó anota goles', 'lesionado no anota goles');
+select lives_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000010', 0, 1, true)$$, 'lesionado informa solo tarjetas');
+select is((select count(*) from public.match_reports where match_id = 'c0000000-0000-0000-0000-000000000010'), 2::bigint,
+  'los miembros ven los informes del partido publicado');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select throws_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000010', 0, 0, false)$$,
+  'P0001', 'no estás en la alineación', 'no alineado no informa');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000009","role":"authenticated"}', true);
+select is((select count(*) from public.match_reports), 0::bigint, 'no miembros no ven informes');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select lives_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000010', 3, 0, false, 'b0000000-0000-0000-0000-000000000002')$$,
+  'admin corrige el informe de otro');
+select is((select goals::int from public.match_reports where match_id = 'c0000000-0000-0000-0000-000000000010'
+            and player_id = 'b0000000-0000-0000-0000-000000000002'), 3, 'la corrección del admin queda guardada');
+select lives_ok($$select public.admin_add_signup('c0000000-0000-0000-0000-000000000013', 'b0000000-0000-0000-0000-000000000003', 'player')$$,
+  'admin añade un jugador');
+select is((select status from public.match_signups where match_id = 'c0000000-0000-0000-0000-000000000013'
+            and player_id = 'b0000000-0000-0000-0000-000000000003'), 'approved', 'el añadido queda aprobado');
+select lives_ok($$select public.admin_add_signup('c0000000-0000-0000-0000-000000000013', 'b0000000-0000-0000-0000-000000000005', 'coach')$$,
+  'admin añade un DT');
+select throws_ok($$select public.admin_add_signup('c0000000-0000-0000-0000-000000000013', 'b0000000-0000-0000-0000-000000000007', 'coach')$$,
+  'P0001', 'El partido ya tiene un DT asignado.', 'segundo DT falla');
+select throws_ok($$select public.admin_add_signup('c0000000-0000-0000-0000-000000000013', 'b0000000-0000-0000-0000-000000000007', 'rey')$$,
+  'P0001', 'Elige Jugador, DT o Espectador.', 'rol inválido falla');
+
+-- 0018: buzón de sugerencias (lleva autor; no es un voto). p2 y p3 miembros, p1 admin, p9 no miembro.
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select lives_ok($$select public.submit_suggestion('  Más balones  ')$$, 'un miembro envía una sugerencia');
+select is((select count(*) from public.suggestions), 1::bigint, 'el autor ve la suya');
+select throws_ok($$select public.set_suggestion_done((select id from public.suggestions limit 1), true)$$,
+  '42501', null, 'un no admin no marca sugerencias');
+select throws_ok($$insert into public.suggestions (player_id, body) values ('b0000000-0000-0000-0000-000000000002', 'x')$$,
+  '42501', null, 'sin escritura directa en suggestions');
+select throws_ok($$select public.submit_suggestion('   ')$$, 'P0001', 'Escribe entre 1 y 1000 caracteres.', 'sugerencia vacía falla');
+select throws_ok($$select public.submit_suggestion(repeat('x', 1001))$$, 'P0001', 'Escribe entre 1 y 1000 caracteres.', 'sugerencia de más de 1000 falla');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select is((select count(*) from public.suggestions), 0::bigint, 'un miembro no ve las sugerencias ajenas');
+select public.submit_suggestion('s' || n) from generate_series(1, 5) n;
+select throws_ok($$select public.submit_suggestion('una más')$$, 'P0001', 'Has enviado demasiadas sugerencias hoy. Inténtalo mañana.', 'tope de 5 al día');
+select is((select count(*) from public.suggestions), 5::bigint, 'el tope no guarda la sexta');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000009","role":"authenticated"}', true);
+select throws_ok($$select public.submit_suggestion('hola')$$, '42501', null, 'un no miembro no envía sugerencias');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select is((select count(*) from public.suggestions), 6::bigint, 'el admin ve todas');
+select lives_ok($$select public.set_suggestion_done((select id from public.suggestions where body = 'Más balones'), true)$$, 'el admin marca como leída');
+select is((select done from public.suggestions where body = 'Más balones'), true, 'queda marcada como leída y recortada');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select is((select coalesce(jsonb_agg(r order by r.target_id), '[]')::text
+             from public.match_results('c0000000-0000-0000-0000-000000000001') r), current_setting('t.mr'),
+  'match_results no cambia tras los informes');
+reset role;
+select is((select count(*) from public.ballots)::text, current_setting('t.ballots'), 'los informes no crean recibos');
+
 -- anon
 set local role anon;
 select throws_ok($$select * from public.season_rankings(2026)$$, '42501', null, 'anon no ejecuta season_rankings');
@@ -680,12 +806,18 @@ select throws_ok($$select public.redeem_invite('VALIDCODE1', 'x')$$,
   '42501', null, 'anon no ejecuta redeem_invite');
 select throws_ok($$select * from public.match_rival('c0000000-0000-0000-0000-000000000001')$$, '42501', null, 'anon no ejecuta match_rival');
 select throws_ok($$select * from public.my_trophies(2026)$$, '42501', null, 'anon no ejecuta my_trophies');
+select throws_ok($$select public.player_feedback('b0000000-0000-0000-0000-000000000002')$$, '42501', null, 'anon no ejecuta player_feedback');
 
 select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b')$$, '42501', null, 'anon no ejecuta signup_match');
 select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000b', 'coach')$$, '42501', null, 'anon no se apunta como DT');
 select throws_ok($$select * from public.match_signup_roster('c0000000-0000-0000-0000-00000000000b')$$, '42501', null, 'anon no ejecuta la convocatoria');
 select throws_ok($$select public.review_signup('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000002', true)$$, '42501', null, 'anon no ejecuta review_signup');
 select throws_ok($$select public.confirm_attendance('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000002', 'played')$$, '42501', null, 'anon no ejecuta confirm_attendance');
+select throws_ok($$select public.set_match_report('c0000000-0000-0000-0000-000000000010', 0, 0, false)$$, '42501', null, 'anon no ejecuta set_match_report');
+select throws_ok($$select public.admin_add_signup('c0000000-0000-0000-0000-000000000013', 'b0000000-0000-0000-0000-000000000003')$$, '42501', null, 'anon no ejecuta admin_add_signup');
+select throws_ok($$select public.submit_suggestion('hola')$$, '42501', null, 'anon no ejecuta submit_suggestion');
+select throws_ok($$select public.set_suggestion_done('c0000000-0000-0000-0000-000000000001', true)$$, '42501', null, 'anon no ejecuta set_suggestion_done');
+select throws_ok($$select * from public.suggestions$$, '42501', null, 'anon no lee suggestions');
 
 select * from finish();
 rollback;
