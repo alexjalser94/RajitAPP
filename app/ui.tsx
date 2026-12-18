@@ -47,9 +47,12 @@ function AdminSignupBadge({ initialCount, path }: { initialCount: number; path: 
       if (checking || document.visibilityState !== "visible") return;
       checking = true;
       try {
-        const { count, error } = await createClient()
-          .from("match_signups").select("match_id", { count: "exact", head: true }).eq("status", "pending");
-        if (active && !error) setCount(count ?? 0);
+        const supabase = createClient();
+        const [a, b] = await Promise.all([
+          supabase.from("match_signups").select("match_id", { count: "exact", head: true }).eq("status", "pending"),
+          supabase.from("suggestions").select("id", { count: "exact", head: true }).eq("done", false),
+        ]);
+        if (active && !a.error && !b.error) setCount((a.count ?? 0) + (b.count ?? 0));
       } catch {
         // Conserva el último contador si falla la conexión.
       } finally {
@@ -69,7 +72,7 @@ function AdminSignupBadge({ initialCount, path }: { initialCount: number; path: 
   if (!count) return null;
   return (
     <>
-      <span className="sr-only">, {count} {count === 1 ? "solicitud pendiente" : "solicitudes pendientes"}</span>
+      <span className="sr-only">, {count} {count === 1 ? "aviso pendiente" : "avisos pendientes"}</span>
       <span aria-hidden className="absolute -right-3 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-xs font-bold leading-none text-white">
         {count > 99 ? "99+" : count}
       </span>

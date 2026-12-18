@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(35);
 
 -- Fixtures: p1..p8 juegan M (votación abierta), u9 sin jugador. Voter n pone nota n a todos.
 insert into auth.users (id, email)
@@ -59,38 +59,37 @@ select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-0000000
 select lives_ok($$select public.submit_ballot('c7000000-0000-0000-0000-000000000001', (select r from papeletas where n = 1), (select a from papeletas where n = 1))$$, 'vota p1');
 select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select lives_ok($$select public.submit_ballot('c7000000-0000-0000-0000-000000000001', (select r from papeletas where n = 2), (select a from papeletas where n = 2))$$, 'vota p2');
-select is(public.match_live_results('c7000000-0000-0000-0000-000000000001'), '{"state":"waiting","needed":3}'::jsonb, '2 recibos: waiting');
+select is(public.match_live_results('c7000000-0000-0000-0000-000000000001')->>'state', 'live', '2 recibos: live (0056, sin mínimo)');
 select throws_ok($$select public.submit_ballot('c7000000-0000-0000-0000-000000000001', (select r from papeletas where n = 2), (select a from papeletas where n = 2))$$,
   '23505', 'ya votaste', 'repetir voto falla');
 
--- Voto 3: primera instantánea.
+-- Voto 3.
 select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
 select lives_ok($$select public.submit_ballot('c7000000-0000-0000-0000-000000000001', (select r from papeletas where n = 3), (select a from papeletas where n = 3))$$, 'vota p3');
 insert into snaps values ('3', public.match_live_results('c7000000-0000-0000-0000-000000000001'));
 select is((select j->>'state' from snaps where k = '3'), 'live', '3 recibos: live');
-select is((select (j->>'published_ballots')::int from snaps where k = '3'), 3, 'basado en 3 votos');
-select ok(not (select j->'results' from snaps where k = '3') @> '[{"display_name":"LV1"}]', 'objetivo con 2 valoraciones omitido');
+select ok((select j->'results' from snaps where k = '3') @> '[{"display_name":"LV1"}]', 'en vivo k=1: objetivo con 2 valoraciones visible');
 select is((select (e->>'avg_score')::numeric from snaps, jsonb_array_elements(j->'results') e where k = '3' and e->>'display_name' = 'LV8'), 2.00, 'media LV8 con 3 votos');
 select ok((select j::text from snaps where k = '3') not ilike '%secreto%', 'sin comentarios en vivo');
-select ok(not (select j from snaps where k = '3') ? 'total_ballots', 'no expone el total de recibos');
+select ok(not (select j from snaps where k = '3') ?| array['total_ballots', 'published_ballots'], 'no expone el total de recibos');
 select ok(not (select j from snaps where k = '3') ? 'taken_at', 'sin taken_at');
 select ok(not exists (select 1 from snaps, jsonb_array_elements(j->'results') e where k = '3' and e ? 'n_ratings'), 'sin n_ratings');
 select ok(not exists (select 1 from snaps, jsonb_array_elements(j->'results') e where k = '3' and mod((e->>'avg_score')::numeric * 2, 1) <> 0), 'medias en pasos de 0,5');
 
--- Votos 4 y 5: la instantánea no cambia.
+-- Votos 4 y 5: nueva instantánea con cada voto.
 select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
 select lives_ok($$select public.submit_ballot('c7000000-0000-0000-0000-000000000001', (select r from papeletas where n = 4), (select a from papeletas where n = 4))$$, 'vota p4');
 select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-000000000005","role":"authenticated"}', true);
 select lives_ok($$select public.submit_ballot('c7000000-0000-0000-0000-000000000001', (select r from papeletas where n = 5), (select a from papeletas where n = 5))$$, 'vota p5');
-select is(public.match_live_results('c7000000-0000-0000-0000-000000000001'), (select j from snaps where k = '3'), 'con 5 recibos sigue la de 3');
+select isnt(public.match_live_results('c7000000-0000-0000-0000-000000000001'), (select j from snaps where k = '3'), 'con 5 recibos cambia la instantánea');
 
 -- Votos 6 y 7.
 select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-000000000006","role":"authenticated"}', true);
 select lives_ok($$select public.submit_ballot('c7000000-0000-0000-0000-000000000001', (select r from papeletas where n = 6), (select a from papeletas where n = 6))$$, 'vota p6');
-select is((public.match_live_results('c7000000-0000-0000-0000-000000000001')->>'published_ballots')::int, 6, '6 recibos: nueva instantánea');
+select is(public.match_live_results('c7000000-0000-0000-0000-000000000001')->>'state', 'live', '6 recibos: live');
 select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-000000000007","role":"authenticated"}', true);
 select lives_ok($$select public.submit_ballot('c7000000-0000-0000-0000-000000000001', (select r from papeletas where n = 7), (select a from papeletas where n = 7))$$, 'vota p7');
-select is((public.match_live_results('c7000000-0000-0000-0000-000000000001')->>'published_ballots')::int, 6, '7 recibos: sigue la de 6');
+select is((select (e->>'avg_score')::numeric from jsonb_array_elements(public.match_live_results('c7000000-0000-0000-0000-000000000001')->'results') e where e->>'display_name' = 'LV8'), 4.0, '7 recibos: media LV8 al día');
 
 -- Cierre: estado final y match_results igual al cálculo en vivo con las mismas papeletas.
 reset role;

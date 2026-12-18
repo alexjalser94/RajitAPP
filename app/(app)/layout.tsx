@@ -36,14 +36,18 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 // Guard de sesión (redirige si no es miembro) + barra de pestañas.
 async function MemberTabBar() {
   const { supabase, player } = await requireMember();
-  const { count } = player.is_admin
-    ? await supabase.from("match_signups").select("match_id", { count: "exact", head: true }).eq("status", "pending")
-    : { count: 0 };
+  const [signups, tickets] = player.is_admin
+    ? await Promise.all([
+        supabase.from("match_signups").select("match_id", { count: "exact", head: true }).eq("status", "pending"),
+        supabase.from("suggestions").select("id", { count: "exact", head: true }).eq("done", false),
+      ])
+    : [{ count: 0 }, { count: 0 }];
+  const count = (signups.count ?? 0) + (tickets.count ?? 0);
   // Solo para el usuario "atrapasueños" (sin tildes ni eñe): vídeo de bienvenida en cada apertura.
   const esAtrapasuenos = player.username.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().startsWith("atrapasue");
   return (
     <>
-      <TabBar isAdmin={player.is_admin} pendingSignups={count ?? 0} />
+      <TabBar isAdmin={player.is_admin} pendingSignups={count} />
       <RajadaAlert />
       {esAtrapasuenos && <OtroDiaPopup />}
 

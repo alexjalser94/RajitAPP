@@ -6,6 +6,7 @@ import { positionsText } from "@/lib/positions";
 import { ActionForm, TeamCrest } from "../../../ui";
 import { saveReport, signupMatch } from "./actions";
 import { Convocatoria } from "./convocatoria";
+import { liveSignature } from "@/lib/live-signature";
 import { LiveRefresh } from "./live-refresh";
 import { RefreshAtOpening } from "./refresh-at-opening";
 import { ReportFields } from "./report-fields";
@@ -63,7 +64,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const given = Object.fromEntries(assists.filter((a) => a.assister_id === player.id).map((a) => [a.scorer_id, a.n]));
   const givenCounted = Object.fromEntries(assists.filter((a) => a.assister_id === player.id).map((a) => [a.scorer_id, a.counted]));
   // Resultados en vivo (provisionales): solo con la votación abierta; null si no aplica.
-  type Live = { state: "needs_vote" | "final" | "waiting" | "live"; published_ballots?: number; results?: Result[] };
+  type Live = { state: "needs_vote" | "final" | "waiting" | "live"; results?: Result[] };
   const liveData = status === "open" ? (live as Live | null) : null;
   const badgeMap = Object.fromEntries((badges ?? []).map((b) => [b.key, { emoji: b.emoji, label: b.label }]));
   const applicants = ((roster ?? []) as SignupEntry[]).filter((entry) => !listed.has(entry.player_id));
@@ -160,16 +161,17 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
               <p className="text-sm text-muted">Vota para ver los resultados en vivo.</p>
               {mine && <Link href={`/partidos/${id}/votar`} className="btn mt-3 w-full">Votar</Link>}
             </>
-          ) : liveData.state === "waiting" ? (
-            <p className="text-sm text-muted">Aún no hay suficientes votos (mínimo 3).</p>
+          ) : liveData.state === "waiting" || !liveData.results?.length ? (
+            // "waiting" solo llega con el RPC antiguo durante el despliegue.
+            <p className="text-sm text-muted">Aún no hay resultados provisionales.</p>
           ) : (
             <>
-              <p className="mb-2 text-xs text-muted">Basado en {liveData.published_ballots} votos · se actualiza cada 3 votos</p>
-              <ResultsList res={liveData.results ?? []} badges={badgeMap} reports={reports} assistTo={assistTo} live />
+              <p className="mb-2 text-xs text-muted">Resultados provisionales · se actualizan con cada voto</p>
+              <ResultsList res={liveData.results} badges={badgeMap} reports={reports} assistTo={assistTo} live />
             </>
           )}
-          {liveData.state !== "needs_vote" && <LiveRefresh matchId={id} published={liveData.published_ballots ?? null} />}
-          <p className="mt-2 text-xs text-muted">Los resultados provisionales solo muestran conjuntos de al menos 3 votos y no permiten saber quién votó qué.</p>
+          {liveData.state !== "needs_vote" && <LiveRefresh matchId={id} signature={liveSignature(liveData)} />}
+          <p className="mt-2 text-xs text-muted">Los resultados provisionales se muestran desde el primer voto; los definitivos y los comentarios solo se publican al cerrar la votación con al menos 3 votos.</p>
         </section>
       )}
 
