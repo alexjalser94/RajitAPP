@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full font-sans">
-        <div className="mx-auto flex min-h-dvh max-w-md flex-col">
+        <div className="mx-auto flex min-h-dvh max-w-md flex-col pt-[env(safe-area-inset-top)]">
           {/* Todo es por usuario (cookies): se renderiza en request bajo este Suspense. */}
           <Suspense fallback={<p className="p-6 text-muted">Cargando…</p>}>{children}</Suspense>
         </div>

@@ -93,8 +93,8 @@ export function ProfileForm(props: {
       <div className="flex items-center gap-4">
         <Avatar url={preview} name={name || "?"} size={80} />
         <label className="btn-ghost cursor-pointer">
-          {preview ? "Cambiar foto" : "Hacer foto"}
-          <input type="file" accept="image/*" capture="user" onChange={onFile} className="sr-only" />
+          {preview ? "Cambiar foto" : "Añadir foto"}
+          <input type="file" accept="image/*" onChange={onFile} className="sr-only" />
         </label>
       </div>
       <div>
