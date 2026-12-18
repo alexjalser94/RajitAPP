@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { rpcErrorMessage } from "@/lib/session";
+import { BUSY_MESSAGE, TRANSIENT_CODES, rpcErrorMessage } from "@/lib/session";
 
 export type Rating = {
   target_id: string;
@@ -39,12 +39,20 @@ export async function submitBallot(matchId: string, ratings: Rating[], awards: A
   if (!ok || !rivalOk) return { error: "Datos del voto inválidos." };
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("submit_ballot", {
+  const args = {
     p_match: matchId,
     p_ratings: ratings.map((r) => ({ ...r, comment: r.comment.trim() || null })),
     p_awards: { mvp: awards.mvp, dandy: awards.dandy, vaya_dia: awards.vaya_dia },
     p_rival_score: rivalScore,
-  });
-  if (error) return { error: rpcErrorMessage(error.message) };
+  };
+  // Reintento ante deadlock/serialización/timeout; idempotente: el voto doble lo rechaza ballots (23505).
+  let error;
+  for (let attempt = 0; ; attempt++) {
+    ({ error } = await supabase.rpc("submit_ballot", args));
+    if (!error || attempt >= 2 || !TRANSIENT_CODES.includes(error.code)) break;
+    console.warn("[submit_ballot] reintento", attempt + 1, error.code);
+    await new Promise((r) => setTimeout(r, 50 + Math.random() * 200));
+  }
+  if (error) return { error: TRANSIENT_CODES.includes(error.code) ? BUSY_MESSAGE : rpcErrorMessage(error.message) };
   redirect(`/partidos/${matchId}`);
 }

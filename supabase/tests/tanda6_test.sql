@@ -37,6 +37,13 @@ values ('c6000000-0000-0000-0000-000000000002', 'b6000000-0000-0000-0000-0000000
 insert into public.match_assists (match_id, assister_id, scorer_id, n) values
   ('c6000000-0000-0000-0000-000000000001', 'b6000000-0000-0000-0000-000000000002', 'b6000000-0000-0000-0000-000000000001', 1),
   ('c6000000-0000-0000-0000-000000000002', 'b6000000-0000-0000-0000-000000000001', 'b6000000-0000-0000-0000-000000000002', 1);
+-- 0055: counted se deriva; los inserts directos lo recalculan.
+update public.match_assists ma set counted = (select e.counted from public.effective_assists(ma.match_id) e
+  where e.assister_id = ma.assister_id and e.scorer_id = ma.scorer_id);
+update public.match_reports r set assists = (select sum(ma.counted) from public.match_assists ma
+  where ma.match_id = r.match_id and ma.assister_id = r.player_id)
+ where exists (select 1 from public.match_assists ma where ma.match_id = r.match_id and ma.assister_id = r.player_id);
+
 
 insert into public.ballots (match_id, voter_id)
 select ('c6000000-0000-0000-0000-00000000000' || m)::uuid, ('b6000000-0000-0000-0000-00000000000' || p)::uuid
@@ -74,7 +81,7 @@ select is((select j->>'played' from w), '2', 'claves antiguas: jugados');
 select is((select j->'reports'->>'goals' from w), '2', 'reports: goles');
 select is((select j->'reports'->>'pen_scored' from w), '1', 'reports: penaltis marcados');
 select is((select j->'reports'->>'red_hablar' from w), '1', 'reports: roja con motivo');
-select is((select j->'reports'->>'assists_given' from w), '1', 'reports: asistencias dadas');
+select is((select j->'reports'->>'assists_given' from w), '0', '0055: asistencia a goleador sin informe queda pendiente');
 select is((select j->'reports'->>'assists_received' from w), '1', 'reports: asistencias recibidas');
 select is((select j->'reports'->>'gk_matches' from w), '1', 'reports: partidos de portero');
 select is((select j->'team_record' from w), '{"pj":3,"g":2,"e":0,"p":1,"gf":5,"gc":5}'::jsonb, 'team_record');

@@ -83,7 +83,10 @@ export function ProfileForm(props: {
         ? await supabase.rpc("update_profile", { p_display_name: n, p_positions: positions, p_avatar_path: path })
         : { error: null };
     setPending(false);
-    if (error || nameError) return setError((error ?? nameError)!.message);
+    if (error || nameError) {
+      const e = (error ?? nameError)!;
+      return setError(e.code === "23505" ? "Ese nombre de usuario ya existe." : e.message);
+    }
     router.replace(props.mode === "complete" ? "/" : "/perfil");
     router.refresh();
   }

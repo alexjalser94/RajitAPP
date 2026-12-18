@@ -3,12 +3,10 @@ import { Suspense } from "react";
 import { requireMember } from "@/lib/session";
 import { Brand, ProfileLink, TabBar } from "../ui";
 import { ThemeToggle } from "../theme-toggle";
-import { HomeOnly } from "./home-only";
 import { InstallPrompt } from "./install-button";
 import { MusicToggle } from "./music-toggle";
 import { OtroDiaPopup } from "./otro-dia-popup";
 import { RajadaAlert } from "./rajada-alert";
-import { StandingsChip } from "./standings-chip";
 import { TrophyEnvelope } from "./trophy-envelope";
 import { UpdateWatcher } from "./update-watcher";
 
@@ -19,13 +17,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <main className="page-in flex flex-1 flex-col gap-4 p-4 pb-28">
         <header className="flex items-center justify-between gap-x-2">
           <Link href="/" aria-label="Ir al inicio" className="shrink-0"><Brand size={24} /></Link>
-          <div className="ml-1 min-w-0 flex-1">
-            <HomeOnly>
-              <Suspense fallback={null}>
-                <StandingsChip />
-              </Suspense>
-            </HomeOnly>
-          </div>
+          <div className="flex-1" />
           <ThemeToggle compact />
           <MusicToggle />
           <ProfileLink />

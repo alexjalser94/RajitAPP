@@ -4,6 +4,7 @@ import { requireMember } from "@/lib/session";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import { TeamCrest } from "../ui";
 import { InstallButton } from "./install-button";
+import { StandingsChip, StandingsChipSkeleton } from "./standings-chip";
 import { ProfileTicker, ProfileTickerSkeleton } from "./profile-ticker";
 
 export default async function Home() {
@@ -21,8 +22,11 @@ export default async function Home() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="max-w-full truncate">Hola, {player.display_name}</h1>
+      <h1 className="sr-only">Inicio</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <Suspense fallback={<StandingsChipSkeleton />}>
+          <StandingsChip />
+        </Suspense>
         <Suspense fallback={<ProfileTickerSkeleton />}>
           <ProfileTicker supabase={supabase} playerId={player.id} />
         </Suspense>

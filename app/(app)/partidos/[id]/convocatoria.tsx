@@ -19,7 +19,7 @@ export type ConvRow = {
   goals: number;
   assists: number;
 };
-export type ConvApplicant = { id: string; name: string; role: string; status: string };
+export type ConvApplicant = { id: string; name: string; avatar?: string; role: string; status: string };
 
 type View = "list" | "field";
 const KEY = "rajit-lineup-view";
@@ -67,6 +67,11 @@ function Pitch() {
       </g>
     </svg>
   );
+}
+
+const ROW = "flex min-h-11 items-center gap-3 rounded-[var(--me-radius-sm)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+function Chevron() {
+  return <span aria-hidden className="shrink-0 text-muted">›</span>;
 }
 
 function Spot({ r, slot }: { r: ConvRow | null; slot: Slot }) {
@@ -143,10 +148,12 @@ export function Convocatoria({ rows, applicants, empty, error, children }: { row
                   </li>
                 ))}
                 {applicants.map((a) => (
-                  <li key={a.id} className="flex w-16 flex-col items-center text-center">
-                    <Avatar name={a.name} size={36} />
-                    <span className="w-full truncate text-[11px]">{a.name}</span>
-                    <span className="text-[10px] text-muted">{a.status === "pending" ? "Pendiente" : "Confirmado"}</span>
+                  <li key={a.id} className="w-16">
+                    <Link href={`/jugadores/${a.id}`} aria-label={`Ver perfil de ${a.name}`} className="flex flex-col items-center text-center">
+                      <Avatar url={a.avatar} name={a.name} size={36} />
+                      <span className="w-full truncate text-[11px]">{a.name}</span>
+                      <span className="text-[10px] text-muted">{a.status === "pending" ? "Pendiente" : "Confirmado"}</span>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -156,27 +163,33 @@ export function Convocatoria({ rows, applicants, empty, error, children }: { row
       ) : (
         <ul className="flex flex-col gap-2">
           {rows.map((r) => (
-            <li key={r.id} className="flex items-center gap-3">
-              <Avatar url={r.avatar} name={r.name} size={36} />
-              <span className="flex-1">
-                {r.name}
-                {r.starter && <span className="ml-1" title="Titular">⭐</span>}
-                {r.goalkeeper && <span className="ml-1" title="Portero">🧤</span>}
-                {r.tag && <span className="ml-2 text-sm">{r.tag}</span>}
-              </span>
-              <span className="text-xs text-muted">{r.right}</span>
+            <li key={r.id}>
+              <Link href={`/jugadores/${r.id}`} aria-label={`Ver perfil de ${r.name}`} className={ROW}>
+                <Avatar url={r.avatar} name={r.name} size={40} />
+                <span className="min-w-0 flex-1 break-words">
+                  {r.name}
+                  {r.starter && <span className="ml-1" title="Titular">⭐</span>}
+                  {r.goalkeeper && <span className="ml-1" title="Portero">🧤</span>}
+                  {r.tag && <span className="ml-2 text-sm">{r.tag}</span>}
+                </span>
+                <span className="max-w-[40%] shrink-0 text-right text-xs text-muted">{r.right}</span>
+                <Chevron />
+              </Link>
             </li>
           ))}
           {applicants.map((a) => (
-            <li key={a.id} className="flex items-center gap-3">
-              <Avatar name={a.name} size={36} />
-              <span className="min-w-0 flex-1">
-                <span className="block">{a.name}</span>
-                <span className="text-xs text-muted">{a.role}</span>
-              </span>
-              <span className={a.status === "pending" ? "text-xs text-muted" : "text-xs text-accent"}>
-                {a.status === "pending" ? "Pendiente" : a.status === "approved" ? "Confirmado" : "Asistió"}
-              </span>
+            <li key={a.id}>
+              <Link href={`/jugadores/${a.id}`} aria-label={`Ver perfil de ${a.name}`} className={ROW}>
+                <Avatar url={a.avatar} name={a.name} size={40} />
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words">{a.name}</span>
+                  <span className="text-xs text-muted">{a.role}</span>
+                </span>
+                <span className={`shrink-0 text-xs ${a.status === "pending" ? "text-muted" : "text-accent"}`}>
+                  {a.status === "pending" ? "Pendiente" : a.status === "approved" ? "Confirmado" : "Asistió"}
+                </span>
+                <Chevron />
+              </Link>
             </li>
           ))}
         </ul>

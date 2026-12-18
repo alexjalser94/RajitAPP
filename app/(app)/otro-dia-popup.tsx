@@ -32,7 +32,7 @@ export function OtroDiaPopup() {
         <button type="button" onClick={close} aria-label="Cerrar" className="absolute right-2 top-2 z-10 flex size-10 items-center justify-center rounded-full bg-black/50 text-lg font-bold text-white">
           ×
         </button>
-        <video src="/video/otro-dia-por-aqui.mp4" autoPlay loop muted={muted} playsInline preload="auto" className="aspect-square max-h-[60dvh] w-full rounded-xl object-cover" />
+        <video src="/video/otro-dia-por-aqui.mp4" autoPlay loop muted={muted} playsInline preload="metadata" className="aspect-square max-h-[60dvh] w-full rounded-xl object-cover" />
         <p className="break-words text-xl font-extrabold">¿Otro día por aquí?</p>
         <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] gap-2">
           <button type="button" onClick={() => setMuted((m) => !m)} aria-pressed={!muted} aria-label={muted ? "Activar sonido" : "Silenciar"} className="btn-ghost min-h-11 px-4">

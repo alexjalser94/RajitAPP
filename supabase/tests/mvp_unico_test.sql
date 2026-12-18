@@ -95,9 +95,9 @@ select is((public.match_summary('cd360000-0000-0000-0000-000000000003')->'mvp'),
     where w.match_id = 'cd360000-0000-0000-0000-000000000003'),
   'el resumen comparte el mismo ganador único');
 select is((select count(*) from public.stat_rows() where match_id = 'cd360000-0000-0000-0000-000000000001' and dandy),
-  2::bigint, 'Dandy conserva los empates');
+  1::bigint, '0054: Dandy único (empate por media)');
 select is((select count(*) from public.stat_rows() where match_id = 'cd360000-0000-0000-0000-000000000001' and vaya_dia),
-  0::bigint, 'Vaya día no se asigna si sus candidatos ya ganaron MVP o Dandy');
+  1::bigint, '0054: el empatado que no ganó Dandy queda elegible para Vaya día');
 select is((select count(*) from public.mvp_winners() where match_id = 'cd360000-0000-0000-0000-000000000005'),
   0::bigint, 'no se calcula MVP sin suficientes recibos');
 select is((select count(*) from public.match_results('cd360000-0000-0000-0000-000000000002')

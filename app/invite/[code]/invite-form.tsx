@@ -39,7 +39,7 @@ export function InviteForm({ code }: { code: string }) {
     }
     const { error: rpcError } = await supabase.rpc("redeem_invite", { p_code: code, p_display_name: name });
     setPending(false);
-    if (rpcError) return setError(rpcError.message);
+    if (rpcError) return setError(rpcError.code === "23505" ? "Ese nombre de usuario ya existe." : rpcError.message);
     // Cuenta creada: cerramos la sesión y pasamos al login (el perfil se completa al entrar).
     await supabase.auth.signOut();
     router.replace("/login?alta=1");

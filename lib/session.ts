@@ -40,17 +40,42 @@ export async function requireMember() {
   return { supabase: s.supabase, user: s.user, player: s.player };
 }
 
-// Bucket privado: URLs firmadas de 1h.
+// Bucket privado: URLs firmadas de 1h, memoizadas por proceso ~50 min para que el navegador
+// reutilice la misma URL (y su caché). unstable_cache no admite cookies dentro de la función y
+// firmar sin la sesión del usuario exigiría service role, así que se firma con su cliente y se guarda aquí.
+// Solo se devuelven a miembros autenticados (todas las llamadas vienen de rutas con sesión).
+const AVATAR_TTL_MS = 50 * 60_000;
+const AVATAR_MAX = 500;
+const avatarUrls = new Map<string, { url: string; expires: number }>();
+
 export async function signAvatars(
   supabase: Awaited<ReturnType<typeof createClient>>,
   paths: (string | null | undefined)[],
 ): Promise<Record<string, string>> {
   const p = [...new Set(paths.filter((x): x is string => !!x))];
   if (!p.length) return {};
-  const { data } = await supabase.storage.from("avatars").createSignedUrls(p, 3600);
-  return Object.fromEntries(
-    (data ?? []).filter((d) => d.path && d.signedUrl).map((d) => [d.path!, d.signedUrl!]),
-  );
+  const now = Date.now();
+  const out: Record<string, string> = {};
+  const missing: string[] = [];
+  for (const path of p) {
+    const hit = avatarUrls.get(path);
+    if (hit && hit.expires > now) out[path] = hit.url;
+    else missing.push(path);
+  }
+  if (!missing.length) return out;
+  const { data } = await supabase.storage.from("avatars").createSignedUrls(missing, 3600);
+  for (const d of data ?? []) {
+    if (!d.path || !d.signedUrl) continue;
+    out[d.path] = d.signedUrl;
+    avatarUrls.delete(d.path);
+    avatarUrls.set(d.path, { url: d.signedUrl, expires: now + AVATAR_TTL_MS });
+  }
+  // Acota el tamaño: descarta las entradas más antiguas (orden de inserción).
+  for (const k of avatarUrls.keys()) {
+    if (avatarUrls.size <= AVATAR_MAX) break;
+    avatarUrls.delete(k);
+  }
+  return out;
 }
 
 const GENERIC_ERROR = "No se pudo completar la acción. Inténtalo de nuevo.";
@@ -61,6 +86,10 @@ export function safeMessage(msg: string) {
   console.error("[rpc]", msg);
   return GENERIC_ERROR;
 }
+
+// Códigos transitorios de Postgres: deadlock, fallo de serialización y timeout de sentencia.
+export const TRANSIENT_CODES = ["40P01", "40001", "57014"];
+export const BUSY_MESSAGE = "Hay mucha gente votando a la vez. Inténtalo de nuevo en unos segundos.";
 
 export function rpcErrorMessage(msg: string) {
   if (msg.includes("alineación cerrada")) return "La alineación está cerrada: ya hay votos.";

@@ -96,19 +96,19 @@ select is((public.match_summary('cd370000-0000-0000-0000-000000000002')->'vaya_d
   'Vaya día excluye al Dandy y al MVP');
 select is((select count(*) from public.stat_rows()
   where match_id = 'cd370000-0000-0000-0000-000000000003' and dandy),
-  2::bigint, 'Dandy conserva todos sus ganadores empatados');
+  1::bigint, '0054: Dandy único aunque haya empate');
 select ok((select vaya_dia from public.stat_rows()
   where match_id = 'cd370000-0000-0000-0000-000000000003'
-    and target_id = 'bd370000-0000-0000-0000-000000000003'), 'Vaya día pasa a quien sigue con votos');
+    and target_id = 'bd370000-0000-0000-0000-000000000002'), '0054: Vaya día pasa al más votado aún elegible');
 select is((select count(*) from public.stat_rows()
   where match_id = 'cd370000-0000-0000-0000-000000000004' and vaya_dia),
   0::bigint, 'no se asigna Vaya día si todos sus votados ganaron otro premio');
 select is((select count(*) from public.stat_rows()
   where match_id = 'cd370000-0000-0000-0000-000000000005' and vaya_dia),
-  2::bigint, 'los empates Vaya día entre elegibles se mantienen');
+  1::bigint, '0054: empate de Vaya día da un solo ganador');
 select is((select count(*) from public.match_results('cd370000-0000-0000-0000-000000000005')
   where awards ? 'vaya_dia'),
-  2::bigint, 'los chips muestran a todos los ganadores Vaya día empatados');
+  1::bigint, '0054: los chips muestran un solo Vaya día');
 select is((select count(*) from public.match_award_winners()
   where match_id = 'cd370000-0000-0000-0000-000000000005' and award = 'dandy'),
   0::bigint, 'Dandy no devuelve al ganador oculto ni promueve al siguiente');

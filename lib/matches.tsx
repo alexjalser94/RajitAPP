@@ -86,23 +86,23 @@ export type MatchReport = {
 };
 export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals,assists,red_reason,pen_committed,pen_missed,pen_scored,pen_won,fk_goals,bicycle_goals,goals_conceded,normal_goals,bicycle_pending,bicycle_revision,pen_saved,yellow_talk";
 
-export type Assist = { assister_id: string; scorer_id: string; n: number };
-export const ASSIST_COLS = "assister_id,scorer_id,n";
+export type Assist = { assister_id: string; scorer_id: string; n: number; counted: number };
+export const ASSIST_COLS = "assister_id,scorer_id,n,counted";
 
 // assister_id → "👟→Ana ×2 👟→Luis" (sin destinatario guardado, cae al "👟" repetido).
 export function assistLabels(list: Assist[], names: Record<string, string>) {
   const out: Record<string, string> = {};
-  for (const a of list) out[a.assister_id] = `${out[a.assister_id] ? `${out[a.assister_id]} ` : ""}👟→${names[a.scorer_id] ?? "?"}${a.n > 1 ? ` ×${a.n}` : ""}`;
+  for (const a of list) if (a.counted > 0) out[a.assister_id] = `${out[a.assister_id] ? `${out[a.assister_id]} ` : ""}👟→${names[a.scorer_id] ?? "?"}${a.counted > 1 ? ` ×${a.counted}` : ""}`;
   return out;
 }
 
-// Compañeros a los que se puede asistir: gol asistible = normal_goals (goals − penalti − falta − chilena).
-// max = goles normales − asistencias ya recibidas de otros (tope 30); sin informe, noReport.
+// Compañeros a los que se puede asistir (todos los que jugaron). Gol asistible = normal_goals.
+// free = goles normales − asistencias ya contadas de otros (null sin informe): la asistencia solo cuenta si free >= lo dado.
 export function assistMates(players: { id: string; name: string }[], reports: Record<string, MatchReport>, list: Assist[], selfId: string) {
   return players.filter((p) => p.id !== selfId).map((p) => {
     const rep = reports[p.id];
-    const got = list.filter((a) => a.scorer_id === p.id && a.assister_id !== selfId).reduce((s, a) => s + a.n, 0);
-    return { id: p.id, name: p.name, noReport: !rep, max: Math.max(0, Math.min(30, (rep?.normal_goals ?? 0) - got)) };
+    const got = list.filter((a) => a.scorer_id === p.id && a.assister_id !== selfId).reduce((s, a) => s + a.counted, 0);
+    return { id: p.id, name: p.name, free: rep ? rep.normal_goals - got : null };
   });
 }
 

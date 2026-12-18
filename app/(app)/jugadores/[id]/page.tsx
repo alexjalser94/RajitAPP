@@ -6,12 +6,7 @@ import { PlayerFeedback, type Feedback } from "./feedback";
 import { REPORT_COLS, type MatchReport } from "@/lib/matches";
 import { FormArrow, MarketCard, StatusIcon, marketValues } from "@/lib/market";
 
-type Wrapped = {
-  played: number; rated: number; avg_score: number | null; rank: number | null; ranked: number;
-  awards: { mvp: number; dandy: number; vaya_dia: number };
-  best: { opponent: string; score: number } | null; worst: { opponent: string; score: number } | null;
-};
-const n1 = (v: number | null | undefined) => (v == null ? "—" : Number(v).toLocaleString("es-ES", { maximumFractionDigits: 2 }));
+import { StatsCard, type StatsActions, type StatsWrapped as Wrapped } from "./stats-card";
 
 // Perfil público dentro del equipo (cualquier miembro ve a cualquier jugador). Trofeos: solo los propios (RLS).
 export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]">) {
@@ -35,18 +30,11 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
   const sum = (k: keyof MatchReport) => rs.reduce((a, x) => a + (Number(x[k]) || 0), 0);
   const reds = rs.filter((x) => x.red_card).length;
   const keeper = sum("pen_saved") + sum("goals_conceded") > 0;
-  const stats: [string, string | number][] = w ? [
-    ["Partidos jugados", w.played], ["Partidos valorados", w.rated], ["Nota media", n1(w.avg_score)],
-    ["Puesto en medias", w.rank ? `${w.rank}º de ${w.ranked}` : "—"],
-    ["MVP", w.awards.mvp], ["Dandy", w.awards.dandy], ["ÑVP", w.awards.vaya_dia],
-    ["Mejor partido", w.best ? `${n1(w.best.score)} (${w.best.opponent})` : "—"],
-    ["Peor partido", w.worst ? `${n1(w.worst.score)} (${w.worst.opponent})` : "—"],
-    ...(rs.length ? ([
-      ["Goles", sum("goals")], ["Asistencias", sum("assists")], ["Amarillas", sum("yellow_cards")], ["Rojas", reds],
-      ["Penaltis marcados", sum("pen_scored")], ["Penaltis fallados", sum("pen_missed")], ["Goles en propia", sum("own_goals")],
-      ...(keeper ? [["Penaltis parados", sum("pen_saved")], ["Goles encajados", sum("goals_conceded")]] : []),
-    ] as [string, number][]) : []),
-  ] : [];
+  const acts: StatsActions | null = rs.length ? {
+    goals: sum("goals"), assists: sum("assists"), yellow: sum("yellow_cards"), reds,
+    penScored: sum("pen_scored"), penMissed: sum("pen_missed"), own: sum("own_goals"),
+    keeper: keeper ? { saved: sum("pen_saved"), conceded: sum("goals_conceded") } : null,
+  } : null;
   const urls = await signAvatars(supabase, [p.avatar_path]);
   return (
     <>
@@ -61,19 +49,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
         </div>
       </header>
       <MarketCard supabase={supabase} playerId={p.id} mv={market[p.id]} />
-      {!!w && (
-        <section className="card flex flex-col gap-2">
-          <h2>Estadísticas {year}</h2>
-          <dl className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 text-sm">
-            {stats.map(([k, v]) => (
-              <div key={k} className="flex min-w-0 items-start justify-between gap-2 border-b border-line py-1.5">
-                <dt className="min-w-0 break-words text-muted">{k}</dt>
-                <dd className="min-w-0 text-right font-mono font-semibold [overflow-wrap:anywhere]">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
+      {!!w && <StatsCard year={year} w={w} acts={acts} />}
       <PlayerFeedback data={fb as Feedback | null} self={p.id === me.id} name={p.display_name} />
     </>
   );

@@ -24,20 +24,17 @@ select 'c7000000-0000-0000-0000-000000000001', ('b7000000-0000-0000-0000-0000000
 set local role authenticated;
 -- p2 asiste a p3, que aún no tiene informe.
 select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
-select throws_ok($$select public.set_match_report('c7000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b7000000-0000-0000-0000-000000000003","n":1}]')$$,
-  'P0001', 'Un compañero aún no ha declarado esos goles. Pídele que rellene su informe primero.', 'goleador sin informe falla');
+select lives_ok($$select public.set_match_report('c7000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b7000000-0000-0000-0000-000000000003","n":1}]')$$, '0055: se guarda (pendiente): ' || 'goleador sin informe falla');
 -- p3 declara 2 goles.
 select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
 select lives_ok($$select public.set_match_report('c7000000-0000-0000-0000-000000000001', 2, 0, false)$$, 'p3 declara 2 goles');
 select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
-select throws_ok($$select public.set_match_report('c7000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b7000000-0000-0000-0000-000000000003","n":3}]')$$,
-  'P0001', 'No puedes darle más asistencias de las que goles declaró.', 'n > goles falla');
+select lives_ok($$select public.set_match_report('c7000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b7000000-0000-0000-0000-000000000003","n":3}]')$$, '0055: se guarda (pendiente): ' || 'n > goles falla');
 select lives_ok($$select public.set_match_report('c7000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b7000000-0000-0000-0000-000000000003","n":1}]')$$,
   'n <= goles se acepta');
 -- p4: 1 + 2 (suma con lo que ya dio p2) > 2.
 select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
-select throws_ok($$select public.set_match_report('c7000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b7000000-0000-0000-0000-000000000003","n":2}]')$$,
-  'P0001', 'No puedes darle más asistencias de las que goles declaró.', 'cuenta las asistencias de otros');
+select lives_ok($$select public.set_match_report('c7000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b7000000-0000-0000-0000-000000000003","n":2}]')$$, '0055: se guarda (pendiente): ' || 'cuenta las asistencias de otros');
 -- Admin: sigue pudiendo asignar asistencias a un goleador sin informe.
 select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 select lives_ok($$select public.set_match_report('c7000000-0000-0000-0000-000000000001', 0, 0, false, 'b7000000-0000-0000-0000-000000000004',

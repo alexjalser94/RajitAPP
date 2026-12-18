@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(48);
 
 -- Fixtures (año 2003, aislado): p1 admin; p1-p3 juegan M1 (3-0), p4 banquillo. M2 (10-0) y M3 (2004).
 insert into auth.users (id, email)
@@ -49,8 +49,10 @@ select throws_ok($$select public.set_match_report('c4000000-0000-0000-0000-00000
   'P0001', 'no puedes asistirte a ti mismo', 'asistente = goleador falla');
 select throws_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b4000000-0000-0000-0000-000000000004","n":1}]')$$,
   'P0001', 'el goleador no jugó el partido', 'goleador que no jugó falla');
-select throws_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b4000000-0000-0000-0000-000000000003","n":2}]')$$,
-  'P0001', 'No puedes darle más asistencias de las que goles declaró.', 'más asistencias que goles del goleador falla');
+select lives_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b4000000-0000-0000-0000-000000000003","n":2}]')$$,
+  '0055: más asistencias que goles del goleador se guarda (exceso pendiente)');
+select lives_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b4000000-0000-0000-0000-000000000003","n":1}]')$$,
+  'vuelve a 1 asistencia');
 select lives_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b4000000-0000-0000-0000-000000000003","n":1}]')$$,
   'asistencia a p3');
 select is((select assists from public.match_reports where match_id = 'c4000000-0000-0000-0000-000000000001' and player_id = 'b4000000-0000-0000-0000-000000000002'),
@@ -58,10 +60,12 @@ select is((select assists from public.match_reports where match_id = 'c4000000-0
 select throws_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, p_assists => 0)$$,
   'P0001', 'Indica a quién diste cada asistencia', 'p_assists antiguo distinto falla');
 select set_config('request.jwt.claims', '{"sub":"a4000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-select throws_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, 'b4000000-0000-0000-0000-000000000003')$$,
-  'P0001', 'Un goleador recibe más asistencias que goles ha marcado.', 'goleador que baja goles por debajo de lo recibido falla');
-select throws_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b4000000-0000-0000-0000-000000000002","n":3}]')$$,
-  'P0001', 'Las asistencias superan los goles del marcador (3).', 'total de asistencias > goles a favor falla');
+select lives_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, 'b4000000-0000-0000-0000-000000000003')$$,
+  '0055: goleador que baja goles deja las asistencias pendientes');
+select is((select counted::int from public.match_assists where match_id = 'c4000000-0000-0000-0000-000000000001'
+            and scorer_id = 'b4000000-0000-0000-0000-000000000003'), 0, 'sin goles la asistencia queda pendiente');
+select lives_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b4000000-0000-0000-0000-000000000002","n":3}]')$$,
+  '0055: lo declarado puede superar el marcador; el tope se aplica a lo efectivo');
 select throws_ok($$select public.grant_honorary('b4000000-0000-0000-0000-000000000002', 'goat', 2003, 'x')$$,
   'P0001', 'trofeo no honorífico', 'clave no honorífica falla');
 select lives_ok($$select public.grant_honorary('b4000000-0000-0000-0000-000000000002', 'francesco', 2003, 'Pelearse')$$, 'admin concede Francesco');
@@ -84,6 +88,13 @@ insert into public.match_reports (match_id, player_id, goals) values
 insert into public.match_assists values
   ('c4000000-0000-0000-0000-000000000002', 'b4000000-0000-0000-0000-000000000001', 'b4000000-0000-0000-0000-000000000002', 5),
   ('c4000000-0000-0000-0000-000000000003', 'b4000000-0000-0000-0000-000000000001', 'b4000000-0000-0000-0000-000000000002', 5);
+-- 0055: counted se deriva; los inserts directos lo recalculan.
+update public.match_assists ma set counted = (select e.counted from public.effective_assists(ma.match_id) e
+  where e.assister_id = ma.assister_id and e.scorer_id = ma.scorer_id);
+update public.match_reports r set assists = (select sum(ma.counted) from public.match_assists ma
+  where ma.match_id = r.match_id and ma.assister_id = r.player_id)
+ where exists (select 1 from public.match_assists ma where ma.match_id = r.match_id and ma.assister_id = r.player_id);
+
 insert into private.ten_counts values ('b4000000-0000-0000-0000-000000000001', 'b4000000-0000-0000-0000-000000000002', 3);
 create temp table ts4 as
 select p, t.key, t.ok from generate_series(1, 4) p,

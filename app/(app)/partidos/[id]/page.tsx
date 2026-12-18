@@ -61,11 +61,19 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const assistTo = assistLabels(assists, names);
   const mates = assistMates(attendance.filter((a) => a.role === "played").map((a) => ({ id: a.player_id, name: names[a.player_id] })), reports, assists, player.id);
   const given = Object.fromEntries(assists.filter((a) => a.assister_id === player.id).map((a) => [a.scorer_id, a.n]));
+  const givenCounted = Object.fromEntries(assists.filter((a) => a.assister_id === player.id).map((a) => [a.scorer_id, a.counted]));
   // Resultados en vivo (provisionales): solo con la votación abierta; null si no aplica.
   type Live = { state: "needs_vote" | "final" | "waiting" | "live"; published_ballots?: number; results?: Result[] };
   const liveData = status === "open" ? (live as Live | null) : null;
   const badgeMap = Object.fromEntries((badges ?? []).map((b) => [b.key, { emoji: b.emoji, label: b.label }]));
   const applicants = ((roster ?? []) as SignupEntry[]).filter((entry) => !listed.has(entry.player_id));
+
+  // Fotos de los inscritos sin alineación: el RPC solo devuelve id y nombre; el avatar sale de players.
+  const { data: appPlayers } = applicants.length
+    ? await supabase.from("players").select("id,avatar_path").in("id", applicants.map((e) => e.player_id))
+    : { data: [] as { id: string; avatar_path: string | null }[] };
+  const appPaths = Object.fromEntries((appPlayers ?? []).map((p) => [p.id, p.avatar_path]));
+  const appUrls = await signAvatars(supabase, Object.values(appPaths));
 
   return (
     <>
@@ -122,7 +130,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
             right: a.player_id === m.coach_player_id ? "DT" : a.role === "played" ? (a.players ? positionsText(a.players.positions) : "") : "Lesionado o banquillo",
           };
         })}
-        applicants={applicants.map((e) => ({ id: e.player_id, name: e.display_name, role: SIGNUP_ROLES[e.signup_role], status: e.status }))}
+        applicants={applicants.map((e) => ({ id: e.player_id, name: e.display_name, avatar: appUrls[appPaths[e.player_id] ?? ""], role: SIGNUP_ROLES[e.signup_role], status: e.status }))}
       >
         {m.finished && <GoalsBalance reports={Object.values(reports)} goalsFor={m.goals_for} />}
       </Convocatoria>
@@ -135,7 +143,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
             <p className="text-sm text-muted">Informe personal cerrado: la temporada ha terminado.</p>
           ) : (
           <ActionForm action={saveReport.bind(null, id)} className="flex flex-col gap-4">
-            <ReportFields r={myReport} played={myRole === "played"} idPrefix="rep" mates={mates} given={given}
+            <ReportFields r={myReport} played={myRole === "played"} idPrefix="rep" mates={mates} given={given} counted={givenCounted}
               goalkeeper={!!attendance.find((a) => a.player_id === player.id)?.goalkeeper}
               concededDefault={attendance.filter((a) => a.goalkeeper).length === 1 ? m.goals_against : 0} />
             <button className="btn w-full">{myReport ? "Actualizar informe personal" : "Guardar informe personal"}</button>
@@ -160,7 +168,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
               <ResultsList res={liveData.results ?? []} badges={badgeMap} reports={reports} assistTo={assistTo} live />
             </>
           )}
-          {liveData.state !== "needs_vote" && <LiveRefresh />}
+          {liveData.state !== "needs_vote" && <LiveRefresh matchId={id} published={liveData.published_ballots ?? null} />}
           <p className="mt-2 text-xs text-muted">Los resultados provisionales solo muestran conjuntos de al menos 3 votos y no permiten saber quién votó qué.</p>
         </section>
       )}
