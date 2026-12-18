@@ -3,6 +3,7 @@ import { requireMember } from "@/lib/session";
 import { Brand, TabBar } from "../ui";
 import { ThemeToggle } from "../theme-toggle";
 import { HomeOnly } from "./home-only";
+import { MusicToggle } from "./music-toggle";
 import { RajadaAlert } from "./rajada-alert";
 import { StandingsChip } from "./standings-chip";
 import { TrophyEnvelope } from "./trophy-envelope";
@@ -22,6 +23,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             </HomeOnly>
           </div>
           <ThemeToggle compact />
+          <MusicToggle />
         </header>
         {children}
       </main>
