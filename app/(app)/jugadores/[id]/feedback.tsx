@@ -52,8 +52,12 @@ export function PlayerFeedback({ data, self, name }: { data: Feedback | null; se
         <>
           <ul className="flex flex-col gap-2">{comments.slice(0, VISIBLE).map(card)}</ul>
           {comments.length > VISIBLE && (
-            <details>
-              <summary className="btn-ghost block cursor-pointer text-center">Ver más ({comments.length - VISIBLE})</summary>
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-full border border-dashed border-[var(--me-border)] px-4 text-sm font-semibold text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--me-brand)] [&::-webkit-details-marker]:hidden">
+                <span className="group-open:hidden">Ver más ({comments.length - VISIBLE})</span>
+                <span className="hidden group-open:inline">Ver menos</span>
+                <svg aria-hidden viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
+              </summary>
               <ul className="mt-2 flex flex-col gap-2">{comments.slice(VISIBLE).map((c, i) => card(c, i + VISIBLE))}</ul>
             </details>
           )}

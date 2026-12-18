@@ -42,7 +42,7 @@ function chipsOf(p: Row): InfoChip[] {
   return out;
 }
 
-// Podio: Dandy izquierda, MVP centro (más alto), Vaya día derecha.
+// Podio: Dandy izquierda, MVP centro (más alto), ÑVP derecha.
 const PODIUM = [
   { k: "dandy", order: "order-1", avatar: 52, height: "h-16", tone: "border-line-strong bg-sunken" },
   { k: "mvp", order: "order-2", avatar: 64, height: "h-24", tone: "border-warning bg-warning-bg" },

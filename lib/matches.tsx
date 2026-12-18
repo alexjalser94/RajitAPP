@@ -175,7 +175,7 @@ export function Score({ m }: { m: Pick<Match, "goals_for" | "goals_against"> }) 
     </span>
   );
 }
-export const AWARDS = { mvp: "🏆 MVP", dandy: "🎩 Dandy", vaya_dia: "🤦 Vaya día" } as const;
+export const AWARDS = { mvp: "🏆 MVP", dandy: "🎩 Dandy", vaya_dia: "💩 ÑVP" } as const;
 
 export type Result = {
   target_id: string;
