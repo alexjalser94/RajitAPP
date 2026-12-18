@@ -233,7 +233,7 @@ export async function saveReportAdmin(match: string, player: string, _: ActionSt
   revalidatePath(`/admin/partidos/${match}`);
   revalidatePath(`/partidos/${match}`);
   revalidatePath("/");
-  return { ok: "Informe guardado." };
+  return { ok: "Informe personal guardado." };
 }
 
 export async function reviewBicycleGoals(match: string, player: string, revision: number, _: ActionState, fd: FormData): Promise<ActionState> {

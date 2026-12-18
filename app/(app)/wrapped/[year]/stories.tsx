@@ -112,7 +112,7 @@ function slides2(w: Wrapped): { bg: string; body: React.ReactNode }[] {
       [r.pen_committed, "penaltis cometidos"], [r.fk_goals, "goles de falta"], [r.bicycle_goals, "goles de chilena"],
       [r.own_goals, "goles en propia"], [r.yellows, "amarillas"], [r.reds, "rojas"],
     ] as const).filter(([n]) => n > 0);
-    if (r.goals || lines.length) add(<><p>Tu informe</p><p className={big}>{r.goals}</p><p>goles</p>{lines.map(([n, t]) => <p key={t} className="text-xl">{n} {t}</p>)}{r.reds > 0 && <p className="text-sm text-muted">Rojas: {r.red_hablar} por hablar · {r.red_patada} por patada · {r.red_otra} otras</p>}</>);
+    if (r.goals || lines.length) add(<><p>Tu informe personal</p><p className={big}>{r.goals}</p><p>goles</p>{lines.map(([n, t]) => <p key={t} className="text-xl">{n} {t}</p>)}{r.reds > 0 && <p className="text-sm text-muted">Rojas: {r.red_hablar} por hablar · {r.red_patada} por patada · {r.red_otra} otras</p>}</>);
     if (r.gk_matches) add(<><p>Bajo palos</p><p className={big}>{r.gk_matches}</p><p>partidos de portero</p><p className="mt-4 text-3xl font-bold">{r.conceded}</p><p>goles encajados</p></>);
   }
   if (w.coach?.pj) add(<><p>Desde el banquillo</p><p className={big}>{w.coach.pj}</p><p>partidos como DT</p><p className="text-xl">{rec(w.coach)}</p></>);

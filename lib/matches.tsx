@@ -114,7 +114,7 @@ export function readReport(fd: FormData) {
   const n = (key: string) => {
     const value = Number(fd.get(key) ?? 0);
     if (!Number.isSafeInteger(value) || value < 0 || value > 2_147_483_647) {
-      throw new Error("Introduce números enteros válidos en el informe.");
+      throw new Error("Introduce números enteros válidos en el informe personal.");
     }
     return value;
   };

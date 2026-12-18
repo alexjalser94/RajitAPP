@@ -32,10 +32,10 @@ export default async function Home() {
       ))}
       {reports.map((m) => (
         <Link key={m.id} href={`/partidos/${m.id}#informe`} className="card block border-line-strong">
-          <p className="text-sm text-accent">Pendiente de informe</p>
+          <p className="text-sm text-accent">Pendiente de informe personal</p>
           <p className="text-lg font-semibold">vs {m.opponent}</p>
           <p className="text-sm text-muted">{fmtDate(m.played_on)} · goles y tarjetas</p>
-          <span className="btn mt-3 w-full">Rellenar informe</span>
+          <span className="btn mt-3 w-full">Rellenar informe personal</span>
         </Link>
       ))}
       {next && (

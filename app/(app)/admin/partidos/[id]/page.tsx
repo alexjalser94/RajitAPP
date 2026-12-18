@@ -80,7 +80,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
         </ActionForm>
       </Section>
 
-      <Section icon="list" title="Asistencia" desc="Alineación e informes del partido">
+      <Section icon="list" title="Asistencia" desc="Alineación e informes personales del partido">
         <ActionForm action={setAttendance.bind(null, id)} className="flex flex-col gap-2">
           {ps.map((p) => (
             <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2 last:border-0">
@@ -103,7 +103,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
         </ActionForm>
         {m.finished && m.published && !!lineup.length && (
           <>
-            <h3 className="font-heading font-semibold">Informes (goles y tarjetas)</h3>
+            <h3 className="font-heading font-semibold">Informes personales (goles y tarjetas)</h3>
             <ul className="flex flex-col gap-2">
               {lineup.map((p) => {
                 const r = reports[p.id];
@@ -115,7 +115,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
                         goalkeeper={!!lineupFlags[p.id]?.goalkeeper} concededDefault={soleGk ? m.goals_against : 0}
                         mates={played.filter((q) => q.id !== p.id).map((q) => ({ id: q.id, name: q.display_name }))}
                         given={Object.fromEntries(assists.filter((a) => a.assister_id === p.id).map((a) => [a.scorer_id, a.n]))} />
-                      <button className="btn-ghost mt-3 w-full">Guardar informe</button>
+                      <button className="btn-ghost mt-3 w-full">Guardar informe personal</button>
                     </ActionForm>
                     {!!r?.bicycle_pending && (
                       <ActionForm action={reviewBicycleGoals.bind(null, id, p.id, r.bicycle_revision)} className="mt-3 border-t border-line pt-3">

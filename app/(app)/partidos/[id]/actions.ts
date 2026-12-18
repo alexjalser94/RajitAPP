@@ -24,9 +24,9 @@ export async function saveReport(id: string, _: ActionState, form: FormData): Pr
     const { error } = await supabase.rpc("set_match_report", { p_match: id, ...data });
     if (error) return { error: rpcErrorMessage(error.message) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "No se pudo guardar el informe." };
+    return { error: error instanceof Error ? error.message : "No se pudo guardar el informe personal." };
   }
   revalidatePath(`/partidos/${id}`);
   revalidatePath("/");
-  return { ok: "Informe guardado." };
+  return { ok: "Informe personal guardado." };
 }

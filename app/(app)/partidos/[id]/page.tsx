@@ -142,15 +142,15 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
 
       {mine && m.finished && m.published && (
         <section id="informe" className="card">
-          <h2 className="mb-2 font-semibold">Tu informe</h2>
+          <h2 className="mb-2 font-semibold">Tu informe personal</h2>
           {editOpen === false ? (
-            <p className="text-sm text-muted">Informe cerrado: la temporada ha terminado.</p>
+            <p className="text-sm text-muted">Informe personal cerrado: la temporada ha terminado.</p>
           ) : (
           <ActionForm action={saveReport.bind(null, id)} className="flex flex-col gap-2">
             <ReportFields r={myReport} played={myRole === "played"} idPrefix="rep" mates={mates} given={given}
               goalkeeper={!!attendance.find((a) => a.player_id === player.id)?.goalkeeper}
               concededDefault={attendance.filter((a) => a.goalkeeper).length === 1 ? m.goals_against : 0} />
-            <button className="btn w-full">{myReport ? "Actualizar informe" : "Guardar informe"}</button>
+            <button className="btn w-full">{myReport ? "Actualizar informe personal" : "Guardar informe personal"}</button>
           </ActionForm>
           )}
         </section>
