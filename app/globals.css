@@ -411,7 +411,20 @@ body {
   }
 }
 
+/* Ticker de Inicio ((app)/profile-ticker.tsx): marquee continuo, pausa al interactuar. */
+.ticker-wrap { -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.ticker-track { display: flex; width: max-content; will-change: transform; animation: ticker linear infinite; }
+.ticker-wrap:hover .ticker-track, .ticker-wrap:active .ticker-track, .ticker-wrap:focus-within .ticker-track { animation-play-state: paused; }
+.ticker-list, .ticker-dup { display: flex; flex-shrink: 0; }
+.ticker-item { display: inline-flex; align-items: center; gap: .3rem; padding-right: .6rem; font-size: .8125rem; white-space: nowrap; }
+.ticker-item:first-child { padding-left: .6rem; }
+@keyframes ticker { to { transform: translateX(-50%); } }
+
 @media (prefers-reduced-motion: reduce) {
+  .ticker-wrap { overflow-x: auto !important; scroll-snap-type: x proximity; mask-image: none; -webkit-mask-image: none; }
+  .ticker-item { scroll-snap-align: start; }
+  .ticker-track { animation: none !important; }
+  .ticker-dup { display: none !important; }
   *,
   *::before,
   *::after {
@@ -420,6 +433,7 @@ body {
     scroll-behavior: auto !important;
   }
   .shimmer::after,
+  .trophy-idle,
   .trophy-anim[data-anim] {
     animation: none !important;
   }
@@ -427,6 +441,8 @@ body {
 
 /* Animaciones de trofeos al pulsar (perfil/trophy-card.tsx). Van en el contenedor, no en el <img>. */
 .trophy-anim { display: inline-block; }
+.trophy-idle { animation: t-idle 2.8s ease-in-out infinite; }
+@keyframes t-idle { 50% { transform: translateY(-5px); } }
 .trophy-anim[data-anim="boing"] { animation: t-boing .6s ease; }
 .trophy-anim[data-anim="spin"] { animation: t-spin .8s ease; }
 .trophy-anim[data-anim="shake"] { animation: t-shake .5s ease; }

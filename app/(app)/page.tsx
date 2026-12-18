@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { requireMember } from "@/lib/session";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import { TeamCrest } from "../ui";
 import { InstallButton } from "./install-button";
+import { ProfileTicker, ProfileTickerSkeleton } from "./profile-ticker";
 
 export default async function Home() {
   const { supabase, player } = await requireMember();
@@ -19,7 +21,12 @@ export default async function Home() {
 
   return (
     <>
-      <h1>Hola, {player.display_name}</h1>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="max-w-full truncate">Hola, {player.display_name}</h1>
+        <Suspense fallback={<ProfileTickerSkeleton />}>
+          <ProfileTicker supabase={supabase} playerId={player.id} />
+        </Suspense>
+      </div>
       {pending.map((m) => (
         <Link key={m.id} href={`/partidos/${m.id}/votar`} className="card block border-line-strong">
           <p className="text-sm text-accent">Pendiente de votar</p>

@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
 import { ASSIST_COLS, GoalsBalance, MATCH_COLS, assistLabels, type Assist, REPORT_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
-import { ActionForm, Avatar, TeamCrest } from "../../../ui";
+import { ActionForm, TeamCrest } from "../../../ui";
 import { saveReport, signupMatch } from "./actions";
+import { Convocatoria } from "./convocatoria";
 import { LiveRefresh } from "./live-refresh";
 import { RefreshAtOpening } from "./refresh-at-opening";
 import { ReportFields } from "./report-fields";
@@ -28,7 +29,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
   if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }, { data: rivalRows }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,starter,goalkeeper,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
@@ -40,7 +41,9 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.from("match_assists").select(ASSIST_COLS).eq("match_id", id),
     supabase.rpc("match_live_results", { p_match: id }),
     supabase.rpc("report_edit_open", { p_match: id }),
+    supabase.rpc("match_rival", { p_match: id }),
   ]);
+  const rival = ((rivalRows ?? []) as { avg_score: number; tier: string }[])[0];
   type Att = { player_id: string; role: string; starter: boolean; goalkeeper: boolean; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
   const urls = await signAvatars(supabase, attendance.map((a) => a.players?.avatar_path));
@@ -99,54 +102,39 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         ))}
       </section>
 
-      <section className="card">
-        <h2 className="mb-2 font-semibold">Convocatoria</h2>
-        {rosterError && <p className="mb-2 text-sm text-muted">No se han podido cargar las inscripciones.</p>}
-        {!rosterError && !attendance.length && !applicants.length && (
-          <p className="text-sm text-muted">Aún no hay nadie en la convocatoria.</p>
-        )}
-        <ul className="flex flex-col gap-2">
-          {attendance.map((a) => (
-            <li key={a.player_id} className="flex items-center gap-3">
-              <Avatar url={urls[a.players?.avatar_path ?? ""]} name={a.players?.display_name ?? "?"} size={36} />
-              <span className="flex-1">
-                {a.players?.display_name}
-                {a.starter && <span className="ml-1" title="Titular">⭐</span>}
-                {a.goalkeeper && <span className="ml-1" title="Portero">🧤</span>}
-                {reports[a.player_id] && (
-                  <span className="ml-2 text-sm">
-                    {"⚽".repeat(reports[a.player_id].goals)}{assistTo[a.player_id] ? ` ${assistTo[a.player_id]} ` : "👟".repeat(reports[a.player_id].assists ?? 0)}{"🟨".repeat(reports[a.player_id].yellow_cards)}{reports[a.player_id].yellow_talk ? " (hablar)" : ""}{reports[a.player_id].red_card && "🟥"}
-                  </span>
-                )}
-              </span>
-              <span className="text-xs text-muted">
-                {a.player_id === m.coach_player_id ? "DT" : a.role === "played" ? a.players && positionsText(a.players.positions) : "Lesionado o banquillo"}
-              </span>
-            </li>
-          ))}
-          {applicants.map((entry) => (
-            <li key={entry.player_id} className="flex items-center gap-3">
-              <Avatar name={entry.display_name} size={36} />
-              <span className="min-w-0 flex-1">
-                <span className="block">{entry.display_name}</span>
-                <span className="text-xs text-muted">{SIGNUP_ROLES[entry.signup_role]}</span>
-              </span>
-              <span className={entry.status === "pending" ? "text-xs text-muted" : "text-xs text-accent"}>
-                {entry.status === "pending" ? "Pendiente" : entry.status === "approved" ? "Confirmado" : "Asistió"}
-              </span>
-            </li>
-          ))}
-        </ul>
+      <Convocatoria
+        error={!!rosterError}
+        empty={!attendance.length && !applicants.length}
+        rows={attendance.map((a) => {
+          const r = reports[a.player_id];
+          return {
+            id: a.player_id,
+            name: a.players?.display_name ?? "?",
+            avatar: urls[a.players?.avatar_path ?? ""],
+            played: a.role === "played",
+            coach: a.player_id === m.coach_player_id,
+            starter: a.starter,
+            goalkeeper: a.goalkeeper,
+            positions: a.players?.positions ?? [],
+            goals: r?.goals ?? 0,
+            assists: r?.assists ?? 0,
+            tag: r ? `${"⚽".repeat(r.goals)}${assistTo[a.player_id] ? ` ${assistTo[a.player_id]} ` : "👟".repeat(r.assists ?? 0)}${"🟨".repeat(r.yellow_cards)}${r.yellow_talk ? " (hablar)" : ""}${r.red_card ? "🟥" : ""}` : "",
+            right: a.player_id === m.coach_player_id ? "DT" : a.role === "played" ? (a.players ? positionsText(a.players.positions) : "") : "Lesionado o banquillo",
+          };
+        })}
+        applicants={applicants.map((e) => ({ id: e.player_id, name: e.display_name, role: SIGNUP_ROLES[e.signup_role], status: e.status }))}
+      >
         {m.finished && <GoalsBalance reports={Object.values(reports)} goalsFor={m.goals_for} />}
-      </section>
+      </Convocatoria>
 
       {mine && m.finished && m.published && (
         <section id="informe" className="card">
-          <h2 className="mb-2 font-semibold">Tu informe personal</h2>
+          <h2 className="mb-1 font-semibold">Tu informe personal</h2>
+          <p className="mb-3 text-sm text-muted">Rellena solo lo que hiciste en el partido.</p>
           {editOpen === false ? (
             <p className="text-sm text-muted">Informe personal cerrado: la temporada ha terminado.</p>
           ) : (
-          <ActionForm action={saveReport.bind(null, id)} className="flex flex-col gap-2">
+          <ActionForm action={saveReport.bind(null, id)} className="flex flex-col gap-4">
             <ReportFields r={myReport} played={myRole === "played"} idPrefix="rep" mates={mates} given={given}
               goalkeeper={!!attendance.find((a) => a.player_id === player.id)?.goalkeeper}
               concededDefault={attendance.filter((a) => a.goalkeeper).length === 1 ? m.goals_against : 0} />
@@ -180,6 +168,12 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
       <section className="card">
         <h2 className="mb-2 font-semibold">Resumen del partido</h2>
         <ResultsList res={res} badges={badgeMap} comments={commentsByName} reports={reports} assistTo={assistTo} />
+        {rival && (
+          <p className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[var(--me-border)] p-3 text-sm">
+            <span>Nota al rival ({m.opponent})<span className="block text-xs text-muted">{rival.tier}</span></span>
+            <strong className="text-2xl font-extrabold text-accent">{Number(rival.avg_score).toFixed(1)}</strong>
+          </p>
+        )}
         {!!res.length && (
           <Link href={`/partidos/${id}/resumen`} className="btn-ghost mt-3 w-full">Resumen para compartir</Link>
         )}

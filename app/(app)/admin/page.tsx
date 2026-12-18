@@ -109,16 +109,20 @@ export default async function AdminPage() {
 
       <Section icon="vote" title="Jugador del mes" desc="Abre la votación mensual">
         <ActionForm action={openMonthPoll} className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
+            <div className="min-w-0">
               <label className="label" htmlFor="month">Mes</label>
-              <input id="month" name="month" type="month" required pattern="\d{4}-(0[1-9]|1[0-2])" placeholder="AAAA-MM" defaultValue={monthKey()} className="input" />
+              <input id="month" name="month" type="month" required pattern="\d{4}-(0[1-9]|1[0-2])" placeholder="AAAA-MM" defaultValue={monthKey()} className="input w-full min-w-0 !px-3 text-[15px]" />
             </div>
-            <div>
-              <label className="label" htmlFor="month-hours">Horas abierta</label>
-              <input id="month-hours" name="hours" type="number" min={1} max={720} defaultValue={72} className="input" />
+            <div className="min-w-0">
+              <label className="label" htmlFor="month-hours">Abierta durante</label>
+              <div className="relative">
+                <input id="month-hours" name="hours" type="number" min={1} max={720} defaultValue={72} className="input w-full min-w-0 !pr-9" />
+                <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">h</span>
+              </div>
             </div>
           </div>
+          <p className="-mt-1 text-xs text-muted">La votación se cierra sola pasadas las horas indicadas.</p>
           <button className="btn w-full">Abrir votación del mes</button>
         </ActionForm>
       </Section>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TROPHY_ANIM, TrophyIcon } from "@/lib/trophies";
-import { TrophyCard } from "./trophy-card";
+import { BigTrophy, TrophyCard } from "./trophy-card";
 
 export type ProfileTrophy = {
   key: string;
@@ -173,10 +173,12 @@ export function TrophyPages({ trophies }: { trophies: ProfileTrophy[] }) {
             aria-describedby="trophy-detail-reason"
             className="card flex max-h-[calc(100dvh-2rem)] w-full max-w-sm flex-col items-center gap-4 overflow-y-auto text-center shadow-2xl"
           >
-            <TrophyIcon k={selected.key} emoji={selected.emoji} className="h-28 w-28 shrink-0 text-7xl" />
+            <BigTrophy key={selected.key} label={selected.label} anim={TROPHY_ANIM[selected.key] ?? "boing"}>
+              <TrophyIcon k={selected.key} emoji={selected.emoji} className="h-28 w-28 shrink-0 text-7xl" />
+            </BigTrophy>
             <h2 id="trophy-detail-title" className="text-xl font-extrabold">{selected.label}</h2>
             <div className="w-full rounded-xl bg-[var(--me-surface)] p-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Requisito cumplido</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Lo que hiciste para ganarlo</p>
               <p id="trophy-detail-reason" className="mt-1">{selected.descripcion}</p>
             </div>
             <p className="text-sm text-muted">

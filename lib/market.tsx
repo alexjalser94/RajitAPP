@@ -1,5 +1,6 @@
 import type { createClient } from "@/lib/supabase/server";
 import MarketInfo from "@/app/(app)/clasificacion/market-info";
+import ValueChart, { type ChartPoint } from "@/app/(app)/jugadores/[id]/value-chart";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -117,15 +118,25 @@ export async function marketValues(supabase: Db) {
 }
 
 // Tarjeta "Valor de mercado" del perfil (propio o ajeno).
-export async function MarketCard({ supabase, playerId, mv, info = false }: { supabase: Db; playerId: string; mv?: MarketValue; info?: boolean }) {
+export async function MarketCard({ supabase, playerId, mv }: { supabase: Db; playerId: string; mv?: MarketValue; info?: boolean /* obsoleto: el icono ⓘ siempre se muestra */ }) {
   const { data } = await supabase.rpc("market_value_history", { p_player: playerId });
-  const moves = ((data ?? []) as MarketMove[]).slice(0, 8);
+  const all = (data ?? []) as MarketMove[]; // más reciente primero
+  const moves = all.slice(0, 8);
+  const label = (m: MarketMove) => (m.jornada ? `J${m.jornada}` : new Date(m.played_on).toLocaleDateString("es-ES", { day: "numeric", month: "short" }));
+  const chrono = [...all].reverse();
+  const points: ChartPoint[] = chrono.length
+    ? [{ label: "Inicio", value: Number(chrono[0].value_after) - Number(chrono[0].delta), delta: null },
+       ...chrono.map((m) => ({ label: label(m), value: Number(m.value_after), delta: Number(m.delta) }))]
+    : [];
   const value = Number(mv?.value ?? moves[0]?.value_after ?? 10);
   const status = mv?.status ?? marketStatus(value);
   const eq = marketEquivalence(value);
   return (
     <section className="card flex flex-col gap-4">
-      <h2>Valor de mercado</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2>Valor de mercado</h2>
+        <MarketInfo />
+      </div>
       <div className="flex items-center gap-3">
         <StatusIcon status={status} size={48} />
         <div className="min-w-0">
@@ -139,6 +150,7 @@ export async function MarketCard({ supabase, playerId, mv, info = false }: { sup
         </div>
       </div>
       {eq && <p className="text-sm italic">Vales lo mismo que… {eq}</p>}
+      <ValueChart points={points} />
       {!!moves.length && (
         <ul className="flex flex-col text-sm">
           {moves.map((m) => (
@@ -150,7 +162,6 @@ export async function MarketCard({ supabase, playerId, mv, info = false }: { sup
           ))}
         </ul>
       )}
-      {info && <MarketInfo embedded />}
     </section>
   );
 }

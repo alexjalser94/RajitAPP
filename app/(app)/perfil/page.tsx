@@ -20,9 +20,23 @@ export default async function PerfilPage() {
   ]);
   return (
     <>
-      <header>
-        <h1>Mi perfil</h1>
-        <p className="text-sm text-muted">Usuario: @{player.username}</p>
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1>Mi perfil</h1>
+          <p className="text-sm text-muted">Usuario: @{player.username}</p>
+        </div>
+        <form action={signOut} className="shrink-0">
+          <button
+            type="submit"
+            aria-label="Cerrar sesión"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-muted transition-colors hover:text-ink focus-visible:outline-2"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={18} height={18}>
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+            </svg>
+            Salir
+          </button>
+        </form>
       </header>
       <ProfileForm
         mode="edit"
@@ -58,9 +72,6 @@ export default async function PerfilPage() {
           <button className="btn-ghost">Enviar a los administradores</button>
         </ActionForm>
       </section>
-      <form action={signOut}>
-        <button className="btn-ghost w-full">Cerrar sesión</button>
-      </form>
     </>
   );
 }

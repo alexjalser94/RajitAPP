@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from
 import { AWARDS } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { rivalTier } from "@/lib/rival";
-import { Avatar } from "../../../../ui";
+import { Avatar, TeamCrest } from "../../../../ui";
 import { submitBallot, type Awards, type Rating } from "./actions";
 
 export type Target = { id: string; name: string; positions: string[]; avatarUrl?: string };
@@ -19,7 +19,15 @@ const MARKS = [
 ] as const;
 
 const tierOf = (score: number) => [...MARKS].reverse().find(([v]) => score >= v)?.[1] ?? MARKS[0][1];
-const sectionTitle = "text-base font-bold";
+const RIVAL_QUICK = [0, 2, 4, 5, 6, 8, 10];
+const RIVAL_LEGEND = [
+  ["< 2", "Liga Leyends"],
+  ["< 4", "Trozos"],
+  ["< 6", "Nuestra Liga"],
+  ["< 8", "Chavalitos que Corren"],
+  ["≥ 8", "Cantera del Electrocor"],
+] as const;
+const sectionTitle ="text-base font-bold";
 
 function RatingStep({
   target,
@@ -202,7 +210,7 @@ function loadDraft(key: string, players: Target[], coach: Target | null, badges:
     const valid =
       d?.v === 1 &&
       typeof d.savedAt === "number" && Date.now() - d.savedAt <= DRAFT_MAX_AGE && d.savedAt <= Date.now() + 60000 &&
-      Number.isInteger(d.step) && d.step >= 0 && d.step <= total + 1 &&
+      Number.isInteger(d.step) && d.step >= 0 && d.step <= total + 2 &&
       typeof d.inList === "boolean" &&
       (d.rival === null || (halfStep(d.rival) && d.rival >= 0 && d.rival <= 10)) &&
       d.awards && typeof d.awards === "object" &&
@@ -381,11 +389,27 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
             </div>
           </section>
         ))}
-        <section className="card">
-          <div className="mb-2 flex items-baseline justify-between">
-            <label htmlFor="rival" className={sectionTitle}>Valora al rival ({opponent}) · opcional</label>
-            <output htmlFor="rival" className="text-2xl font-extrabold text-accent">{rival === null ? "—" : rival.toFixed(1)}</output>
+        <div className="grid grid-cols-[1fr_2fr] gap-2">
+          <button type="button" onClick={() => { setStep(0); setInList(true); }} className="btn-ghost">Atrás</button>
+          <button type="button" className="btn" disabled={!awardsDone} onClick={() => setStep(step + 1)}>
+            {awardsDone ? "Continuar" : `Falta elegir: ${missingAwards.join(", ")}`}
+          </button>
+        </div>
+      </>
+    );
+
+  if (step === targets.length + 1)
+    return (
+      <>
+        {progress}
+        <section className="card flex flex-col items-center gap-3 text-center">
+          <TeamCrest name={opponent} size={72} />
+          <div>
+            <h2 className="text-lg font-bold">¿Qué tal el rival?</h2>
+            <p className="text-sm text-muted">{opponent} · opcional</p>
           </div>
+          <output htmlFor="rival" className="text-4xl font-extrabold leading-none text-accent">{rival === null ? "—" : rival.toFixed(1)}</output>
+          <p className="text-sm font-semibold text-muted">{rival === null ? "Sin valorar" : rivalTier(rival)}</p>
           <input
             id="rival"
             type="range"
@@ -393,23 +417,37 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
             max={10}
             step={0.5}
             value={rival ?? 5}
+            aria-label={`Nota para ${opponent}`}
             aria-valuetext={rival === null ? "Sin valorar" : undefined}
             onChange={(e) => setRival(Number(e.target.value))}
             onPointerDown={() => rival === null && setRival(5)}
             onTouchStart={() => rival === null && setRival(5)}
             onKeyDown={() => rival === null && setRival(5)}
-            className="range"
+            className="range w-full"
           />
-          <p className="mt-1 text-sm text-muted">{rival === null ? "Sin valorar" : rivalTier(rival)}</p>
-          <button type="button" className="chip mt-2" aria-pressed={rival === null} onClick={() => setRival(null)}>
+          <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Nota rápida">
+            {RIVAL_QUICK.map((n) => (
+              <button key={n} type="button" className="chip min-h-11 min-w-11 justify-center" aria-pressed={rival === n} onClick={() => setRival(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="chip" aria-pressed={rival === null} onClick={() => setRival(null)}>
             No valorar
           </button>
+          <ul className="w-full text-left text-xs text-muted">
+            {RIVAL_LEGEND.map(([range, label]) => (
+              <li key={label} className="flex justify-between gap-2 border-t border-[var(--me-border)] py-1 first:border-t-0">
+                <span>{label}</span>
+                <span className="font-mono">{range}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted">Tu nota es anónima; solo se muestra la media cuando hay votos suficientes.</p>
         </section>
         <div className="grid grid-cols-[1fr_2fr] gap-2">
-          <button type="button" onClick={() => { setStep(0); setInList(true); }} className="btn-ghost">Atrás</button>
-          <button type="button" className="btn" disabled={!awardsDone} onClick={() => setStep(step + 1)}>
-            {awardsDone ? "Continuar" : `Falta elegir: ${missingAwards.join(", ")}`}
-          </button>
+          <button type="button" onClick={() => setStep(targets.length)} className="btn-ghost">Atrás</button>
+          <button type="button" className="btn" onClick={() => setStep(step + 1)}>Continuar</button>
         </div>
       </>
     );
@@ -443,11 +481,13 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
           </li>
         ))}
       </ul>
-      {rival !== null && (
-        <p className="card text-sm">
-          Rival ({opponent}): <strong>{rival.toFixed(1)}</strong> · {rivalTier(rival)}
-        </p>
-      )}
+      <p className="card flex items-center justify-between gap-3 text-sm">
+        <span>
+          Rival ({opponent}): <strong>{rival === null ? "Sin valorar" : rival.toFixed(1)}</strong>
+          {rival !== null && <> · {rivalTier(rival)}</>}
+        </span>
+        <button type="button" onClick={() => setStep(targets.length + 1)} className="min-h-11 shrink-0 font-semibold text-accent underline">Cambiar</button>
+      </p>
       {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
       <div className="grid grid-cols-[1fr_2fr] gap-2">
         <button type="button" onClick={() => setStep(step - 1)} className="btn-ghost" disabled={pending}>Atrás</button>

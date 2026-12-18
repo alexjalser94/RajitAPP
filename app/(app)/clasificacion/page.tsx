@@ -85,7 +85,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
           ))}
         </nav>
       )}
-      {tab === "valor" && <MarketInfo />}
+      {tab === "valor" && <MarketInfo label="Valor de mercado" />}
       {!rows.length ? (
         <p className="card text-sm text-muted">Aún no hay datos visibles esta temporada.</p>
       ) : (

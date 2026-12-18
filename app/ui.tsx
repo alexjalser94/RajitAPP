@@ -166,7 +166,7 @@ export function Avatar({ url, name, size = 40, square = false }: { url?: string;
   );
 }
 
-export function ShareButton({ title, text, className = "btn w-full" }: { title: string; text: string; className?: string }) {
+export function ShareButton({ title, text, className = "btn w-full", copiedMessage }: { title: string; text: string; className?: string; copiedMessage?: string }) {
   const [toast, setToast] = useState(false);
   useEffect(() => {
     if (!toast) return;
@@ -183,9 +183,12 @@ export function ShareButton({ title, text, className = "btn w-full" }: { title: 
     }
   }
   return (
-    <button type="button" onClick={share} className={className}>
-      Compartir
-    </button>
+    <>
+      <button type="button" onClick={share} className={className}>
+        Compartir
+      </button>
+      {copiedMessage && toast && <p role="status" className="text-center text-sm text-muted">{copiedMessage}</p>}
+    </>
   );
 }
 

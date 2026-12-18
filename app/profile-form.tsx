@@ -34,7 +34,9 @@ export function ProfileForm(props: {
   const [name, setName] = useState(props.name);
   // Códigos antiguos (LD, MCD...) → grupo (DFC, MC) para que los chips reflejen la selección.
   const toGroup = (p: string) => ({ LD: "DFC", LI: "DFC", MCD: "MC", MCO: "MC", MP: "MC", ED: "MC", EI: "MC" } as Record<string, string>)[p] ?? p;
-  const [positions, setPositions] = useState<string[]>([...new Set(props.positions.map(toGroup))]);
+  // Una sola favorita: si tenía varias, la primera.
+  const [position, setPosition] = useState(props.positions[0] ? toGroup(props.positions[0]) : "");
+  const positions = position ? [position] : [];
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState(props.avatarUrl);
   const [error, setError] = useState("");
@@ -57,7 +59,7 @@ export function ProfileForm(props: {
     e.preventDefault();
     const n = name.trim();
     if (!n || n.length > 40) return setError("Nombre: 1-40 caracteres.");
-    if (!positions.length) return setError("Elige al menos una posición.");
+    if (!positions.length) return setError("Elige tu posición favorita.");
     if (!photo && !props.avatarPath) return setError("La foto es obligatoria.");
     setPending(true);
     setError("");
@@ -85,8 +87,6 @@ export function ProfileForm(props: {
     router.replace(props.mode === "complete" ? "/" : "/perfil");
     router.refresh();
   }
-
-  const toggle = (p: string) => setPositions((s) => (s.includes(p) ? s.filter((x) => x !== p) : [...s, p]));
 
   const complete = props.mode === "complete";
   const floppy = (
@@ -133,10 +133,11 @@ export function ProfileForm(props: {
         </div>
       </div>
       <fieldset>
-        <legend className="label">Posiciones (mín. 1)</legend>
+        <legend className="label">Posición favorita</legend>
+        <p className="mb-1.5 text-xs text-muted">La que más sueles jugar</p>
         <div className="grid grid-cols-4 gap-1.5">
           {POSITIONS.map((p) => (
-            <button key={p} type="button" className="chip !min-h-10 justify-center !px-1 !text-[13px]" aria-pressed={positions.includes(p)} onClick={() => toggle(p)}>
+            <button key={p} type="button" className="chip !min-h-10 justify-center !px-1 !text-[13px]" aria-pressed={position === p} onClick={() => setPosition(p)}>
               {positionLabel(p)}
             </button>
           ))}

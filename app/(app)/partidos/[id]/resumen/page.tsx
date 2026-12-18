@@ -4,6 +4,7 @@ import { requireMember, signAvatars } from "@/lib/session";
 import { AWARDS, Score, fmtDate } from "@/lib/matches";
 import { Delta, fmtEur } from "@/lib/market";
 import { Avatar, ShareButton } from "../../../../ui";
+import { PlayerBadges, type InfoChip } from "./info-chip";
 
 type Ref = { player_id: string; name: string };
 type Row = {
@@ -17,6 +18,7 @@ type Row = {
   assists: number;
   yellow_cards: number;
   red_card: boolean;
+  yellow_talk?: boolean | null; // si la RPC no lo envía, solo "Amarilla"
   market: { value_after: number; delta: number } | null;
 };
 type Wrapped = {
@@ -24,6 +26,28 @@ type Wrapped = {
   awards: Record<keyof typeof AWARDS, Ref[]>;
   players: Row[];
 };
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function chipsOf(p: Row): InfoChip[] {
+  const out: InfoChip[] = [];
+  if (p.goals > 0) out.push({ key: "g", label: `⚽${p.goals > 1 ? `×${p.goals}` : ""}`, text: `⚽ ${plural(p.goals, "gol", "goles")}` });
+  if (p.assists > 0) out.push({ key: "a", label: `🅰️${p.assists > 1 ? `×${p.assists}` : ""}`, text: `🅰️ ${plural(p.assists, "asistencia", "asistencias")}` });
+  if (p.yellow_cards > 0) {
+    const why = p.yellow_talk ? " por hablar" : p.yellow_talk === false ? " por patada u otro" : "";
+    out.push({ key: "y", label: `🟨${p.yellow_cards > 1 ? `×${p.yellow_cards}` : ""}`, text: `🟨 ${p.yellow_cards > 1 ? `${p.yellow_cards} amarillas` : "Amarilla"}${why}` });
+  }
+  if (p.red_card) out.push({ key: "r", label: "🟥", text: "🟥 Roja" });
+  for (const b of p.badges) out.push({ key: `b-${b.key}`, label: `${b.emoji} ×${b.n}`, text: `${b.emoji} ${b.label} · la recibió ×${b.n}` });
+  return out;
+}
+
+// Podio: Dandy izquierda, MVP centro (más alto), Vaya día derecha.
+const PODIUM = [
+  { k: "dandy", order: "order-1", avatar: 52, height: "h-16", tone: "border-line-strong bg-sunken" },
+  { k: "mvp", order: "order-2", avatar: 64, height: "h-24", tone: "border-warning bg-warning-bg" },
+  { k: "vaya_dia", order: "order-3", avatar: 52, height: "h-12", tone: "border-danger bg-danger-bg" },
+] as const;
 
 const scoreColor = (s: number) => (s >= 7 ? "text-success" : s < 5 ? "text-danger" : "text-ink");
 const fmtScore = (s: number) => Number(s).toFixed(2);
@@ -37,13 +61,36 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
   const { match: m, awards, players } = w;
   const urls = await signAvatars(supabase, players.map((p) => p.avatar_path));
   const avatarOf = Object.fromEntries(players.map((p) => [p.player_id, urls[p.avatar_path ?? ""]]));
-  const best = players[0]?.avg_score != null ? players[0] : null;
 
+  const sign = m.goals_for > m.goals_against ? "✅" : m.goals_for < m.goals_against ? "❌" : "🤝";
+  const names = (k: keyof typeof AWARDS) => awards[k].map((x) => x.name).join(", ");
+  const rated = players.filter((p) => p.avg_score != null).slice(0, 10);
+  const mk = players.filter((p) => p.market);
+  const up = mk.reduce<Row | null>((r, p) => (p.market!.delta > 0 && (!r || p.market!.delta > r.market!.delta) ? p : r), null);
+  const down = mk.reduce<Row | null>((r, p) => (p.market!.delta < 0 && (!r || p.market!.delta < r.market!.delta) ? p : r), null);
+  const sc = (n: number) => Number(n).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const lines = [
-    `RajitAPP · ${m.jornada ? `J${m.jornada} · ` : ""}vs ${m.opponent} ${m.goals_for}-${m.goals_against}`,
-    ...(["mvp", "dandy", "vaya_dia"] as const).filter((k) => awards[k].length).map((k) => `${AWARDS[k]}: ${awards[k].map((a) => a.name).join(", ")}`),
-    best && `⭐ Mejor media: ${best.name} ${fmtScore(best.avg_score!)}`,
-  ].filter(Boolean) as string[];
+    `⚽ *${m.jornada ? `J${m.jornada} · ` : ""}vs ${m.opponent}*`,
+    `*RajitAPP ${m.goals_for} – ${m.goals_against} ${m.opponent}* ${sign} · ${fmtDate(m.played_on)}`,
+    "",
+    ...(["mvp", "dandy", "vaya_dia"] as const).filter((k) => awards[k].length).map((k) => `${AWARDS[k].replace(/^(\S+) (.*)$/, "$1 *$2:*")} ${names(k)}`),
+    ...(rated.length ? [
+      "",
+      "📊 *Notas medias*",
+      ...rated.map((p, i) => {
+        const bs = [...p.badges].sort((x, y) => y.n - x.n).slice(0, 3).map((b) => `${b.emoji}×${b.n}`);
+        const st = [p.goals > 0 && `⚽${p.goals}`, p.assists > 0 && `🅰️${p.assists}`, p.yellow_cards > 0 && "🟨", p.red_card && "🟥"].filter(Boolean) as string[];
+        const extra = [...bs, ...st].join(" ");
+        return `${i + 1}. ${p.name} · ${sc(p.avg_score!)}${extra ? `  ${extra}` : ""}`;
+      }),
+    ] : []),
+    ...(up || down ? [
+      "",
+      `💶 *Valor de mercado*: ${[up && `▲ mayor subida: ${up.name} +${fmtEur(up.market!.delta)}`, down && `▼ mayor bajada: ${down.name} −${fmtEur(Math.abs(down.market!.delta))}`].filter(Boolean).join(" · ")}`,
+    ] : []),
+    "",
+    "Mira el resumen completo en RajitAPP 👇",
+  ];
 
   return (
     <>
@@ -55,23 +102,24 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
         <div className="text-3xl"><Score m={m} /></div>
       </article>
 
-      <section className="card flex flex-col gap-3">
+      <section className="card flex flex-col gap-3" aria-label="Premios del partido">
         <h2 className="font-semibold">Premios</h2>
-        {(["mvp", "dandy", "vaya_dia"] as const).map((k) => (
-          <div key={k} className="flex items-center gap-3">
-            <span className="w-24 shrink-0 text-sm">{AWARDS[k]}</span>
-            {awards[k].length ? (
-              <span className="flex min-w-0 flex-wrap gap-2">
-                {awards[k].map((a) => (
-                  <span key={a.player_id} className="flex items-center gap-2">
-                    <Avatar url={avatarOf[a.player_id]} name={a.name} size={32} />
-                    <span className="font-semibold">{a.name}</span>
-                  </span>
-                ))}
-              </span>
-            ) : <span className="text-sm text-muted">Desierto</span>}
-          </div>
-        ))}
+        <div className="grid grid-cols-3 items-end gap-2">
+          {PODIUM.map(({ k, order, avatar, height, tone }) => (
+            <div key={k} role="group" aria-label={AWARDS[k]} className={`flex min-w-0 flex-col items-center gap-1 ${order}`}>
+              {k === "mvp" && <span aria-hidden className="text-2xl leading-none">🏆</span>}
+              {awards[k].map((a) => (
+                <Link key={a.player_id} href={`/jugadores/${a.player_id}`} className="flex w-full min-w-0 flex-col items-center gap-1">
+                  <Avatar url={avatarOf[a.player_id]} name={a.name} size={awards[k].length > 1 ? 36 : avatar} />
+                  <span className="line-clamp-2 w-full break-words text-center text-xs font-semibold leading-tight">{a.name}</span>
+                </Link>
+              ))}
+              <div className={`flex w-full items-center justify-center rounded-t-lg border px-1 text-center text-xs font-bold ${height} ${tone} ${awards[k].length ? "" : "opacity-50"}`}>
+                <span>{AWARDS[k]}{!awards[k].length && <span className="block font-normal text-muted">Desierto</span>}</span>
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="flex flex-col gap-3">
@@ -80,26 +128,20 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
           {players.map((p) => (
             <li key={p.player_id} className="card flex flex-col gap-2">
               <div className="flex items-center gap-3">
-                <Avatar url={avatarOf[p.player_id]} name={p.name} size={40} />
-                <span className="min-w-0 flex-1">
-                  <span className="block break-words font-semibold leading-tight">{p.name}</span>
-                  <span className="text-sm">
-                    {"⚽".repeat(p.goals)}{"🅰️".repeat(p.assists)}{"🟨".repeat(p.yellow_cards)}{p.red_card && "🟥"}
-                  </span>
-                </span>
+                <div className="min-w-0 flex-1">
+                  <PlayerBadges chips={chipsOf(p)}>
+                    <Link href={`/jugadores/${p.player_id}`} className="flex min-h-11 min-w-0 max-w-full items-center gap-2">
+                      <Avatar url={avatarOf[p.player_id]} name={p.name} size={40} />
+                      <span className="truncate font-semibold leading-tight">{p.name}</span>
+                    </Link>
+                  </PlayerBadges>
+                </div>
                 <span className="shrink-0 text-right">
                   {p.avg_score != null
                     ? <span className={`block font-mono text-2xl font-extrabold ${scoreColor(p.avg_score)}`}>{fmtScore(p.avg_score)}</span>
                     : <span className="block text-xs text-muted">Sin nota</span>}
                 </span>
               </div>
-              {p.badges.length > 0 && (
-                <p className="flex flex-wrap gap-2 text-sm">
-                  {p.badges.map((b) => (
-                    <span key={b.key} title={b.label} className="rounded-full bg-sunken px-2 py-0.5">{b.emoji} ×{b.n}</span>
-                  ))}
-                </p>
-              )}
               {p.market && (
                 <p className="flex items-center gap-2 text-sm">
                   <span className="text-muted">Valor:</span>
@@ -112,7 +154,7 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
         </ul>
       </section>
 
-      <ShareButton title={`vs ${m.opponent}`} text={lines.join("\n")} />
+      <ShareButton title={`vs ${m.opponent}`} text={lines.join("\n")} copiedMessage="Resumen copiado, pégalo en WhatsApp" />
     </>
   );
 }

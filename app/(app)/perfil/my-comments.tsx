@@ -1,5 +1,6 @@
 import { requireMember } from "@/lib/session";
 import { fmtDate } from "@/lib/matches";
+import { TeamCrest } from "@/app/ui";
 
 type M = { id: string; opponent: string; jornada: number | null; played_on: string };
 
@@ -30,13 +31,22 @@ export async function MyComments() {
       <h2 id="coment-t">Comentarios recibidos</h2>
       {groups.length ? (
         groups.map(({ m, comments }) => (
-          <div key={m.id} className="card">
-            <p className="eyebrow mb-2 text-muted">
-              {m.jornada ? `J${m.jornada} · ` : ""}vs {m.opponent} · {fmtDate(m.played_on)}
-            </p>
-            <ul className="flex flex-col gap-2 text-sm">
+          <div key={m.id} className="card flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <TeamCrest name={m.opponent} size={36} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">vs {m.opponent}</p>
+                <p className="eyebrow text-muted">
+                  {m.jornada ? `J${m.jornada} · ` : ""}{fmtDate(m.played_on)}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-[var(--brand-tint)] px-2 py-0.5 text-xs font-semibold text-accent">
+                {comments.length} {comments.length === 1 ? "comentario" : "comentarios"}
+              </span>
+            </div>
+            <ul className="flex flex-col divide-y divide-line text-sm">
               {comments.map((c, i) => (
-                <li key={i}>“{c}”</li>
+                <li key={i} className="py-2 first:pt-0 last:pb-0">“{c}”</li>
               ))}
             </ul>
           </div>

@@ -280,7 +280,7 @@ select throws_ok(
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000008","role":"authenticated"}', true);
 select throws_ok(
   $$select public.complete_profile('user8', '{}', 'a0000000-0000-0000-0000-000000000008/a.png')$$,
-  'P0001', 'indica al menos una posicion', 'perfil sin posiciones rechazado');
+  'P0001', 'Elige una sola posición favorita.', 'perfil sin posiciones rechazado');
 select throws_ok(
   $$select public.complete_profile('user8', '{MC}', 'a0000000-0000-0000-0000-000000000001/a.png')$$,
   'P0001', 'avatar_path debe estar en tu carpeta', 'avatar de otra carpeta rechazado');
@@ -288,7 +288,7 @@ select throws_ok(
   $$select public.complete_profile('user1', '{MC}', 'a0000000-0000-0000-0000-000000000008/a.png')$$,
   'P0001', 'usuario en uso', 'username duplicado rechazado');
 select lives_ok(
-  $$select public.complete_profile('user8', '{MC,DEL}', 'a0000000-0000-0000-0000-000000000008/a.png')$$,
+  $$select public.complete_profile('user8', '{MC}', 'a0000000-0000-0000-0000-000000000008/a.png')$$,
   'perfil valido completado');
 
 -- 0004 estadisticas. M1 visible (recibos p1,p4,p3): p2 avg 7.33 y MVP; p6 vaya_dia; p1/p3 suprimidos.

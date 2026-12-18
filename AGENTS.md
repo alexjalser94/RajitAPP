@@ -97,6 +97,7 @@ npm test                  # tests del parser de WhatsApp (lib/whatsapp.test.mjs,
 | 0051 | Motivo de amarilla: match_reports.yellow_talk (0-2, <= yellow_cards; nº de amarillas por hablar); set_match_report(..., p_yellow_talk) de 20 args (null = conservar, recortado a las amarillas); market_moves: amarilla sola por hablar -2, otra -1 (doble -5 y rojas igual); tests en yellow_reason_test.sql |
 | 0052 | RPC `matches_with_summary()` (solo miembros; ids de partidos publicados, terminados y con `results_visible`, sin conteos): decide qué tarjetas de `/partidos` muestran "Resumen del partido"; tests en `wrapped_available_test.sql` |
 | 0043 | `set_match_report` (misma firma): un jugador no admin solo da asistencias a goleadores que ya tienen informe y sin que la suma recibida (de todos los asistentes) supere sus goles; el admin sigue como 0040; tests en `tanda7_test.sql` |
+| 0053 | Una sola posición favorita: `check_profile` (misma firma) exige exactamente 1 posición ('Elige una sola posición favorita.'), aplica a `complete_profile` y `update_profile`; sin backfill (los perfiles con varias se mantienen, la primera es la favorita); tests en `single_position_test.sql` |
 
 `match_signups` (0011): inscripción del jugador a un partido (`pending` → `approved`/`rejected` por el admin → tras jugarse `attended`/`absent` con `confirm_attendance`, que escribe en `attendance`). Solo lectura directa (propias o admin); escritura solo por RPC. No se relaciona con `ballots` ni votos. Con el primer recibo del partido la alineación (`attendance`) queda congelada.
 

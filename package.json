@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test lib/whatsapp.test.mjs lib/browser.test.mjs"
+    "test": "node --test lib/whatsapp.test.mjs lib/browser.test.mjs lib/lineup.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
