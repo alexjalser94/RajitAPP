@@ -1,6 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+const KEY = "rajit-music"; // "1" = estaba sonando; "t" = segundo por el que iba
 
 // El layout (app) no se remonta al navegar, así que el <audio> sigue sonando entre pantallas.
 // Los navegadores no permiten autoplay: solo suena cuando el jugador pulsa el botón.
@@ -8,11 +10,41 @@ export function MusicToggle() {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
 
+  const store = (k: string, v: string) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      // Sin almacenamiento: simplemente no se recuerda.
+    }
+  };
+
+  // Al volver a abrir la app, retoma la música si estaba sonando. Si el navegador lo bloquea
+  // (sin gesto previo), queda en pausa y basta con pulsar el botón.
+  useEffect(() => {
+    const el = audio.current;
+    if (!el) return;
+    try {
+      if (localStorage.getItem(KEY) === "1") el.play().catch(() => {});
+    } catch {}
+    const save = () => store(KEY + "t", String(el.currentTime));
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", save);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", save);
+    };
+  }, []);
+
   function toggle() {
     const el = audio.current;
     if (!el) return;
-    if (el.paused) el.play().catch(() => setPlaying(false));
-    else el.pause();
+    if (el.paused) {
+      store(KEY, "1");
+      el.play().catch(() => {});
+    } else {
+      store(KEY, "0");
+      el.pause();
+    }
   }
 
   return (
@@ -22,6 +54,10 @@ export function MusicToggle() {
         src="/audio/samba-del-rajador.mp3"
         loop
         preload="none"
+        onLoadedMetadata={(e) => {
+          const t = Number(localStorage.getItem(KEY + "t"));
+          if (t > 0 && t < e.currentTarget.duration) e.currentTarget.currentTime = t;
+        }}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
       />
