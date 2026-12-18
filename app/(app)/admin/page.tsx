@@ -112,7 +112,7 @@ export default async function AdminPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label" htmlFor="month">Mes</label>
-              <input id="month" name="month" type="month" required defaultValue={monthKey()} className="input" />
+              <input id="month" name="month" type="month" required pattern="\d{4}-(0[1-9]|1[0-2])" placeholder="AAAA-MM" defaultValue={monthKey()} className="input" />
             </div>
             <div>
               <label className="label" htmlFor="month-hours">Horas abierta</label>

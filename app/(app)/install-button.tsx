@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { detectInstallEnv, installSteps, type InstallGuide } from "@/lib/browser";
 
 // Evento de instalación de Chrome/Edge/Android; se captura a nivel de módulo
 // para no perderlo si salta antes de montar el componente.
@@ -28,17 +29,23 @@ function subscribe(cb: () => void) {
   return () => void listeners.delete(cb);
 }
 
-type Mode = "none" | "android" | "ios";
+type Mode = "none" | "show";
 
 function getSnapshot(): Mode {
-  const standalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  if (standalone || installed) return "none";
-  if (deferred) return "android";
-  const ua = navigator.userAgent;
-  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  return ios ? "ios" : "none"; // otros navegadores sin soporte: no se muestra nada
+  let standalone = false;
+  try {
+    standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  } catch {
+    // sin matchMedia: se asume navegador normal
+  }
+  return standalone || installed ? "none" : "show";
+}
+
+function getGuide(): InstallGuide | null {
+  const env = detectInstallEnv(navigator.userAgent, { maxTouchPoints: navigator.maxTouchPoints });
+  return installSteps(env, deferred !== null);
 }
 
 async function promptInstall() {
@@ -57,100 +64,133 @@ async function promptInstall() {
 const DISMISS_KEY = "rajit-install-dismissed";
 const DISMISS_DAYS = 7;
 
-/** Ventana emergente que sugiere instalar la app si se abre desde el navegador (no instalada). */
-export function InstallPrompt() {
-  const mode = useSyncExternalStore(subscribe, getSnapshot, () => "none" as Mode);
-  const dialog = useRef<HTMLDialogElement>(null);
+function recentlyDismissed() {
+  try {
+    const t = Number(localStorage.getItem(DISMISS_KEY));
+    return !!t && Date.now() - t < DISMISS_DAYS * 864e5;
+  } catch {
+    return false; // sin almacenamiento: se muestra igualmente
+  }
+}
+
+function rememberDismiss() {
+  try {
+    localStorage.setItem(DISMISS_KEY, String(Date.now()));
+  } catch {
+    // sin almacenamiento: volverá a salir
+  }
+}
+
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(location.origin);
+    return true;
+  } catch {
+    return false; // sin permiso o sin HTTPS: el usuario copia a mano desde la barra
+  }
+}
+
+/** Diálogo con los pasos; si el navegador no soporta <dialog>.showModal, panel fijo equivalente. */
+function GuideDialog({ guide, open, intro, onClose, onInstall }: {
+  guide: InstallGuide;
+  open: boolean;
+  intro?: boolean;
+  onClose: () => void;
+  onInstall: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const supported = typeof HTMLDialogElement !== "undefined" && typeof HTMLDialogElement.prototype.showModal === "function";
 
   useEffect(() => {
-    if (mode === "none") return;
-    try {
-      const t = Number(localStorage.getItem(DISMISS_KEY));
-      if (t && Date.now() - t < DISMISS_DAYS * 864e5) return;
-    } catch {
-      // sin almacenamiento: se muestra igualmente
-    }
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, [mode]);
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
 
-  if (mode === "none") return null;
-
-  function dismiss() {
-    try {
-      localStorage.setItem(DISMISS_KEY, String(Date.now()));
-    } catch {
-      // sin almacenamiento: volverá a salir
-    }
-    dialog.current?.close();
-  }
-
-  return (
-    <dialog ref={dialog} onCancel={dismiss} className="card m-auto w-[min(92vw,22rem)] text-ink backdrop:bg-black/60">
-      <p className="text-lg font-semibold">Instala RajitAPP</p>
-      <p className="mt-1 text-sm text-muted">Se ve mejor, a pantalla completa y como una app nativa.</p>
-      {mode === "ios" && (
+  const content = (
+    <>
+      <p className="text-lg font-semibold">{guide.title}</p>
+      {intro && <p className="mt-1 text-sm text-muted">Se ve mejor, a pantalla completa y como una app nativa.</p>}
+      {guide.steps.length > 0 && (
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
-          <li>Ábrela en Safari.</li>
-          <li>Toca Compartir (el icono cuadrado con una flecha).</li>
-          <li>Elige «Añadir a pantalla de inicio».</li>
+          {guide.steps.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
         </ol>
       )}
-      {mode === "android" && (
-        <button
-          type="button"
-          onClick={async () => {
-            dismiss();
-            await promptInstall();
-          }}
-          className="btn mt-4 min-h-11 w-full"
-        >
+      {guide.native && (
+        <button type="button" onClick={onInstall} className="btn mt-4 min-h-11 w-full">
           Instalar app
         </button>
       )}
-      <button type="button" onClick={dismiss} className="btn-ghost mt-2 min-h-11 w-full">
-        {mode === "ios" ? "Entendido" : "Ahora no"}
+      {guide.copyLink && (
+        <button type="button" onClick={async () => setCopied(await copyLink())} className="btn mt-4 min-h-11 w-full">
+          {copied === null ? "Copiar enlace" : copied ? "Enlace copiado" : "No se pudo copiar: cópialo de la barra"}
+        </button>
+      )}
+      <button type="button" onClick={onClose} className="btn-ghost mt-2 min-h-11 w-full">
+        {guide.native ? "Ahora no" : "Entendido"}
       </button>
+    </>
+  );
+
+  if (!supported)
+    return open ? (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+        <div role="dialog" aria-modal="true" className="card w-[min(92vw,22rem)] text-ink">
+          {content}
+        </div>
+      </div>
+    ) : null;
+
+  return (
+    <dialog ref={ref} onClose={onClose} className="card m-auto w-[min(92vw,22rem)] text-ink backdrop:bg-black/60">
+      {content}
     </dialog>
+  );
+}
+
+/** Ventana emergente que sugiere instalar la app si se abre desde el navegador (no instalada). */
+export function InstallPrompt() {
+  const mode = useSyncExternalStore(subscribe, getSnapshot, () => "none" as Mode);
+  const [closed, setClosed] = useState(false);
+  const guide = mode === "none" ? null : getGuide();
+  if (!guide) return null;
+
+  function dismiss() {
+    rememberDismiss();
+    setClosed(true);
+  }
+
+  return (
+    <GuideDialog
+      guide={guide}
+      intro
+      open={!closed && !recentlyDismissed()}
+      onClose={dismiss}
+      onInstall={() => {
+        dismiss();
+        void promptInstall();
+      }}
+    />
   );
 }
 
 export function InstallButton() {
   // El servidor renderiza null; el cliente decide tras hidratar.
   const mode = useSyncExternalStore(subscribe, getSnapshot, () => "none" as Mode);
-  const dialog = useRef<HTMLDialogElement>(null);
-  if (mode === "none") return null;
-
-  async function install() {
-    if (mode === "ios") return dialog.current?.showModal();
-    const ev = deferred;
-    if (!ev) return;
-    try {
-      await ev.prompt();
-      await ev.userChoice;
-    } catch {
-      // el usuario cerró el aviso o el navegador lo rechazó: no hay nada que hacer
-    }
-    deferred = null; // el evento solo sirve una vez
-    notify();
-  }
+  const [open, setOpen] = useState(false);
+  const guide = mode === "none" ? null : getGuide();
+  if (!guide) return null;
 
   return (
     <>
-      <button type="button" onClick={install} className="btn min-h-11 w-full">
+      <button type="button" onClick={() => (guide.native ? void promptInstall() : setOpen(true))} className="btn min-h-11 w-full">
         Instalar app / Añadir a pantalla de inicio
       </button>
-      <dialog ref={dialog} className="card m-auto w-[min(92vw,22rem)] text-ink backdrop:bg-black/60">
-        <p className="text-lg font-semibold">Añadir a pantalla de inicio</p>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-          <li>Ábrela en Safari (no funciona desde otros navegadores ni desde apps).</li>
-          <li>Toca Compartir (el icono cuadrado con una flecha).</li>
-          <li>Elige «Añadir a pantalla de inicio».</li>
-          <li>Toca Añadir.</li>
-        </ol>
-        <button type="button" onClick={() => dialog.current?.close()} className="btn mt-4 min-h-11 w-full">
-          Entendido
-        </button>
-      </dialog>
+      {!guide.native && <GuideDialog guide={guide} open={open} onClose={() => setOpen(false)} onInstall={() => {}} />}
     </>
   );
 }

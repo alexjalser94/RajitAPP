@@ -55,7 +55,10 @@ export function MusicToggle() {
         loop
         preload="none"
         onLoadedMetadata={(e) => {
-          const t = Number(localStorage.getItem(KEY + "t"));
+          let t = 0;
+          try {
+            t = Number(localStorage.getItem(KEY + "t"));
+          } catch {}
           if (t > 0 && t < e.currentTarget.duration) e.currentTarget.currentTime = t;
         }}
         onPlay={() => setPlaying(true)}

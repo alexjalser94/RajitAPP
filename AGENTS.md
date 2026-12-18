@@ -34,6 +34,7 @@ npm test                  # tests del parser de WhatsApp (lib/whatsapp.test.mjs,
 
 ## Convenciones
 
+- Navegadores soportados: Safari/iOS 16.4+, Chrome 111+, Firefox 128+ (suelo de Tailwind 4: `color-mix`, `@property`, `:has`, `dvh`); por debajo no se da soporte. Entorno de instalación en `lib/browser.ts` (con tests).
 - Server Components por defecto; `"use client"` solo cuando haga falta interactividad.
 - `proxy.ts` sustituye a `middleware.ts` (renombrado en Next 16). Delega en `lib/supabase/middleware.ts`.
 - `@supabase/ssr` con `cookies.getAll` / `cookies.setAll`. No usar `get`/`set`/`remove` sueltos. No insertar código entre `createServerClient` y `auth.getUser()`.

@@ -9,6 +9,7 @@ const themeScript = `(function(){var d=document.documentElement,m=matchMedia("(p
 export const metadata: Metadata = {
   title: "RajitAPP",
   description: "Puntúa a tu equipo después de cada partido",
+  formatDetection: { telephone: false },
   appleWebApp: { capable: true, title: "RajitAPP", statusBarStyle: "black-translucent" },
   icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }], apple: "/icons/apple-touch-icon.png" },
 };
