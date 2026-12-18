@@ -33,7 +33,7 @@ select is((select array_agg(distinct proname::text order by proname::text) from 
           array['submit_ballot', 'trophy_status'], 'solo submit_ballot y trophy_status usan ten_counts');
 select is((select count(*)::int from pg_views where definition ilike '%ten_counts%')
         + (select count(*)::int from pg_matviews where definition ilike '%ten_counts%'), 0, 'ninguna vista usa ten_counts');
-select ok(not has_function_privilege('anon', 'public.set_match_report(uuid, int, int, boolean, uuid, int, int, text, int, int, int, int, int, int, int, jsonb, int, int, int)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.set_match_report(uuid, int, int, boolean, uuid, int, int, text, int, int, int, int, int, int, int, jsonb, int, int, int, int)', 'execute'),
   'anon no ejecuta set_match_report');
 select ok(not has_function_privilege('anon', 'public.grant_honorary(uuid, text, int, text)', 'execute'), 'anon no ejecuta grant_honorary');
 

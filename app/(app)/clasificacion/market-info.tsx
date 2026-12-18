@@ -29,7 +29,8 @@ const OTROS: [string, [string, string][]][] = [
     ["Asistencia", "+0,20 €"],
   ]],
   ["Tarjetas (solo la más grave)", [
-    ["Amarilla", "−1 €"],
+    ["Amarilla por hablar", "−2 €"],
+    ["Amarilla por patada u otro motivo", "−1 €"],
     ["Doble amarilla (sin roja)", "−5 €"],
     ["Roja por hablar", "−10 €"],
     ["Roja por patada u otro motivo", "−7 €"],

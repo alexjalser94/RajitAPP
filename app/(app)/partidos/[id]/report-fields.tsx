@@ -56,8 +56,10 @@ function GoalFields({ r, idPrefix }: { r?: MatchReport; idPrefix: string }) {
 }
 
 // 2ª amarilla implica la 1ª: marcarla marca la 1ª (bloqueada); desmarcar la 1ª desmarca la 2ª.
-function YellowCards({ initial }: { initial: number }) {
+// Motivo por amarilla: conmutador Hablar / Patada u otro (talk1, talk2 → yellow_talk al guardar).
+function YellowCards({ initial, talk }: { initial: number; talk: number }) {
   const [n, setN] = useState(Math.min(initial, 2));
+  const [t, setT] = useState([talk >= 1, talk >= 2]);
   return (
     <>
       <label className="chip min-h-11 min-w-11 justify-center" aria-label="Primera tarjeta amarilla">
@@ -66,6 +68,13 @@ function YellowCards({ initial }: { initial: number }) {
       <label className="chip min-h-11 min-w-11 justify-center" aria-label="Segunda tarjeta amarilla (incluye la primera)">
         <input name="yellow2" type="checkbox" className="sr-only" checked={n >= 2} onChange={() => setN(n >= 2 ? 1 : 2)} />🟨🟨
       </label>
+      {t.slice(0, n).map((on, i) => (
+        <label key={i} className="chip min-h-11 justify-center" aria-label={`Motivo de la amarilla ${i + 1}`}>
+          <input name={`talk${i + 1}`} type="checkbox" className="sr-only" checked={on}
+            onChange={() => setT(t.map((v, j) => (j === i ? !v : v)))} />
+          🟨{i + 1}: {on ? "🗣️ Hablar" : "🦵 Patada u otro"}
+        </label>
+      ))}
     </>
   );
 }
@@ -134,7 +143,7 @@ export function ReportFields({ r, played, idPrefix, goalkeeper = false, conceded
         </>
       )}
       <div className="flex flex-wrap gap-2">
-        <YellowCards initial={y} />
+        <YellowCards initial={y} talk={r?.yellow_talk ?? 0} />
         <label className="chip min-h-11 min-w-11 justify-center" aria-label="Tarjeta roja">
           <input name="red" type="checkbox" className="sr-only" defaultChecked={r?.red_card ?? false} />🟥
         </label>

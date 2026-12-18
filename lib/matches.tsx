@@ -80,11 +80,11 @@ export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
 }
 
 export type MatchReport = {
-  player_id: string; goals: number; yellow_cards: number; red_card: boolean; own_goals: number; assists: number; red_reason: string | null;
+  player_id: string; goals: number; yellow_cards: number; red_card: boolean; own_goals: number; assists: number; red_reason: string | null; yellow_talk?: number;
   pen_committed: number; pen_missed: number; pen_scored: number; pen_won: number; fk_goals: number; bicycle_goals: number; goals_conceded: number;
   normal_goals: number; bicycle_pending: number; bicycle_revision: number; pen_saved: number;
 };
-export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals,assists,red_reason,pen_committed,pen_missed,pen_scored,pen_won,fk_goals,bicycle_goals,goals_conceded,normal_goals,bicycle_pending,bicycle_revision,pen_saved";
+export const REPORT_COLS = "player_id,goals,yellow_cards,red_card,own_goals,assists,red_reason,pen_committed,pen_missed,pen_scored,pen_won,fk_goals,bicycle_goals,goals_conceded,normal_goals,bicycle_pending,bicycle_revision,pen_saved,yellow_talk";
 
 export type Assist = { assister_id: string; scorer_id: string; n: number };
 export const ASSIST_COLS = "assister_id,scorer_id,n";
@@ -125,6 +125,7 @@ export function readReport(fd: FormData) {
     p_own_goals: n("own_goals"),
     p_yellow: fd.get("yellow2") === "on" ? 2 : fd.get("yellow1") === "on" ? 1 : 0,
     p_red: fd.get("red") === "on",
+    p_yellow_talk: ["talk1", "talk2"].filter((k, i) => i < (fd.get("yellow2") === "on" ? 2 : fd.get("yellow1") === "on" ? 1 : 0) && fd.get(k) === "on").length,
     p_assists_to: readAssists(fd),
     p_red_reason: fd.get("red") === "on" && ["hablar", "patada", "otra"].includes(String(fd.get("red_reason"))) ? String(fd.get("red_reason")) : null,
     p_pen_committed: n("pen_committed"),
@@ -221,7 +222,7 @@ export function ResultsList({
                 {r.display_name} {r.kind === "coach" && <span className="text-xs text-muted">(DT)</span>}
                 {rep && (
                   <span className="ml-2 text-sm">
-                    {"⚽".repeat(rep.goals)}{assistTo[r.target_id] ? ` ${assistTo[r.target_id]} ` : "👟".repeat(rep.assists ?? 0)}{"🥅".repeat(rep.own_goals ?? 0)}{"🟨".repeat(rep.yellow_cards)}{rep.red_card && "🟥"}
+                    {"⚽".repeat(rep.goals)}{assistTo[r.target_id] ? ` ${assistTo[r.target_id]} ` : "👟".repeat(rep.assists ?? 0)}{"🥅".repeat(rep.own_goals ?? 0)}{"🟨".repeat(rep.yellow_cards)}{rep.yellow_talk ? ` (${rep.yellow_talk === rep.yellow_cards ? "" : `${rep.yellow_talk} `}hablar)` : ""}{rep.red_card && "🟥"}
                     <ReportExtras rep={rep} />
                   </span>
                 )}
