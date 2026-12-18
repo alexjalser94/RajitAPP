@@ -108,6 +108,14 @@ export async function setAttendance(id: string, _: ActionState, fd: FormData): P
         const flag = (name: string) => v === "played" && fd.get(`${name}:${player}`) === "on";
         return { match_id: id, player_id: player, role: v as string, starter: flag("starter"), goalkeeper: flag("gk") };
       });
+    // Sin portero marcado: si solo un jugador con "Jugó" tiene como favorita POR, es el portero.
+    const playedIds = rows.filter((r) => r.role === "played").map((r) => r.player_id);
+    if (playedIds.length && !rows.some((r) => r.goalkeeper)) {
+      const { data: pl, error: plErr } = await supabase.from("players").select("id,positions").in("id", playedIds);
+      if (plErr) throw new Error(plErr.message);
+      const gks = (pl ?? []).filter((x) => x.positions?.[0] === "POR");
+      if (gks.length === 1) rows.find((r) => r.player_id === gks[0].id)!.goalkeeper = true;
+    }
     // ponytail: upsert + borrado no atómicos; mover a RPC si se edita con votos en curso.
     if (rows.length) {
       const { error } = await supabase.from("attendance").upsert(rows);

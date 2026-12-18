@@ -98,7 +98,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
                 {fl?.starter && <input type="hidden" name={`starter:${p.id}`} value="on" />}
                 {/* Portero por defecto (favorita POR): siempre portero; si no hay ninguno, casilla manual en las filas "Jugó". */}
                 {hasDefaultGk ? (
-                  (isGk || fl?.goalkeeper) && <input type="hidden" name={`gk:${p.id}`} value="on" />
+                  isGk && <input type="hidden" name={`gk:${p.id}`} value="on" />
                 ) : (
                   <label className="hidden min-h-11 items-center gap-2 text-sm group-has-[option[value=played]:checked]/row:flex" title="Portero">
                     <input type="checkbox" name={`gk:${p.id}`} defaultChecked={fl?.goalkeeper ?? false} />🧤 Portero

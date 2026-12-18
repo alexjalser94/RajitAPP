@@ -22,15 +22,15 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
   // Informe público del partido (match_reports: sin autor de voto), solo partidos publicados y terminados del año.
   const { data: ms } = await supabase.from("matches").select("id").eq("published", true).eq("finished", true)
     .gte("played_on", `${year}-01-01`).lte("played_on", `${year}-12-31`);
-  const [{ data: p }, { data: fb }, market, { data: wr }, { data: reps }] = await Promise.all([
+  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }] = await Promise.all([
     supabase.from("players").select("id,display_name,positions,avatar_path").eq("id", id).maybeSingle<Pick<Player, "id" | "display_name" | "positions" | "avatar_path">>(),
     supabase.rpc("player_feedback", { p_player: id }),
-    marketValues(supabase),
-    supabase.rpc("season_wrapped", { p_year: year, p_player: id }),
-    supabase.from("match_reports").select(REPORT_COLS).eq("player_id", id).in("match_id", (ms ?? []).map((m) => m.id)),
+    marketValues(supabase).catch(() => ({} as Awaited<ReturnType<typeof marketValues>>)),
+    supabase.rpc("season_wrapped", { p_year: year, p_player: id }).then((r) => r, () => ({ data: null, error: true as unknown as null })),
+    ms?.length ? supabase.from("match_reports").select(REPORT_COLS).eq("player_id", id).in("match_id", ms.map((m) => m.id)) : { data: [] },
   ]);
   if (!p) notFound();
-  const w = wr as Wrapped | null;
+  const w = wrRes.error ? null : (wrRes.data as Wrapped | null);
   const rs = (reps ?? []) as unknown as MatchReport[];
   const sum = (k: keyof MatchReport) => rs.reduce((a, x) => a + (Number(x[k]) || 0), 0);
   const reds = rs.filter((x) => x.red_card).length;
