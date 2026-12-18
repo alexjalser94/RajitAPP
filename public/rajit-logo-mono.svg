@@ -8,8 +8,9 @@
       <path d="M117,58.9L88,49.6L59.1,17.8L159.4,1.9L141.8,41.1ZM190.4,96.2L190.2,65.8L211.6,28.4L257.7,118.9L214.9,114.2ZM177.5,177.5L206.4,168L248.5,176.7L176.7,248.5L168,206.4ZM96.2,190.4L114.2,214.9L118.9,257.7L28.4,211.6L65.8,190.2ZM58.9,117L41.1,141.8L1.9,159.4L17.8,59.1L49.6,88Z" fill="#000" stroke-width="7"/>
     </g>
     <circle cx="128" cy="128" r="108.5" fill="none" stroke="#fff" stroke-width="15"/>
-    <path d="M206,10Q214.36,39.64 244,48Q214.36,56.36 206,86Q197.64,56.36 168,48Q197.64,39.64 206,10Z" fill="#000" stroke="#000" stroke-width="22" stroke-linejoin="round"/>
-    <path d="M206,10Q214.36,39.64 244,48Q214.36,56.36 206,86Q197.64,56.36 168,48Q197.64,39.64 206,10Z" fill="#fff"/>
+    <path d="M70,196Q96,214 126,214M104,224Q130,232 156,226" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round"/>
+    <g fill="none" stroke-linecap="round"><g stroke="#000" stroke-width="13"><path d="M138,84Q118,76 124,58Q130,44 112,38"/><path d="M150,70Q140,52 150,40Q158,30 148,18"/><path d="M128,98Q104,96 100,80Q96,66 80,66"/></g><g stroke="#fff" stroke-width="5"><path d="M138,84Q118,76 124,58Q130,44 112,38"/><path d="M150,70Q140,52 150,40Q158,30 148,18"/><path d="M128,98Q104,96 100,80Q96,66 80,66"/></g></g>
+    <g transform="translate(160,96) rotate(-45)" stroke-linejoin="round" stroke-linecap="round"><g fill="none" stroke="#000" stroke-width="20"><path d="M0,0Q8,-11 22,-11L70,-11L70,9L20,9Z"/><rect x="70" y="-18" width="9" height="36" rx="3"/><rect x="79" y="-10" width="44" height="20" rx="8"/></g><path d="M0,0Q8,-11 22,-11L70,-11L70,9L20,9Z" fill="#fff"/><rect x="70" y="-18" width="9" height="36" rx="3" fill="#fff"/><rect x="79" y="-10" width="44" height="20" rx="8" fill="#fff"/><circle cx="92" cy="0" r="3" fill="#000"/><circle cx="108" cy="0" r="3" fill="#000"/></g>
   </mask></defs>
   <rect width="256" height="256" fill="currentColor" mask="url(#m)"/>
 </svg>

@@ -81,6 +81,11 @@ export default async function PartidosPage() {
                   </span>
                   <span className="shrink-0 whitespace-nowrap"><ResultChip m={m} /></span>
                 </Link>
+                {m.finished && (
+                  <Link href={`/partidos/${m.id}/resumen`} className="mt-1 inline-flex min-h-11 items-center px-2 text-xs text-accent">
+                    🎁 Resumen
+                  </Link>
+                )}
               </li>
                   ))}
             </ul>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireMember, signAvatars } from "@/lib/session";
+import MarketInfo from "./market-info";
 import { Delta, FormArrow, StatusIcon, Trend, fmtEur, fmtPct, marketEquivalence, marketValues } from "@/lib/market";
 import { Avatar } from "../../ui";
 
@@ -76,6 +77,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
           ))}
         </nav>
       )}
+      {tab === "valor" && <MarketInfo />}
       {!rows.length ? (
         <p className="card text-sm text-muted">Aún no hay datos visibles esta temporada.</p>
       ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 // Evento de instalación de Chrome/Edge/Android; se captura a nivel de módulo
 // para no perderlo si salta antes de montar el componente.
@@ -39,6 +39,79 @@ function getSnapshot(): Mode {
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   return ios ? "ios" : "none"; // otros navegadores sin soporte: no se muestra nada
+}
+
+async function promptInstall() {
+  const ev = deferred;
+  if (!ev) return;
+  try {
+    await ev.prompt();
+    await ev.userChoice;
+  } catch {
+    // el usuario cerró el aviso o el navegador lo rechazó: no hay nada que hacer
+  }
+  deferred = null; // el evento solo sirve una vez
+  notify();
+}
+
+const DISMISS_KEY = "rajit-install-dismissed";
+const DISMISS_DAYS = 7;
+
+/** Ventana emergente que sugiere instalar la app si se abre desde el navegador (no instalada). */
+export function InstallPrompt() {
+  const mode = useSyncExternalStore(subscribe, getSnapshot, () => "none" as Mode);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (mode === "none") return;
+    try {
+      const t = Number(localStorage.getItem(DISMISS_KEY));
+      if (t && Date.now() - t < DISMISS_DAYS * 864e5) return;
+    } catch {
+      // sin almacenamiento: se muestra igualmente
+    }
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, [mode]);
+
+  if (mode === "none") return null;
+
+  function dismiss() {
+    try {
+      localStorage.setItem(DISMISS_KEY, String(Date.now()));
+    } catch {
+      // sin almacenamiento: volverá a salir
+    }
+    dialog.current?.close();
+  }
+
+  return (
+    <dialog ref={dialog} onCancel={dismiss} className="card m-auto w-[min(92vw,22rem)] text-ink backdrop:bg-black/60">
+      <p className="text-lg font-semibold">Instala RajitAPP</p>
+      <p className="mt-1 text-sm text-muted">Se ve mejor, a pantalla completa y como una app nativa.</p>
+      {mode === "ios" && (
+        <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
+          <li>Ábrela en Safari.</li>
+          <li>Toca Compartir (el icono cuadrado con una flecha).</li>
+          <li>Elige «Añadir a pantalla de inicio».</li>
+        </ol>
+      )}
+      {mode === "android" && (
+        <button
+          type="button"
+          onClick={async () => {
+            dismiss();
+            await promptInstall();
+          }}
+          className="btn mt-4 min-h-11 w-full"
+        >
+          Instalar app
+        </button>
+      )}
+      <button type="button" onClick={dismiss} className="btn-ghost mt-2 min-h-11 w-full">
+        {mode === "ios" ? "Entendido" : "Ahora no"}
+      </button>
+    </dialog>
+  );
 }
 
 export function InstallButton() {

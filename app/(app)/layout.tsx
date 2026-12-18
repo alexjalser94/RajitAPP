@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import { requireMember } from "@/lib/session";
-import { Brand, TabBar } from "../ui";
+import { Brand, ProfileLink, TabBar } from "../ui";
 import { ThemeToggle } from "../theme-toggle";
 import { HomeOnly } from "./home-only";
+import { InstallPrompt } from "./install-button";
 import { MusicToggle } from "./music-toggle";
 import { RajadaAlert } from "./rajada-alert";
 import { StandingsChip } from "./standings-chip";
@@ -24,9 +25,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </div>
           <ThemeToggle compact />
           <MusicToggle />
+          <ProfileLink />
         </header>
         {children}
       </main>
+      <InstallPrompt />
       <Suspense fallback={null}>
         <MemberTabBar />
       </Suspense>

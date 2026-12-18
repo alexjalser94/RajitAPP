@@ -93,7 +93,6 @@ export function TabBar({ isAdmin, pendingSignups = 0 }: { isAdmin: boolean; pend
     { href: "/partidos", label: "Partidos", icon: ICONS.ball },
     { href: "/liga", label: "Liga", icon: ICONS.chart },
     { href: "/clasificacion", label: "Ranking", icon: ICONS.trophy },
-    { href: "/perfil", label: "Perfil", icon: ICONS.user },
     ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: ICONS.gear }] : []),
   ];
   return (
@@ -119,6 +118,21 @@ export function TabBar({ isAdmin, pendingSignups = 0 }: { isAdmin: boolean; pend
         );
       })}
     </nav>
+  );
+}
+
+/** Acceso al perfil en la barra superior (junto a tema y música). */
+export function ProfileLink() {
+  const active = usePathname().startsWith("/perfil");
+  return (
+    <Link
+      href="/perfil"
+      aria-label="Perfil"
+      aria-current={active ? "page" : undefined}
+      className={`ml-2 flex size-10 items-center justify-center rounded-full border ${active ? "border-brand text-brand" : "border-line text-muted"}`}
+    >
+      <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={20} height={20}>{ICONS.user}</svg>
+    </Link>
   );
 }
 
