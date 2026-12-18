@@ -14,6 +14,9 @@ select ('b7000000-0000-0000-0000-00000000000' || n)::uuid, ('a7000000-0000-0000-
 insert into public.matches (id, played_on, opponent, published, finished, goals_for, goals_against, voting_closes_at, created_by)
 values ('c7000000-0000-0000-0000-000000000001', date '2005-01-01', 'R', true, true, 4, 0, now() - interval '1 day',
         'b7000000-0000-0000-0000-000000000001');
+-- 0046: un partido sin terminar mantiene abierta la edición de informes de los jugadores.
+insert into public.matches (id, played_on, opponent, voting_closes_at, created_by)
+values ('c7000000-0000-0000-0000-0000000000ff', date '2005-12-31', 'Abierta', now(), 'b7000000-0000-0000-0000-000000000001');
 insert into public.attendance (match_id, player_id, role)
 select 'c7000000-0000-0000-0000-000000000001', ('b7000000-0000-0000-0000-00000000000' || p)::uuid, 'played'
   from generate_series(1, 4) p;

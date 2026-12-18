@@ -14,6 +14,9 @@ insert into public.matches (id, played_on, opponent, published, finished, goals_
 select ('c4000000-0000-0000-0000-00000000000' || n)::uuid, case when n = 3 then date '2004-01-01' else make_date(2003, 1, n) end,
        'R' || n, true, true, (array[3, 10, 10])[n], 0, now() - interval '1 day', 'b4000000-0000-0000-0000-000000000001'
   from generate_series(1, 3) n;
+-- 0046: un partido sin terminar mantiene abierta la edición de informes de los jugadores.
+insert into public.matches (id, played_on, opponent, voting_closes_at, created_by)
+values ('c4000000-0000-0000-0000-0000000000ff', date '2003-12-31', 'Abierta', now(), 'b4000000-0000-0000-0000-000000000001');
 insert into public.attendance (match_id, player_id, role)
 select ('c4000000-0000-0000-0000-00000000000' || m)::uuid, ('b4000000-0000-0000-0000-00000000000' || p)::uuid,
        case when p = 4 and m = 1 then 'injured_bench' else 'played' end::public.attendance_role
@@ -68,6 +71,7 @@ select throws_ok($$select public.grant_honorary('b4000000-0000-0000-0000-0000000
 select is((select count(*)::int from public.honorary_trophies), 0, 'miembro ve 0 honoríficos');
 select isnt((select unlocked_at from public.my_trophies(2003) where key = 'francesco'), null, 'Francesco aparece al jugador');
 reset role;
+delete from public.matches where id = 'c4000000-0000-0000-0000-0000000000ff'; -- 0046: la temporada vuelve a quedar cerrada.
 
 select throws_ok($$delete from public.attendance where match_id = 'c4000000-0000-0000-0000-000000000001' and player_id = 'b4000000-0000-0000-0000-000000000003'$$,
   '23503', null, 'no se quita de la alineación a un goleador con asistencias recibidas');

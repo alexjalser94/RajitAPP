@@ -28,7 +28,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
   if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,starter,goalkeeper,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
@@ -39,6 +39,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
     supabase.from("match_assists").select(ASSIST_COLS).eq("match_id", id),
     supabase.rpc("match_live_results", { p_match: id }),
+    supabase.rpc("report_edit_open", { p_match: id }),
   ]);
   type Att = { player_id: string; role: string; starter: boolean; goalkeeper: boolean; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
@@ -142,12 +143,16 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
       {mine && m.finished && m.published && (
         <section id="informe" className="card">
           <h2 className="mb-2 font-semibold">Tu informe</h2>
+          {editOpen === false ? (
+            <p className="text-sm text-muted">Informe cerrado: la temporada ha terminado.</p>
+          ) : (
           <ActionForm action={saveReport.bind(null, id)} className="flex flex-col gap-2">
             <ReportFields r={myReport} played={myRole === "played"} idPrefix="rep" mates={mates} given={given}
               goalkeeper={!!attendance.find((a) => a.player_id === player.id)?.goalkeeper}
               concededDefault={attendance.filter((a) => a.goalkeeper).length === 1 ? m.goals_against : 0} />
             <button className="btn w-full">{myReport ? "Actualizar informe" : "Guardar informe"}</button>
           </ActionForm>
+          )}
         </section>
       )}
 

@@ -18,6 +18,9 @@ select ('c3000000-0000-0000-0000-0000000000' || lpad(to_hex(n), 2, '0'))::uuid, 
        case when n in (2, 3) then 'b3000000-0000-0000-0000-000000000001'::uuid end,
        now() - interval '1 day', 'b3000000-0000-0000-0000-000000000001'
   from generate_series(1, 10) n;
+-- 0046: un partido sin terminar mantiene abierta la edición de informes de los jugadores.
+insert into public.matches (id, played_on, opponent, voting_closes_at, created_by)
+values ('c3000000-0000-0000-0000-0000000000ff', date '2002-12-31', 'Abierta', now(), 'b3000000-0000-0000-0000-000000000001');
 -- p1, p2 (portero), p4 (titular) juegan todo; p3 banquillo en M1.
 insert into public.attendance (match_id, player_id, role, starter, goalkeeper)
 select ('c3000000-0000-0000-0000-0000000000' || lpad(to_hex(n), 2, '0'))::uuid, ('b3000000-0000-0000-0000-00000000000' || p)::uuid,
@@ -106,6 +109,7 @@ select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-0000000
 select is((select count(*)::int from public.match_signups where player_id = 'b3000000-0000-0000-0000-000000000005'), 0,
   'otro miembro no ve el motivo ajeno');
 reset role;
+delete from public.matches where id = 'c3000000-0000-0000-0000-0000000000ff'; -- 0046: la temporada vuelve a quedar cerrada.
 
 -- 0028: datos de trofeos (como postgres).
 -- p4: 3 penaltis marcados (M2-M4), 2 provocados, 1 cometido. p2 (portero): 15 encajados, 1 gol.
