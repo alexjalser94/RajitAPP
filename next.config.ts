@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  // Id de despliegue (SHA del commit en Vercel): el cliente lo compara con /api/version.
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA ?? "dev" },
   cacheComponents: true,
   partialPrefetching: true,
   async headers() {

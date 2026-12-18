@@ -9,6 +9,7 @@ import { MusicToggle } from "./music-toggle";
 import { RajadaAlert } from "./rajada-alert";
 import { StandingsChip } from "./standings-chip";
 import { TrophyEnvelope } from "./trophy-envelope";
+import { UpdateWatcher } from "./update-watcher";
 
 // La sesión depende de cookies (dinámica): se lee dentro de Suspense para que el layout no bloquee la navegación.
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -31,6 +32,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <InstallPrompt />
+      <UpdateWatcher />
       <Suspense fallback={null}>
         <MemberTabBar />
       </Suspense>

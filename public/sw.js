@@ -1,6 +1,6 @@
 // SW mínimo: cache-first SOLO para estáticos inmutables del propio origen.
 // Nunca cachea HTML, RSC, Server Actions ni nada de Supabase (otro origen: no se intercepta).
-const CACHE = "rajit-static-v1";
+const CACHE = "rajit-static-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {

@@ -39,6 +39,9 @@ export default async function PartidosPage() {
   const played = allMatches.filter((m) => m.finished).sort(byRecent);
   lazyResultSync(matches);
   const s = seasonSummary(matches);
+  // Ids con resumen disponible (publicado, terminado y votación cerrada con umbral), sin conteos.
+  const { data: withSummary } = await supabase.rpc("matches_with_summary");
+  const hasSummary = new Set((withSummary ?? []) as string[]);
 
   return (
     <>
@@ -63,8 +66,8 @@ export default async function PartidosPage() {
             </h2>
             <ul className="flex flex-col gap-3">
               {(list as Match[]).map((m) => (
-              <li key={m.id}>
-                <Link href={`/partidos/${m.id}`} className="card flex min-h-11 items-center gap-3">
+              <li key={m.id} className="card flex flex-col">
+                <Link href={`/partidos/${m.id}`} className="flex min-h-11 items-center gap-3">
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-sunken p-1 [&_img]:rounded-none">
                     <TeamCrest name={m.opponent} size={40} />
                   </span>
@@ -81,9 +84,18 @@ export default async function PartidosPage() {
                   </span>
                   <span className="shrink-0 whitespace-nowrap"><ResultChip m={m} /></span>
                 </Link>
-                {m.finished && (
-                  <Link href={`/partidos/${m.id}/resumen`} className="mt-1 inline-flex min-h-11 items-center px-2 text-xs text-accent">
-                    🎁 Resumen
+                {hasSummary.has(m.id) && (
+                  <Link
+                    href={`/partidos/${m.id}/resumen`}
+                    className="mt-3 flex min-h-11 items-center gap-2 border-t border-line pt-3 text-sm font-semibold text-accent"
+                  >
+                    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={20} height={20}>
+                      <rect x="5" y="4" width="14" height="17" rx="2" />
+                      <path d="M9 4V3h6v1" />
+                      <path d="m12 9 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z" />
+                    </svg>
+                    <span className="flex-1">Resumen del partido</span>
+                    <span aria-hidden className="text-lg leading-none">›</span>
                   </Link>
                 )}
               </li>

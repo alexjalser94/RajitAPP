@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
 import { MATCH_COLS, votingMessage, votingStatus, type Match } from "@/lib/matches";
-import { VoteFlow, type Target } from "./vote-flow";
+import { ClearVoteDraft, VoteFlow, type Target } from "./vote-flow";
 import { RefreshAtOpening } from "../refresh-at-opening";
 
 export default async function VotarPage({ params }: PageProps<"/partidos/[id]/votar">) {
@@ -42,6 +42,7 @@ export default async function VotarPage({ params }: PageProps<"/partidos/[id]/vo
         </section>
         {status === "scheduled" && mine && !ballot && m.voting_opens_at && <RefreshAtOpening opensAt={m.voting_opens_at} />}
         <Link href={`/partidos/${id}`} className="btn-ghost">Volver al partido</Link>
+        {(ballot || status === "closed") && <ClearVoteDraft matchId={id} voterId={player.id} />}
       </>
     );
 
@@ -58,6 +59,7 @@ export default async function VotarPage({ params }: PageProps<"/partidos/[id]/vo
   return (
     <VoteFlow
       matchId={id}
+      voterId={player.id}
       opponent={m.opponent}
       players={players}
       coach={coach && { id: coach.id, name: coach.display_name, positions: coach.positions, avatarUrl: urls[coach.avatar_path ?? ""] }}

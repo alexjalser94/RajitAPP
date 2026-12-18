@@ -130,18 +130,18 @@ export function ProfileForm(props: {
             </div>
             {!complete && save}
           </div>
-          <fieldset>
-            <legend className="label">Posiciones (mín. 1)</legend>
-            <div className="flex flex-wrap gap-1.5">
-              {POSITIONS.map((p) => (
-                <button key={p} type="button" className="chip !min-h-10 !px-3 !text-sm" aria-pressed={positions.includes(p)} onClick={() => toggle(p)}>
-                  {positionLabel(p)}
-                </button>
-              ))}
-            </div>
-          </fieldset>
         </div>
       </div>
+      <fieldset>
+        <legend className="label">Posiciones (mín. 1)</legend>
+        <div className="grid grid-cols-4 gap-1.5">
+          {POSITIONS.map((p) => (
+            <button key={p} type="button" className="chip !min-h-10 justify-center !px-1 !text-[13px]" aria-pressed={positions.includes(p)} onClick={() => toggle(p)}>
+              {positionLabel(p)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
       {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
       {complete && save}
     </form>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { AWARDS } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { rivalTier } from "@/lib/rival";
@@ -168,29 +168,115 @@ function RatingStep({
   );
 }
 
-export function VoteFlow({
-  matchId,
-  opponent,
-  players,
-  coach,
-  badges,
-  voterName,
-}: {
+type Props = {
   matchId: string;
+  voterId: string;
   opponent: string;
   players: Target[];
   coach: Target | null;
   badges: Badge[];
   voterName?: string;
-}) {
+};
+
+// Borrador SOLO en este dispositivo (localStorage): nunca se envía al servidor, para no ligar notas a su autor.
+type Draft = { v: 1; savedAt: number; step: number; inList: boolean; ratings: Record<string, Rating>; awards: Partial<Awards>; rival: number | null };
+const DRAFT_MAX_AGE = 3 * 24 * 3600 * 1000;
+const draftKey = (matchId: string, voterId: string) => `rajit-vote-draft:${matchId}:${voterId}`;
+const halfStep = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n * 2);
+
+function clearDraft(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {}
+}
+
+// Ante cualquier duda (formato, ids que ya no existen, rangos) devuelve null y descarta el borrador.
+function loadDraft(key: string, players: Target[], coach: Target | null, badges: Badge[]): Draft | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Draft;
+    const total = players.length + (coach ? 1 : 0);
+    const ids = new Set(players.map((p) => p.id));
+    const badgeKeys = new Set(badges.map((b) => b.key));
+    const valid =
+      d?.v === 1 &&
+      typeof d.savedAt === "number" && Date.now() - d.savedAt <= DRAFT_MAX_AGE && d.savedAt <= Date.now() + 60000 &&
+      Number.isInteger(d.step) && d.step >= 0 && d.step <= total + 1 &&
+      typeof d.inList === "boolean" &&
+      (d.rival === null || (halfStep(d.rival) && d.rival >= 0 && d.rival <= 10)) &&
+      d.awards && typeof d.awards === "object" &&
+      (Object.keys(d.awards) as string[]).every((k) => k in AWARDS && ids.has((d.awards as Record<string, string>)[k])) &&
+      d.ratings && typeof d.ratings === "object" &&
+      Object.entries(d.ratings).every(([k, r]) => {
+        const isCoach = k.startsWith("c:");
+        const id = k.slice(2);
+        return (
+          (isCoach ? coach?.id === id : ids.has(id)) &&
+          r?.target_id === id && r.kind === (isCoach ? "coach" : "player") &&
+          halfStep(r.score) && r.score >= -2 && r.score <= 10 &&
+          typeof r.comment === "string" && r.comment.length <= 280 &&
+          Array.isArray(r.badges) && r.badges.length <= (isCoach ? 0 : 3) && new Set(r.badges).size === r.badges.length &&
+          r.badges.every((b) => badgeKeys.has(b))
+        );
+      });
+    if (!valid) {
+      clearDraft(key);
+      return null;
+    }
+    return d;
+  } catch {
+    return null;
+  }
+}
+
+// Quita el borrador al abrir un partido ya votado (el envío redirige y puede no volver a este componente).
+export function ClearVoteDraft({ matchId, voterId }: { matchId: string; voterId: string }) {
+  useEffect(() => clearDraft(draftKey(matchId, voterId)), [matchId, voterId]);
+  return null;
+}
+
+// Solo se monta en cliente: el borrador se lee en el inicializador de useState sin desajuste de hidratación.
+export function VoteFlow(props: Props) {
+  const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  return hydrated ? <VoteFlowInner {...props} /> : null;
+}
+
+function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, voterName }: Props) {
   const targets = [...players.map((t) => ({ t, isCoach: false })), ...(coach ? [{ t: coach, isCoach: true }] : [])];
-  const [step, setStep] = useState(0);
-  const [inList, setInList] = useState(true); // true: lista de pendientes; false: puntuando a targets[step]
-  const [ratings, setRatings] = useState<Record<string, Rating>>({});
-  const [awards, setAwards] = useState<Partial<Awards>>({});
-  const [rival, setRival] = useState<number | null>(null); // null = sin valorar
+  const storageKey = draftKey(matchId, voterId);
+  const [draft] = useState(() => loadDraft(storageKey, players, coach, badges));
+  const [restored, setRestored] = useState(draft !== null);
+  const [step, setStep] = useState(draft?.step ?? 0);
+  const [inList, setInList] = useState(draft?.inList ?? true); // true: lista de pendientes; false: puntuando a targets[step]
+  const [ratings, setRatings] = useState<Record<string, Rating>>(draft?.ratings ?? {});
+  const [awards, setAwards] = useState<Partial<Awards>>(draft?.awards ?? {});
+  const [rival, setRival] = useState<number | null>(draft?.rival ?? null); // null = sin valorar
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
+  const stopSaving = useRef(false);
+
+  useEffect(() => {
+    if (stopSaving.current) return;
+    const t = setTimeout(() => {
+      if (stopSaving.current) return;
+      try {
+        const d: Draft = { v: 1, savedAt: Date.now(), step, inList, ratings, awards, rival };
+        localStorage.setItem(storageKey, JSON.stringify(d));
+      } catch {} // sin almacenamiento: se vota igual, sin guardado
+    }, 300);
+    return () => clearTimeout(t);
+  }, [storageKey, step, inList, ratings, awards, rival]);
+
+  const restart = () => {
+    clearDraft(storageKey);
+    setRestored(false);
+    setStep(0);
+    setInList(true);
+    setRatings({});
+    setAwards({});
+    setRival(null);
+  };
 
   if (!players.length) return <p className="card">No hay compañeros que puntuar en este partido.</p>;
 
@@ -198,6 +284,12 @@ export function VoteFlow({
   const done = targets.filter(({ t, isCoach }) => ratings[keyOf(t, isCoach)]).length;
   const progress = (
     <div>
+      {restored && (
+        <p className="mb-2 flex items-center justify-between gap-3 text-xs text-muted">
+          <span>Hemos recuperado tu votación en curso</span>
+          <button type="button" onClick={restart} className="shrink-0 font-semibold text-accent underline">Empezar de cero</button>
+        </p>
+      )}
       <p className="flex items-baseline justify-between text-sm text-muted">
         <span className="min-w-0 truncate">vs {opponent}</span>
         <span className="shrink-0 font-semibold">{done} de {targets.length} valorados</span>
@@ -368,6 +460,10 @@ export function VoteFlow({
               setError("");
               const res = await submitBallot(matchId, Object.values(ratings), awards as Awards, rival);
               if (res?.error) setError(res.error);
+              else {
+                stopSaving.current = true;
+                clearDraft(storageKey);
+              }
             })
           }
         >
