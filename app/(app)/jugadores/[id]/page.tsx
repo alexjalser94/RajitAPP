@@ -64,10 +64,10 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
       {!!w && (
         <section className="card flex flex-col gap-2">
           <h2>Estadísticas {year}</h2>
-          <dl className="grid grid-cols-2 gap-x-4 text-sm">
+          <dl className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 text-sm">
             {stats.map(([k, v]) => (
-              <div key={k} className="flex min-w-0 items-baseline justify-between gap-2 border-b border-line py-1.5">
-                <dt className="shrink-0 text-muted">{k}</dt>
+              <div key={k} className="flex min-w-0 items-start justify-between gap-2 border-b border-line py-1.5">
+                <dt className="min-w-0 break-words text-muted">{k}</dt>
                 <dd className="min-w-0 text-right font-mono font-semibold [overflow-wrap:anywhere]">{v}</dd>
               </div>
             ))}

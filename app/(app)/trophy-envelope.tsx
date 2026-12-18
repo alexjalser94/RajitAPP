@@ -82,11 +82,12 @@ export function TrophyEnvelope() {
       aria-modal="true"
       aria-labelledby="envelope-t"
       onKeyDown={onKeyDown}
-      className="envelope-backdrop fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-black/85 p-6 text-center text-white"
+      className="envelope-backdrop fixed inset-0 z-50 overflow-y-auto bg-black/85 text-center text-white"
     >
+      <div className="flex min-h-full flex-col items-center justify-center gap-6 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       {done ? (
         <div key="done" className="flex w-full max-w-xs flex-col gap-3">
-          <h2 id="envelope-t" className="text-2xl font-extrabold">
+          <h2 id="envelope-t" className="break-words text-2xl font-extrabold">
             {queue.length > 1 ? `¡${queue.length} trofeos nuevos!` : "¡Trofeo nuevo!"}
           </h2>
           <Link href="/perfil" className="btn min-h-11 w-full" onClick={finish} autoFocus>
@@ -98,7 +99,7 @@ export function TrophyEnvelope() {
         </div>
       ) : (
         <>
-          <h2 id="envelope-t" className="text-2xl font-extrabold">
+          <h2 id="envelope-t" className="break-words text-2xl font-extrabold">
             {opened ? t.label : "¡Has ganado un trofeo!"}
           </h2>
           {queue.length > 1 && <p className="text-sm opacity-80">{idx + 1} de {queue.length}</p>}
@@ -152,6 +153,7 @@ export function TrophyEnvelope() {
           </div>
         </>
       )}
+      </div>
     </div>
   );
 }

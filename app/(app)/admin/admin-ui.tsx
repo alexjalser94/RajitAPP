@@ -31,8 +31,8 @@ function Head({ icon, title, desc, badge }: { icon: IconName; title: string; des
         <Icon name={icon} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="font-heading block font-semibold leading-tight">{title}</span>
-        {desc && <span className="mt-0.5 block text-xs text-muted">{desc}</span>}
+        <span className="font-heading block break-words font-semibold leading-tight">{title}</span>
+        {desc && <span className="mt-0.5 block break-words text-xs text-muted">{desc}</span>}
       </span>
       {badge}
     </>
@@ -64,7 +64,7 @@ export function Section({ icon, title, desc, badge, fold, open, children }: {
 
 export function Count({ n, tone = "brand" }: { n: number; tone?: "brand" | "danger" }) {
   return (
-    <span className={`grid h-6 min-w-6 place-items-center rounded-full px-2 text-xs font-bold ${tone === "danger" ? "bg-danger text-white" : "bg-[var(--brand-tint)] text-accent"}`}>{n}</span>
+    <span className={`grid min-h-6 min-w-6 shrink-0 place-items-center rounded-full px-2 text-xs font-bold ${tone === "danger" ? "bg-danger text-white" : "bg-[var(--brand-tint)] text-accent"}`}>{n}</span>
   );
 }
 

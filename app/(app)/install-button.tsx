@@ -111,12 +111,12 @@ function GuideDialog({ guide, open, intro, onClose, onInstall }: {
 
   const content = (
     <>
-      <p className="text-lg font-semibold">{guide.title}</p>
+      <p className="text-lg font-semibold break-words">{guide.title}</p>
       {intro && <p className="mt-1 text-sm text-muted">Se ve mejor, a pantalla completa y como una app nativa.</p>}
       {guide.steps.length > 0 && (
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
           {guide.steps.map((t) => (
-            <li key={t}>{t}</li>
+            <li key={t} className="break-words">{t}</li>
           ))}
         </ol>
       )}
@@ -138,15 +138,15 @@ function GuideDialog({ guide, open, intro, onClose, onInstall }: {
 
   if (!supported)
     return open ? (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-        <div role="dialog" aria-modal="true" className="card w-[min(92vw,22rem)] text-ink">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <div role="dialog" aria-modal="true" className="card max-h-[calc(100dvh-2rem)] w-[min(92vw,22rem)] overflow-y-auto break-words text-ink">
           {content}
         </div>
       </div>
     ) : null;
 
   return (
-    <dialog ref={ref} onClose={onClose} className="card m-auto w-[min(92vw,22rem)] text-ink backdrop:bg-black/60">
+    <dialog ref={ref} onClose={onClose} className="card m-auto max-h-[calc(100dvh-2rem)] w-[min(92vw,22rem)] overflow-y-auto break-words text-ink backdrop:bg-black/60">
       {content}
     </dialog>
   );

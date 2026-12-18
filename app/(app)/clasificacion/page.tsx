@@ -69,7 +69,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
         </span>
         <span className="text-2xl text-muted" aria-hidden>›</span>
       </Link>
-      <nav className="flex gap-2" aria-label="Clasificaciones">
+      <nav className="flex flex-wrap gap-2" aria-label="Clasificaciones">
         {(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) => (
           <Link key={k} href={`/clasificacion?t=${k}`} className="chip flex-1 justify-center" aria-pressed={k === tab}>
             {TABS[k].label}
@@ -77,7 +77,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
         ))}
       </nav>
       {tab === "valor" && (
-        <nav className="flex gap-2" aria-label="Orden del valor de mercado">
+        <nav className="flex flex-wrap gap-2" aria-label="Orden del valor de mercado">
           {([["valor", "Valor"], ["sube", "▲ Mayores subidas"], ["baja", "▼ Mayores bajadas"]] as const).map(([k, label]) => (
             <Link key={k} href={`/clasificacion?t=valor${k === "valor" ? "" : `&o=${k}`}`} className="chip min-h-11 flex-1 justify-center text-xs" aria-pressed={k === order}>
               {label}
@@ -97,14 +97,14 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
             return (
               <li key={r.player_id} className={`row rounded-xl px-2 py-2 ${me ? "bg-[var(--brand-tint)] font-semibold text-accent" : ""}`}>
                 <div className="flex items-center gap-3">
-                  <span className={`w-6 text-center font-mono ${medal ? "text-lg" : "text-muted"}`} aria-label={`Puesto ${i + 1}`}>{medal ?? i + 1}</span>
+                  <span className={`min-w-6 shrink-0 text-center font-mono ${medal ? "text-lg" : "text-muted"}`} aria-label={`Puesto ${i + 1}`}>{medal ?? i + 1}</span>
                   <Avatar url={urls[r.avatar_path ?? ""]} name={r.display_name} size={i < 3 ? 40 : 32} />
                   <Link href={`/jugadores/${r.player_id}`} className="flex min-h-11 min-w-0 flex-1 items-center">
                     <span className="truncate">{r.display_name}{me ? " (tú)" : ""}</span>
                     <FormArrow avg={mv?.form_avg} />
                   </Link>
                   {tab === "valor" ? (
-                    <span className="flex flex-col items-end">
+                    <span className="flex shrink-0 flex-col items-end">
                       <span className="font-mono font-extrabold">{fmtEur(Number(mv.value))}</span>
                       <span className="text-xs text-muted">ant. {fmtEur(Number(mv.prev_value))}</span>
                       <span className="flex items-center gap-1"><Delta d={mv.delta_last} /><span className="text-[10px] text-muted">{fmtPct(mv.pct_last)}</span></span>
@@ -112,13 +112,13 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
                     </span>
                   ) : (
                     <>
-                      <span className="text-xs text-muted">{r.played} PJ</span>
-                      <span className={`w-12 text-right font-mono font-extrabold ${i < 3 ? "text-xl" : ""}`}>{fmt(r)}</span>
+                      <span className="shrink-0 whitespace-nowrap text-xs text-muted">{r.played} PJ</span>
+                      <span className={`min-w-12 shrink-0 text-right font-mono font-extrabold ${i < 3 ? "text-xl" : ""}`}>{fmt(r)}</span>
                     </>
                   )}
                 </div>
                 {tab === "valor" && (
-                  <details className="mt-1 pl-9 text-xs text-muted">
+                  <details className="mt-1 break-words pl-9 text-xs text-muted">
                     <summary className="flex min-h-11 cursor-pointer items-center gap-2">
                       <StatusIcon status={mv.status} size={24} /> {mv.status}
                     </summary>

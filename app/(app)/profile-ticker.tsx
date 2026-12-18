@@ -11,7 +11,7 @@ type Wrapped = {
 type Item = { icon: string; label: string; value: React.ReactNode };
 
 const ES = (v: number) => Number(v).toLocaleString("es-ES", { maximumFractionDigits: 2 });
-const wrap = "card flex h-10 min-w-[120px] flex-1 basis-[120px] items-center overflow-hidden !p-0";
+const wrap = "card flex min-h-10 min-w-[120px] flex-1 basis-[120px] items-center overflow-hidden !p-0";
 
 // Franja de datos propios que gira como el ticker de la bolsa. Solo usa RPCs existentes; lo que falle o no tenga dato se omite.
 export async function ProfileTicker({ supabase, playerId }: { supabase: Db; playerId: string }) {

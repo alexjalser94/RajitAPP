@@ -42,7 +42,7 @@ export default async function AdminPage() {
     <>
       <header className="flex flex-col gap-3">
         <h1>Admin</h1>
-        <dl className="grid grid-cols-3 gap-2 text-center">
+        <dl className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2 text-center">
           {[
             { k: "Pendientes", v: pend.length, hot: pend.length > 0 },
             { k: "Jugadores", v: ps.length, hot: false },
@@ -50,7 +50,7 @@ export default async function AdminPage() {
           ].map((s) => (
             <div key={s.k} className={`rounded-xl border px-2 py-3 ${s.hot ? "border-brand bg-[var(--brand-tint)]" : "border-line bg-raised"}`}>
               <dd className="font-heading text-xl font-bold leading-none">{s.v}</dd>
-              <dt className="mt-1 text-xs text-muted">{s.k}</dt>
+              <dt className="mt-1 break-words text-xs text-muted">{s.k}</dt>
             </div>
           ))}
         </dl>
@@ -64,12 +64,12 @@ export default async function AdminPage() {
                 <div className="flex items-start gap-3">
                   <Avatar name={s.players?.display_name ?? "?"} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm">
+                    <p className="break-words text-sm">
                       {s.status === "pending"
                         ? `${s.players?.display_name} se apunta como ${SIGNUP_ROLES[s.signup_role]}`
                         : `¿Acudió ${s.players?.display_name} como ${SIGNUP_ROLES[s.signup_role]}?`}
                     </p>
-                    <p className="mt-0.5 text-xs text-muted">{s.matches && `${fmtDate(s.matches.played_on)} vs ${s.matches.opponent}`}</p>
+                    <p className="mt-0.5 break-words text-xs text-muted">{s.matches && `${fmtDate(s.matches.played_on)} vs ${s.matches.opponent}`}</p>
                     {s.signup_role === "coach" && s.status === "approved" && (
                       <p className="mt-1 text-xs text-muted">Confirma el DT antes de publicar la votación.</p>
                     )}
@@ -129,7 +129,7 @@ export default async function AdminPage() {
 
       <Section fold icon="mail" title="Invitaciones" desc="Enlaces de alta para jugadores" badge={!!invites?.length && <Count n={invites.length} />}>
         <ActionForm action={createInvite} className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
             <div className="min-w-0">
               <label className="label" htmlFor="inv-player">Vincular a</label>
               <select id="inv-player" name="player" className="input">
@@ -170,8 +170,8 @@ export default async function AdminPage() {
                 <p className="truncate font-medium">{p.display_name}</p>
                 <p className="truncate text-xs text-muted">@{p.username} · {positionsText(p.positions, " ")}</p>
               </div>
-              {!p.active && <span className="chip text-xs font-semibold text-danger">Inactivo</span>}
-              {p.is_admin && <span className="chip text-xs text-accent">Admin</span>}
+              {!p.active && <span className="chip shrink-0 whitespace-nowrap text-xs font-semibold text-danger">Inactivo</span>}
+              {p.is_admin && <span className="chip shrink-0 whitespace-nowrap text-xs text-accent">Admin</span>}
             </li>
           ))}
         </ul>
@@ -185,7 +185,7 @@ export default async function AdminPage() {
               {(honTrophies ?? []).map((t) => <option key={t.key} value={t.key}>{t.emoji} {t.label}</option>)}
             </select>
           </div>
-          <div className="grid grid-cols-[1fr_6.5rem] gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
             <div className="min-w-0">
               <label className="label" htmlFor="hon-player">Jugador</label>
               <select id="hon-player" name="player" required defaultValue="" className="input">
@@ -208,11 +208,11 @@ export default async function AdminPage() {
           <ul className="flex flex-col">
             {honGranted.map((h) => (
               <li key={`${h.player_id}-${h.trophy_key}-${h.season}`} className="flex items-center justify-between gap-3 border-b border-line py-2 first:pt-0 last:border-0 last:pb-0">
-                <span className="min-w-0 text-sm">
+                <span className="min-w-0 flex-1 break-words text-sm">
                   {honTrophies?.find((t) => t.key === h.trophy_key)?.emoji} {ps.find((p) => p.id === h.player_id)?.display_name ?? "?"} · {h.season}
-                  <span className="block truncate text-xs text-muted">{h.reason}</span>
+                  <span className="block break-words text-xs text-muted">{h.reason}</span>
                 </span>
-                <ActionForm action={revokeHonorary.bind(null, h.player_id, h.trophy_key, h.season)}>
+                <ActionForm action={revokeHonorary.bind(null, h.player_id, h.trophy_key, h.season)} className="shrink-0">
                   <button className="btn-ghost btn-danger">Retirar</button>
                 </ActionForm>
               </li>

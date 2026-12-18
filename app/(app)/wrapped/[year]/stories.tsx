@@ -79,8 +79,8 @@ export function Stories({ w }: { w: Wrapped }) {
       <div className="mt-2 flex justify-end">
         <Link href="/clasificacion" className="min-h-11 content-center px-2 text-2xl" aria-label="Cerrar">×</Link>
       </div>
-      <section aria-live="polite" className="flex flex-1 select-none flex-col font-heading items-center justify-center gap-2 text-center">
-        {c.body}
+      <section aria-live="polite" className="flex min-h-0 flex-1 select-none touch-pan-y overflow-y-auto font-heading text-center">
+        <div className="m-auto flex w-full min-w-0 flex-col items-center gap-2 break-words py-2">{c.body}</div>
       </section>
       <div className="sr-only focus-within:not-sr-only flex gap-2">
         <button type="button" onClick={() => go(-1)}>Anterior</button>

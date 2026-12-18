@@ -121,7 +121,7 @@ export function TrophyPages({ trophies }: { trophies: ProfileTrophy[] }) {
             aria-label="Páginas de trofeos"
           >
             {pages.map((items, pageIndex) => (
-              <ul key={`${filter}-${pageIndex}`} className="grid w-full shrink-0 snap-start grid-cols-2 gap-2 pr-1">
+              <ul key={`${filter}-${pageIndex}`} className="grid w-full shrink-0 snap-start grid-cols-[repeat(2,minmax(0,1fr))] gap-2 pr-1">
                 {items.map((t) => (
                   <li key={t.key} className={`card flex min-w-0 flex-col gap-1 ${t.unlocked_at ? "" : "opacity-50 grayscale"}`}>
                     <TrophyCard
@@ -176,10 +176,10 @@ export function TrophyPages({ trophies }: { trophies: ProfileTrophy[] }) {
             <BigTrophy key={selected.key} label={selected.label} anim={TROPHY_ANIM[selected.key] ?? "boing"}>
               <TrophyIcon k={selected.key} emoji={selected.emoji} className="h-28 w-28 shrink-0 text-7xl" />
             </BigTrophy>
-            <h2 id="trophy-detail-title" className="text-xl font-extrabold">{selected.label}</h2>
-            <div className="w-full rounded-xl bg-[var(--me-surface)] p-3">
+            <h2 id="trophy-detail-title" className="max-w-full break-words text-xl font-extrabold">{selected.label}</h2>
+            <div className="w-full min-w-0 rounded-xl bg-[var(--me-surface)] p-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">Lo que hiciste para ganarlo</p>
-              <p id="trophy-detail-reason" className="mt-1">{selected.descripcion}</p>
+              <p id="trophy-detail-reason" className="mt-1 break-words">{selected.descripcion}</p>
             </div>
             <p className="text-sm text-muted">
               Conseguido el {new Date(selected.unlocked_at!).toLocaleDateString("es-ES", {

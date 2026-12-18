@@ -63,7 +63,7 @@ export default async function PartidosPage() {
       {s.pj > 0 && (
         <section className="card">
           <h2 className="mb-2 font-semibold">Temporada</h2>
-          <div className="grid grid-cols-6 gap-1 text-center text-sm">
+          <div className="grid grid-cols-6 gap-1 text-center text-xs min-[380px]:text-sm">
             {([["PJ", s.pj], ["G", s.g], ["E", s.e], ["P", s.p], ["GF", s.gf], ["GC", s.gc]] as const).map(([k, v]) => (
               <div key={k}><p className="text-muted">{k}</p><p className="font-mono text-lg font-bold">{v}</p></div>
             ))}
@@ -97,9 +97,10 @@ export default async function PartidosPage() {
                   <span className="shrink-0 whitespace-nowrap"><ResultChip m={m} /></span>
                 </Link>
                 {hasSummary.has(m.id) && (
+                  <div className="mt-3 flex items-stretch border-t border-line pt-3 text-sm font-semibold text-accent">
                   <Link
                     href={`/partidos/${m.id}/resumen`}
-                    className="mt-3 flex min-h-11 items-center gap-2 border-t border-line pt-3 text-sm font-semibold text-accent"
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2"
                   >
                     <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={20} height={20}>
                       <rect x="5" y="4" width="14" height="17" rx="2" />
@@ -109,6 +110,13 @@ export default async function PartidosPage() {
                     <span className="flex-1">Resumen del partido</span>
                     <span aria-hidden className="text-lg leading-none">›</span>
                   </Link>
+                  <Link
+                    href={`/partidos/${m.id}/wrapped`}
+                    className="ml-3 flex min-h-11 shrink-0 items-center gap-1 border-l border-line pl-3"
+                  >
+                    <span aria-hidden>✨</span> Wrapped
+                  </Link>
+                  </div>
                 )}
               </li>
                   ))}

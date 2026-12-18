@@ -28,7 +28,7 @@ export default function ValueChart({ points }: { points: ChartPoint[] }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={alt} className="h-40 w-full">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={alt} className="h-auto w-full">
         <defs>
           <linearGradient id="vc-area" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--me-brand)" stopOpacity="0.35" />
@@ -58,12 +58,12 @@ export default function ValueChart({ points }: { points: ChartPoint[] }) {
         )}
       </svg>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => go(-1)} disabled={sel === 0} aria-label="Partido anterior" className="btn-ghost min-h-11 min-w-11 !px-0">‹</button>
-        <p className="flex-1 text-center text-sm" aria-live="polite">
+        <button type="button" onClick={() => go(-1)} disabled={sel === 0} aria-label="Partido anterior" className="btn-ghost min-h-11 min-w-11 shrink-0 !px-0">‹</button>
+        <p className="min-w-0 flex-1 break-words text-center text-sm" aria-live="polite">
           <span className="text-muted">{cur.label}</span> · <span className="font-mono font-semibold">{eur(cur.value)}</span>
           {cur.delta != null && <> · <span className={cur.delta > 0 ? "text-success" : cur.delta < 0 ? "text-danger" : "text-muted"}>{signed(cur.delta)}</span></>}
         </p>
-        <button type="button" onClick={() => go(1)} disabled={sel === points.length - 1} aria-label="Partido siguiente" className="btn-ghost min-h-11 min-w-11 !px-0">›</button>
+        <button type="button" onClick={() => go(1)} disabled={sel === points.length - 1} aria-label="Partido siguiente" className="btn-ghost min-h-11 min-w-11 shrink-0 !px-0">›</button>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import { ThemeToggle } from "../theme-toggle";
 import { HomeOnly } from "./home-only";
 import { InstallPrompt } from "./install-button";
 import { MusicToggle } from "./music-toggle";
+import { OtroDiaPopup } from "./otro-dia-popup";
 import { RajadaAlert } from "./rajada-alert";
 import { StandingsChip } from "./standings-chip";
 import { TrophyEnvelope } from "./trophy-envelope";
@@ -15,10 +16,10 @@ import { UpdateWatcher } from "./update-watcher";
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
-      <main className="page-in flex flex-1 flex-col gap-4 p-4 pb-24">
-        <header className="flex items-center justify-between">
-          <Link href="/" aria-label="Ir al inicio"><Brand size={24} /></Link>
-          <div className="ml-3 flex-1">
+      <main className="page-in flex flex-1 flex-col gap-4 p-4 pb-28">
+        <header className="flex items-center justify-between gap-x-2">
+          <Link href="/" aria-label="Ir al inicio" className="shrink-0"><Brand size={24} /></Link>
+          <div className="ml-1 min-w-0 flex-1">
             <HomeOnly>
               <Suspense fallback={null}>
                 <StandingsChip />
@@ -46,10 +47,13 @@ async function MemberTabBar() {
   const { count } = player.is_admin
     ? await supabase.from("match_signups").select("match_id", { count: "exact", head: true }).eq("status", "pending")
     : { count: 0 };
+  // Solo para el usuario "atrapasueños" (sin tildes ni eñe): vídeo de bienvenida en cada apertura.
+  const esAtrapasuenos = player.username.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().startsWith("atrapasue");
   return (
     <>
       <TabBar isAdmin={player.is_admin} pendingSignups={count ?? 0} />
       <RajadaAlert />
+      {esAtrapasuenos && <OtroDiaPopup />}
 
       <TrophyEnvelope />
     </>

@@ -16,7 +16,7 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
   locked: string[]; // en la alineación, asistió o DT: su ausencia se omite
 }) {
   const [text, setText] = useState("");
-  // Por nombre normalizado: jugador elegido (o IGNORE), recordar alias y motivo editado.
+  // Por nombre normalizado: jugador elegido (o IGNORE), alias (se recuerda salvo que se desmarque) y motivo editado.
   const [pick, setPick] = useState<Record<string, string>>({});
   const [remember, setRemember] = useState<Record<string, boolean>>({});
   const [reason, setReason] = useState<Record<string, Reason | "">>({});
@@ -52,7 +52,7 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
       out.push({ player_id: id, status: e.section === "in" ? "approved" : e.section === "out" ? "absent" : "noreply", reason: e.section === "out" ? (reason[e.norm] ?? e.reason) || null : null });
     }
     const al = saved
-      .filter((e) => e.status !== "ok" && remember[e.norm] && pick[e.norm] && pick[e.norm] !== IGNORE && e.norm.length <= 40)
+      .filter((e) => e.status !== "ok" && remember[e.norm] !== false && pick[e.norm] && pick[e.norm] !== IGNORE && e.norm.length <= 40)
       .map((e) => ({ alias: e.norm, player: pick[e.norm] }));
     return JSON.stringify({ entries: out, aliases: al });
   })();
@@ -79,8 +79,8 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
               ))}
             </select>
             <label className="flex items-center gap-1 text-xs">
-              <input type="checkbox" checked={!!remember[e.norm]} onChange={(ev) => setRemember({ ...remember, [e.norm]: ev.target.checked })} />
-              Recordar alias
+              <input type="checkbox" checked={remember[e.norm] !== false} onChange={(ev) => setRemember({ ...remember, [e.norm]: ev.target.checked })} />
+              Ligar este mote al jugador
             </label>
           </>
         )}

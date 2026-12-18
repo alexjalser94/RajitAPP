@@ -8,7 +8,7 @@ export default function InvitePage() {
   const { code } = useParams<{ code: string }>();
   return (
     <>
-      <div className="fixed right-3 top-3 z-10">
+      <div className="absolute right-3 top-3 z-10">
         <ThemeToggle compact />
       </div>
       <InviteForm code={code} />

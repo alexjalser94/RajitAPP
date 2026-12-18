@@ -1,0 +1,14 @@
+import { notFound } from "next/navigation";
+import { requireMember, signAvatars } from "@/lib/session";
+import { MatchStories, type MatchWrapped } from "./stories";
+
+export default async function MatchWrappedPage({ params }: PageProps<"/partidos/[id]/wrapped">) {
+  const { id } = await params;
+  const { supabase } = await requireMember();
+  const { data } = await supabase.rpc("match_wrapped", { p_match: id });
+  const w = data as MatchWrapped | null;
+  if (!w) notFound();
+  const urls = await signAvatars(supabase, w.players.map((p) => p.avatar_path));
+  const avatars = Object.fromEntries(w.players.map((p) => [p.player_id, urls[p.avatar_path ?? ""]]));
+  return <MatchStories id={id} w={w} avatars={avatars} />;
+}

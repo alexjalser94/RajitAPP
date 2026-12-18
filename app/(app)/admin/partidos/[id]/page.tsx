@@ -33,6 +33,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
   const lineup = ps.filter((p) => roles[p.id]);
   const assists = (asts ?? []) as Assist[];
   const played = lineup.filter((p) => roles[p.id] === "played");
+  const hasDefaultGk = played.some((p) => p.positions[0] === "POR");
   const soleGk = (att ?? []).filter((a) => a.goalkeeper).length === 1;
 
   return (
@@ -82,23 +83,30 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
 
       <Section icon="list" title="Asistencia" desc="Alineación e informes personales del partido">
         <ActionForm action={setAttendance.bind(null, id)} className="flex flex-col gap-2">
-          {ps.map((p) => (
-            <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2 last:border-0">
-              <label htmlFor={`r-${p.id}`} className="min-w-0 flex-1 truncate font-medium">{p.display_name}</label>
-              <select id={`r-${p.id}`} name={`role:${p.id}`} defaultValue={roles[p.id] ?? ""} className="input w-44">
-                <option value="">No vino</option>
-                <option value="played">Jugó</option>
-                <option value="injured_bench">Lesión/banquillo</option>
-              </select>
-              {/* Solo cuentan si "Jugó": el servidor los guarda en false en otro caso. */}
-              <label className="flex min-h-11 items-center gap-2 text-sm" title="Titular">
-                <input type="checkbox" name={`starter:${p.id}`} defaultChecked={lineupFlags[p.id]?.starter ?? false} />Titular
-              </label>
-              <label className="flex min-h-11 items-center gap-2 text-sm" title="Portero">
-                <input type="checkbox" name={`gk:${p.id}`} defaultChecked={lineupFlags[p.id]?.goalkeeper ?? false} />🧤 Portero
-              </label>
-            </div>
-          ))}
+          {ps.map((p) => {
+            const fl = lineupFlags[p.id];
+            const isGk = p.positions[0] === "POR";
+            return (
+              <div key={p.id} className="group/row flex flex-col gap-2 border-b border-line py-3 last:border-0">
+                <label htmlFor={`r-${p.id}`} className="min-w-0 break-words font-medium">{p.display_name}</label>
+                <select id={`r-${p.id}`} name={`role:${p.id}`} defaultValue={roles[p.id] ?? ""} className="input w-full">
+                  <option value="">No vino</option>
+                  <option value="played">Jugó</option>
+                  <option value="injured_bench">Lesión/banquillo</option>
+                </select>
+                {/* Titular ya no se edita aquí: se conserva el valor guardado. Solo cuentan si "Jugó" (la acción los pone a false en otro caso). */}
+                {fl?.starter && <input type="hidden" name={`starter:${p.id}`} value="on" />}
+                {/* Portero por defecto (favorita POR): siempre portero; si no hay ninguno, casilla manual en las filas "Jugó". */}
+                {hasDefaultGk ? (
+                  (isGk || fl?.goalkeeper) && <input type="hidden" name={`gk:${p.id}`} value="on" />
+                ) : (
+                  <label className="hidden min-h-11 items-center gap-2 text-sm group-has-[option[value=played]:checked]/row:flex" title="Portero">
+                    <input type="checkbox" name={`gk:${p.id}`} defaultChecked={fl?.goalkeeper ?? false} />🧤 Portero
+                  </label>
+                )}
+              </div>
+            );
+          })}
           <button className="btn w-full mt-2">Guardar asistencia</button>
         </ActionForm>
         {m.finished && m.published && !!lineup.length && (

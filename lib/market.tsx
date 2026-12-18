@@ -154,7 +154,7 @@ export async function MarketCard({ supabase, playerId, mv }: { supabase: Db; pla
       {!!moves.length && (
         <ul className="flex flex-col text-sm">
           {moves.map((m) => (
-            <li key={m.match_id} className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-2 border-b border-line py-1.5 last:border-0">
+            <li key={m.match_id} className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-line py-1.5 last:border-0">
               <span className="text-muted">{m.jornada ? `J${m.jornada}` : new Date(m.played_on).toLocaleDateString("es-ES")}</span>
               <span className="text-right">{Number(m.delta) ? <Delta d={m.delta} /> : <span className="text-xs text-muted">—</span>}</span>
               <span className="min-w-20 text-right font-mono">{fmtEur(Number(m.value_after))}</span>

@@ -70,7 +70,7 @@ export function MusicToggle() {
         aria-pressed={playing}
         aria-label={playing ? "Pausar La Samba del Rajador" : "Reproducir La Samba del Rajador"}
         title="La Samba del Rajador"
-        className={`ml-2 flex size-10 items-center justify-center rounded-full border ${
+        className={`ml-2 flex size-10 shrink-0 items-center justify-center rounded-full border ${
           playing ? "border-brand text-brand" : "border-line text-muted"
         }`}
       >

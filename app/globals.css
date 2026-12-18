@@ -76,10 +76,12 @@ body {
     align-items: center;
     justify-content: center;
     gap: var(--me-space-2);
-    padding: 0 var(--me-space-6);
+    max-width: 100%;
+    padding: 8px var(--me-space-6);
     border: 1px solid transparent;
     border-radius: var(--me-radius-sm);
-    font: 600 16px/1 var(--me-font-ui);
+    font: 600 16px/1.25 var(--me-font-ui);
+    overflow-wrap: anywhere;
     cursor: pointer;
     text-align: center;
     transition: background var(--me-duration-fast), color var(--me-duration-fast), border-color var(--me-duration-fast),
@@ -136,6 +138,7 @@ body {
   }
   .input {
     width: 100%;
+    min-width: 0;
     min-height: 44px;
     padding: 0 var(--me-space-4);
     background: var(--me-surface);
@@ -177,7 +180,10 @@ body {
     min-height: 44px;
     align-items: center;
     gap: var(--me-space-2);
-    padding: 0 var(--me-space-3);
+    min-width: 0;
+    max-width: 100%;
+    padding: 4px var(--me-space-3);
+    overflow-wrap: anywhere;
     background: transparent;
     color: var(--me-text);
     border: 1px solid var(--me-border);
@@ -205,7 +211,7 @@ body {
   /* Insignias en 2 columnas. */
   .chip-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--me-space-2);
   }
   .chip-grid .chip {
@@ -282,7 +288,8 @@ body {
     position: relative;
     display: flex;
     min-height: 56px;
-    flex: 1;
+    min-width: 0;
+    flex: 1 1 0;
     flex-direction: column;
     align-items: center;
     justify-content: center;
@@ -290,6 +297,13 @@ body {
     font: 500 14px/16px var(--me-font-ui);
     color: var(--me-text-muted);
     transition: color var(--me-duration-normal);
+  }
+  .tab > span:last-child {
+    max-width: 100%;
+    padding-inline: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .tab::before {
     content: "";
@@ -365,7 +379,8 @@ body {
     z-index: 20;
     margin-inline: auto;
     width: max-content;
-    max-width: 90%;
+    max-width: calc(100vw - 2rem);
+    overflow-wrap: anywhere;
     padding: 10px 16px;
     border-radius: var(--me-radius-pill);
     background: var(--me-text);

@@ -139,10 +139,10 @@ export default function MarketInfo({ label }: { label?: string }) {
             role="dialog"
             aria-modal="false"
             aria-label="Cómo se calcula el valor de mercado"
-            className="card absolute right-0 top-full z-50 mt-2 flex w-[min(calc(100vw-2.5rem),22rem)] flex-col gap-2 text-sm shadow-lg"
+            className="card absolute right-0 top-full z-50 mt-2 flex max-h-[70dvh] w-[min(calc(100vw-2.5rem),22rem)] flex-col gap-2 overflow-y-auto text-sm shadow-lg"
           >
             <p className="text-xs text-muted">Empiezas en 10 € · nunca baja de 0 € · solo cambia a quien juega el partido.</p>
-            <div role="tablist" aria-label="Criterios" className="flex gap-1 overflow-x-auto" onKeyDown={arrows}>
+            <div role="tablist" aria-label="Criterios" className="flex gap-1 overflow-x-auto pb-1" onKeyDown={arrows}>
               {TABS.map((t, i) => (
                 <button
                   key={t.id}
@@ -156,7 +156,7 @@ export default function MarketInfo({ label }: { label?: string }) {
                   aria-controls={`${id}-p`}
                   tabIndex={i === tab ? 0 : -1}
                   onClick={() => setTab(i)}
-                  className="chip min-h-10 flex-1 justify-center px-2 text-xs"
+                  className="chip min-h-10 shrink-0 flex-1 justify-center whitespace-nowrap px-2 text-xs"
                 >
                   {t.label}
                 </button>
@@ -167,7 +167,7 @@ export default function MarketInfo({ label }: { label?: string }) {
                 {cur.rows.map(([ico, k, v]) => (
                   <li key={k} className="flex items-center gap-2 border-b border-line py-1 last:border-0">
                     <span aria-hidden className="w-7 shrink-0 text-center text-xs">{ico}</span>
-                    <span className="min-w-0 flex-1">{k}</span>
+                    <span className="min-w-0 flex-1 break-words">{k}</span>
                     <span className={`shrink-0 font-mono font-semibold ${tone(v)}`}>{v} €</span>
                   </li>
                 ))}

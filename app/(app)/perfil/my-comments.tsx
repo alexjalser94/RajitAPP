@@ -36,7 +36,7 @@ export async function MyComments() {
               <TeamCrest name={m.opponent} size={36} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">vs {m.opponent}</p>
-                <p className="eyebrow text-muted">
+                <p className="eyebrow break-words text-muted">
                   {m.jornada ? `J${m.jornada} · ` : ""}{fmtDate(m.played_on)}
                 </p>
               </div>
@@ -46,7 +46,7 @@ export async function MyComments() {
             </div>
             <ul className="flex flex-col divide-y divide-line text-sm">
               {comments.map((c, i) => (
-                <li key={i} className="py-2 first:pt-0 last:pb-0">“{c}”</li>
+                <li key={i} className="break-words py-2 first:pt-0 last:pb-0">“{c}”</li>
               ))}
             </ul>
           </div>

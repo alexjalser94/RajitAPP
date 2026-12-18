@@ -129,7 +129,7 @@ export function ProfileLink() {
       href="/perfil"
       aria-label="Perfil"
       aria-current={active ? "page" : undefined}
-      className={`ml-2 flex size-10 items-center justify-center rounded-full border ${active ? "border-brand text-brand" : "border-line text-muted"}`}
+      className={`ml-2 flex size-10 shrink-0 items-center justify-center rounded-full border ${active ? "border-brand text-brand" : "border-line text-muted"}`}
     >
       <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={20} height={20}>{ICONS.user}</svg>
     </Link>

@@ -61,7 +61,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
         onClick={() => choose(next.value)}
         aria-label={`Tema: ${current.label}. Cambiar a ${next.label}`}
         title={`Tema: ${current.label}`}
-        className="flex size-10 items-center justify-center rounded-full border border-line text-muted"
+        className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line text-muted"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           {ICONS[mode]}

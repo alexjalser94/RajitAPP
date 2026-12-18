@@ -25,7 +25,7 @@ export async function Suggestions({ supabase }: { supabase: SupabaseClient }) {
               <p className="text-xs text-muted">
                 {s.players?.display_name ?? "—"} · {new Date(s.created_at).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" })}
               </p>
-              <p className="mt-1 whitespace-pre-wrap text-sm">{s.body}</p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm">{s.body}</p>
               <ActionForm action={setSuggestionDone.bind(null, s.id, !s.done)}>
                 <button className="btn-ghost mt-2 min-h-11 text-sm">{s.done ? "Reabrir" : "Marcar como leída"}</button>
               </ActionForm>

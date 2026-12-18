@@ -111,7 +111,7 @@ export function ProfileForm(props: {
 
   return (
     <form onSubmit={onSubmit} className={`flex flex-col gap-4 ${complete ? "" : "card"}`}>
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-3">
         <label className="relative block size-24 shrink-0 cursor-pointer rounded-full focus-within:shadow-[var(--me-focus)]" aria-label="Cambiar foto" title="Cambiar foto">
           <Avatar url={preview} name={name || "?"} size={96} />
           <span aria-hidden="true" className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full border border-line bg-[var(--me-brand)] text-[var(--me-on-brand)]">
@@ -123,8 +123,8 @@ export function ProfileForm(props: {
           <input type="file" accept="image/*" onChange={onFile} className="sr-only" />
         </label>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[7rem] flex-1">
               <label htmlFor="name" className="label">Nombre</label>
               <input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} className="input" />
             </div>
@@ -135,9 +135,9 @@ export function ProfileForm(props: {
       <fieldset>
         <legend className="label">Posición favorita</legend>
         <p className="mb-1.5 text-xs text-muted">La que más sueles jugar</p>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-1.5">
           {POSITIONS.map((p) => (
-            <button key={p} type="button" className="chip !min-h-10 justify-center !px-1 !text-[13px]" aria-pressed={position === p} onClick={() => setPosition(p)}>
+            <button key={p} type="button" className="chip !min-h-10 justify-center text-center !px-1 !text-[13px]" aria-pressed={position === p} onClick={() => setPosition(p)}>
               {positionLabel(p)}
             </button>
           ))}

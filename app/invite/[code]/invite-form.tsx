@@ -47,7 +47,7 @@ export function InviteForm({ code }: { code: string }) {
   }
 
   return (
-    <main className="flex flex-1 flex-col justify-center gap-6 p-6">
+    <main className="flex flex-1 flex-col justify-center gap-6 p-6 pt-16">
       <h1>Únete al equipo</h1>
       <form onSubmit={onSubmit} className="card flex flex-col gap-4">
         <div>

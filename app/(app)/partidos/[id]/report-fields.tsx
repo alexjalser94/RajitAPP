@@ -23,7 +23,7 @@ function Stepper({ id, name, label, min = 0, max, value, onChange, defaultValue 
   const n = Math.min(max, Math.max(min, Number(cur) || 0));
   const set = (v: number) => { const s = String(Math.min(max, Math.max(min, v))); setOwn(s); onChange?.(s); };
   return (
-    <div className="flex items-center gap-0.5" role="group" aria-label={label}>
+    <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={label}>
       <button type="button" className={BTN} disabled={disabled || n <= min} aria-label={`Disminuir ${label.toLowerCase()}`} onClick={() => set(n - 1)}>−</button>
       <input id={id} name={name} type="number" inputMode="numeric" min={min} max={max} value={cur} disabled={disabled}
         onChange={(e) => { setOwn(e.currentTarget.value); onChange?.(e.currentTarget.value); }}
@@ -47,7 +47,7 @@ function Section({ icon, title, hint, children }: { icon: string; title: string;
 function Row({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <label htmlFor={id} className="text-sm leading-tight">{label}</label>
+      <label htmlFor={id} className="min-w-0 flex-1 break-words text-sm leading-tight">{label}</label>
       {children}
     </div>
   );
@@ -74,10 +74,10 @@ function GoalFields({ r, idPrefix, onTotal }: { r?: MatchReport; idPrefix: strin
 
   return (
     <div className="flex w-full flex-col gap-1.5">
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+      <div className="flex flex-col gap-1">
         {GOAL_FIELDS.map(([key, label, max]) => (
-          <div key={key} className="flex items-center justify-between gap-1">
-            <label htmlFor={`${idPrefix}-${key}`} className="text-sm leading-tight">{label.replace("Gol de ", "").replace("Gol ", "")}</label>
+          <div key={key} className="flex items-center justify-between gap-2">
+            <label htmlFor={`${idPrefix}-${key}`} className="min-w-0 flex-1 break-words text-sm leading-tight">{label.replace("Gol de ", "").replace("Gol ", "")}</label>
             <Stepper id={`${idPrefix}-${key}`} name={key} label={label} max={max} value={values[key]}
               onChange={(v) => { const next = { ...values, [key]: v }; setValues(next); onTotal(sum(next)); }} />
           </div>
@@ -104,7 +104,7 @@ function YellowCards({ initial, talk }: { initial: number; talk: number }) {
         <input name="yellow2" type="checkbox" className="sr-only" checked={n >= 2} onChange={() => setN(n >= 2 ? 1 : 2)} />🟨🟨
       </label>
       {t.slice(0, n).map((on, i) => (
-        <label key={i} className="chip min-h-9 justify-center" aria-label={`Motivo de la amarilla ${i + 1}`}>
+        <label key={i} className="chip min-h-9 max-w-full justify-center" aria-label={`Motivo de la amarilla ${i + 1}`}>
           <input name={`talk${i + 1}`} type="checkbox" className="sr-only" checked={on}
             onChange={() => setT(t.map((v, j) => (j === i ? !v : v)))} />
           🟨{i + 1}: {on ? "🗣️ Hablar" : "🦵 Patada u otro"}
@@ -155,8 +155,8 @@ export function ReportFields({ r, played, idPrefix, goalkeeper = false, conceded
           )}
           <div hidden={goals <= 0 && !saved}>
             <details open={saved || undefined} className="group rounded-lg border border-line">
-              <summary className="flex h-10 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold">
-                <span><span aria-hidden>🎯</span> Penaltis y asistencias</span>
+              <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold">
+                <span className="min-w-0 break-words"><span aria-hidden>🎯</span> Penaltis y asistencias</span>
                 <span aria-hidden className="transition-transform group-open:rotate-180">⌄</span>
               </summary>
               <div className="flex flex-col gap-2 px-3 pb-2">
@@ -194,7 +194,7 @@ export function ReportFields({ r, played, idPrefix, goalkeeper = false, conceded
             <input name="red" type="checkbox" className="sr-only" defaultChecked={r?.red_card ?? false} />🟥
           </label>
           {/* Solo cuenta con la roja marcada: sin roja el servidor guarda null. */}
-          <select name="red_reason" aria-label="Motivo de la roja" defaultValue={r?.red_reason ?? ""} className="input min-h-9 w-auto">
+          <select name="red_reason" aria-label="Motivo de la roja" defaultValue={r?.red_reason ?? ""} className="input min-h-9 w-auto max-w-full">
             <option value="">Motivo de la roja</option>
             <option value="hablar">Hablar</option>
             <option value="patada">Patada</option>
