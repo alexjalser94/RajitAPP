@@ -18,6 +18,9 @@ const MARKS = [
   [10, "Balón de Oro"],
 ] as const;
 
+const tierOf = (score: number) => [...MARKS].reverse().find(([v]) => score >= v)?.[1] ?? MARKS[0][1];
+const sectionTitle = "text-base font-bold";
+
 function RatingStep({
   target,
   isCoach,
@@ -41,14 +44,14 @@ function RatingStep({
   const [comment, setComment] = useState(initial?.comment ?? "");
 
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex items-center gap-3">
-        <Avatar url={target.avatarUrl} name={target.name} size={56} square />
+    <div className="flex flex-col gap-4">
+      <header className="card flex items-center gap-3 !py-3">
+        <Avatar url={target.avatarUrl} name={target.name} size={48} square />
         <div className="min-w-0">
-          <h2 className="truncate text-xl font-bold">
+          <h2 className="truncate text-lg font-bold leading-tight">
             {target.name} {isCoach && <span className="text-sm text-muted">(DT)</span>}
           </h2>
-          <p className="eyebrow text-muted">
+          <p className="mt-0.5 truncate text-xs text-muted">
             {isCoach ? "DT" : positionsText(target.positions)}
             {voterName && <> • Votando como <span className="text-accent">{voterName}</span></>}
           </p>
@@ -56,9 +59,12 @@ function RatingStep({
       </header>
 
       <section className="card">
-        <div className="mb-2 flex items-baseline justify-between">
-          <label htmlFor="score" className="font-semibold">Puntuación del partido</label>
-          <output htmlFor="score" className="text-4xl font-extrabold text-accent">{score.toFixed(1)}</output>
+        <div className="mb-1 flex items-end justify-between gap-3">
+          <label htmlFor="score" className={sectionTitle}>Puntuación del partido</label>
+          <div className="text-right">
+            <output htmlFor="score" className="block text-4xl font-extrabold leading-none text-accent">{score.toFixed(1)}</output>
+            <span className="text-xs font-semibold text-muted">{tierOf(score)}</span>
+          </div>
         </div>
         <input
           id="score"
@@ -70,29 +76,36 @@ function RatingStep({
           onChange={(e) => setScore(Number(e.target.value))}
           className="range"
         />
-        <div className="relative h-10 text-xs text-muted">
-          {MARKS.map(([v, l], i) => (
-            <span
-              key={v}
-              className={`absolute whitespace-nowrap ${i % 2 ? "top-5" : "top-0"}`}
-              style={{ left: `${((v + 2) / 12) * 100}%`, transform: `translateX(-${((v + 2) / 12) * 100}%)` }}
-            >
-              {v} {l}
-            </span>
-          ))}
+        <div aria-hidden className="relative h-10 text-[10px] leading-tight text-muted">
+          {MARKS.map(([v, l], i) => {
+            const pct = ((v + 2) / 12) * 100;
+            const edge = i === 0 ? "0%" : i === MARKS.length - 1 ? "-100%" : "-50%";
+            return (
+              <span
+                key={v}
+                className={`absolute top-0 flex w-14 flex-col ${i === 0 ? "items-start text-left" : i === MARKS.length - 1 ? "items-end text-right" : "items-center text-center"}`}
+                style={{ left: `${pct}%`, transform: `translateX(${edge})` }}
+              >
+                <span className="text-xs font-bold text-ink">{v}</span>
+                {l}
+              </span>
+            );
+          })}
         </div>
       </section>
 
       {!isCoach && (
         <section className="card">
-          <h3 className="mb-1 font-semibold">Chapas del partido (máx. 3)</h3>
-          <p className={`mb-3 text-xs ${sel.length >= 3 ? "text-accent font-semibold" : "text-muted"}`}>
-            {sel.length >= 3 ? "Máx. 3 chapas" : `${sel.length} de 3`}
-          </p>
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h3 className={sectionTitle}>Chapas del partido</h3>
+            <span className={`text-xs font-semibold ${sel.length >= 3 ? "text-accent" : "text-muted"}`}>
+              {sel.length >= 3 ? "Máx. 3 chapas" : `${sel.length} de 3`}
+            </span>
+          </div>
           {(["positive", "negative"] as const).map((kind) => {
             return (
-              <div key={kind} className="mb-3" role="group" aria-label={kind === "positive" ? "Positivas" : "Negativas"}>
-                <p className={`eyebrow mb-2 ${kind === "positive" ? "text-success" : "text-danger"}`}>
+              <div key={kind} className="mb-4 last:mb-0" role="group" aria-label={kind === "positive" ? "Positivas" : "Negativas"}>
+                <p className={`eyebrow mb-2 border-b border-[var(--me-border)] pb-1 ${kind === "positive" ? "text-success" : "text-danger"}`}>
                   {kind === "positive" ? "Positivas" : "Negativas (mala actuación)"}
                 </p>
                 <div className="chip-grid">
@@ -102,12 +115,14 @@ function RatingStep({
                     <button
                       key={b.key}
                       type="button"
-                      className="chip disabled:opacity-40"
+                      className="chip justify-start disabled:opacity-40"
                       aria-pressed={sel.includes(b.key)}
                       disabled={!sel.includes(b.key) && sel.length >= 3}
                       onClick={() => toggle(b.key)}
                     >
-                      <span aria-hidden>{b.emoji}</span> {b.label}
+                      <span aria-hidden>{b.emoji}</span>
+                      <span className="min-w-0 flex-1 text-left leading-tight">{b.label}</span>
+                      {sel.includes(b.key) && <span aria-hidden className="text-accent">✓</span>}
                     </button>
                   ))}
                 </div>
@@ -117,8 +132,8 @@ function RatingStep({
         </section>
       )}
 
-      <section>
-        <label htmlFor="comment" className="label">Comentario (opcional)</label>
+      <section className="card">
+        <label htmlFor="comment" className={`${sectionTitle} mb-2 block`}>Comentario (opcional)</label>
         <textarea
           id="comment"
           maxLength={280}
@@ -131,11 +146,11 @@ function RatingStep({
         <p className="text-right text-xs text-muted">{comment.length}/280</p>
       </section>
 
-      <div className="flex gap-2">
+      <div className="grid gap-2" style={{ gridTemplateColumns: onBack ? "1fr 2fr" : "1fr" }}>
         {onBack && <button type="button" onClick={onBack} className="btn-ghost">Atrás</button>}
         <button
           type="button"
-          className="btn flex-1"
+          className="btn"
           onClick={() =>
             onSave({
               target_id: target.id,
@@ -146,7 +161,7 @@ function RatingStep({
             })
           }
         >
-          Guardar puntuación y comentario
+          Guardar valoración
         </button>
       </div>
     </div>
@@ -182,9 +197,15 @@ export function VoteFlow({
   const keyOf = (t: Target, isCoach: boolean) => `${isCoach ? "c" : "p"}:${t.id}`;
   const done = targets.filter(({ t, isCoach }) => ratings[keyOf(t, isCoach)]).length;
   const progress = (
-    <p className="text-sm text-muted">
-      vs {opponent} · {done} de {targets.length} valorados
-    </p>
+    <div>
+      <p className="flex items-baseline justify-between text-sm text-muted">
+        <span className="min-w-0 truncate">vs {opponent}</span>
+        <span className="shrink-0 font-semibold">{done} de {targets.length} valorados</span>
+      </p>
+      <div role="progressbar" aria-label="Valoraciones completadas" aria-valuemin={0} aria-valuemax={targets.length} aria-valuenow={done} className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--me-border)]">
+        <div className="h-full rounded-full bg-[var(--me-brand)] transition-[width]" style={{ width: `${targets.length ? (done / targets.length) * 100 : 0}%` }} />
+      </div>
+    </div>
   );
   const edit = (i: number) => {
     setStep(i);
@@ -195,8 +216,8 @@ export function VoteFlow({
     return (
       <>
         {progress}
-        <h2 className="text-xl font-bold">¿A quién valoras?</h2>
-        <ul className="flex flex-col gap-2">
+        <h2 className="text-lg font-bold">¿A quién valoras?</h2>
+        <ul className="flex flex-col gap-3">
           {targets.map(({ t, isCoach }, i) => {
             const r = ratings[keyOf(t, isCoach)];
             return (
@@ -255,10 +276,10 @@ export function VoteFlow({
     return (
       <>
         {progress}
-        <h2 className="text-xl font-bold">Premios del partido</h2>
+        <h2 className="text-lg font-bold">Premios del partido</h2>
         {(Object.keys(AWARDS) as (keyof Awards)[]).map((k) => (
           <section key={k} className="card">
-            <h3 className="mb-2 font-semibold">{AWARDS[k]}</h3>
+            <h3 className={`mb-3 ${sectionTitle}`}>{AWARDS[k]}</h3>
             <div className="flex flex-wrap gap-2" role="group" aria-label={AWARDS[k]}>
               {players.map((p) => (
                 <button key={p.id} type="button" className="chip" aria-pressed={awards[k] === p.id} onClick={() => setAwards((s) => ({ ...s, [k]: p.id }))}>
@@ -270,7 +291,7 @@ export function VoteFlow({
         ))}
         <section className="card">
           <div className="mb-2 flex items-baseline justify-between">
-            <label htmlFor="rival" className="font-semibold">Valora al rival ({opponent}) · opcional</label>
+            <label htmlFor="rival" className={sectionTitle}>Valora al rival ({opponent}) · opcional</label>
             <output htmlFor="rival" className="text-2xl font-extrabold text-accent">{rival === null ? "—" : rival.toFixed(1)}</output>
           </div>
           <input
@@ -292,9 +313,9 @@ export function VoteFlow({
             No valorar
           </button>
         </section>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-[1fr_2fr] gap-2">
           <button type="button" onClick={() => { setStep(0); setInList(true); }} className="btn-ghost">Atrás</button>
-          <button type="button" className="btn flex-1" disabled={!awardsDone} onClick={() => setStep(step + 1)}>
+          <button type="button" className="btn" disabled={!awardsDone} onClick={() => setStep(step + 1)}>
             {awardsDone ? "Continuar" : `Falta elegir: ${missingAwards.join(", ")}`}
           </button>
         </div>
@@ -307,13 +328,13 @@ export function VoteFlow({
   return (
     <>
       {progress}
-      <h2 className="text-xl font-bold">Confirma tu voto</h2>
-      <ul className="card flex flex-col gap-2">
+      <h2 className="text-lg font-bold">Confirma tu voto</h2>
+      <ul className="card flex flex-col divide-y divide-[var(--me-border)]">
         {targets.map(({ t, isCoach }, i) => {
           const r = ratings[`${isCoach ? "c" : "p"}:${t.id}`];
           return (
             <li key={t.id + isCoach}>
-              <button type="button" onClick={() => edit(i)} className="flex min-h-11 w-full items-center justify-between text-left">
+              <button type="button" onClick={() => edit(i)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
                 <span>
                   {t.name} {isCoach && "(DT)"} {r.badges.map(badge).join(" ")}
                 </span>
@@ -323,7 +344,7 @@ export function VoteFlow({
           );
         })}
       </ul>
-      <ul className="card flex flex-col gap-1 text-sm">
+      <ul className="card flex flex-col gap-2 text-sm">
         {(Object.keys(AWARDS) as (keyof Awards)[]).map((k) => (
           <li key={k}>
             {AWARDS[k]}: <strong>{name(awards[k])}</strong>
@@ -336,11 +357,11 @@ export function VoteFlow({
         </p>
       )}
       {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
-      <div className="flex gap-2">
+      <div className="grid grid-cols-[1fr_2fr] gap-2">
         <button type="button" onClick={() => setStep(step - 1)} className="btn-ghost" disabled={pending}>Atrás</button>
         <button
           type="button"
-          className="btn flex-1"
+          className="btn"
           disabled={pending}
           onClick={() =>
             startTransition(async () => {

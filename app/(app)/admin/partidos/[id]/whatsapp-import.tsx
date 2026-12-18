@@ -61,7 +61,7 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
     const id = target(e);
     const skipped = e.section !== "in" && id && id !== IGNORE && lockedSet.has(id);
     return (
-      <li key={`${e.section}-${i}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-2 text-sm">
+      <li key={`${e.section}-${i}`} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-sunken p-3 text-sm">
         <span className="min-w-0 flex-1">
           {e.name}
           {e.note && <span className="ml-1 text-xs text-muted">({e.note})</span>}
@@ -105,15 +105,15 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
     const xs = entries.filter((e) => e.section === s);
     return !!xs.length && (
       <>
-        <h3 className="mt-2 font-semibold">{title} ({xs.length})</h3>
-        <ul className="flex flex-col gap-1">{xs.map(row)}</ul>
+        <h3 className="font-heading mt-2 text-sm font-semibold">{title} ({xs.length})</h3>
+        <ul className="flex flex-col gap-2">{xs.map(row)}</ul>
       </>
     );
   };
 
   return (
-    <ActionForm action={action} className="flex flex-col gap-2">
-      <label className="label" htmlFor="wa-text">Pega aquí el mensaje de WhatsApp</label>
+    <ActionForm action={action} className="flex flex-col gap-3">
+      <label className="label !mb-0" htmlFor="wa-text">Pega aquí el mensaje de WhatsApp</label>
       <textarea id="wa-text" value={text} onChange={(e) => setText(e.target.value)} rows={6} maxLength={5000} className="input" />
       {(h.day || h.time || h.opponent || h.venue) && (
         <p className="text-xs text-muted">
@@ -122,7 +122,7 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
         </p>
       )}
       {!!warnings.length && (
-        <ul className="flex flex-col gap-1 text-xs text-danger">{warnings.map((w, i) => <li key={i}>⚠️ {w}</li>)}</ul>
+        <ul className="flex flex-col gap-1 rounded-xl bg-danger-bg p-3 text-xs text-danger">{warnings.map((w, i) => <li key={i}>⚠️ {w}</li>)}</ul>
       )}
       {list("in", "✅ Apuntados")}
       {list("out", "❌ No pueden")}
@@ -130,7 +130,7 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
       {entries.some((e) => e.section === "noreply") && <p className="text-xs text-muted">Quien luego juegue se corrige confirmando su asistencia.</p>}
       <input type="hidden" name="payload" value={payload} />
       {!!text.trim() && (
-        <button className="btn" disabled={!saved.length || pending > 0}>
+        <button className="btn w-full" disabled={!saved.length || pending > 0}>
           {pending > 0 ? `Resuelve ${pending} nombre${pending > 1 ? "s" : ""}` : "Aplicar convocatoria"}
         </button>
       )}

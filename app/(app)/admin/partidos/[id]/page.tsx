@@ -6,6 +6,7 @@ import { ActionForm } from "../../../../ui";
 import { ReportFields } from "../../../partidos/[id]/report-fields";
 import { addSignup, applyWhatsapp, reviewBicycleGoals, saveReportAdmin, setAttendance, setVoting, updateMatch } from "../../actions";
 import { WhatsappImport } from "./whatsapp-import";
+import { Section } from "../../admin-ui";
 
 export default async function AdminMatchPage({ params }: PageProps<"/admin/partidos/[id]">) {
   const { id } = await params;
@@ -36,14 +37,14 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
 
   return (
     <>
-      <Link href="/admin" className="inline-flex min-h-11 items-center text-sm text-muted">← Admin</Link>
-      <h1 className="text-xl font-bold">{fmtDate(m.played_on)} · vs {m.opponent}</h1>
+      <Link href="/admin" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted transition-colors hover:text-ink">← Admin</Link>
+      <h1 className="text-2xl">{fmtDate(m.played_on)} · vs {m.opponent}</h1>
       <p className="text-sm text-muted">
         {votingMessage(m, votingStatus(m))}
       </p>
       {!m.kickoff && <p className="text-sm text-muted">Indica la hora de inicio en Datos para habilitar la votación.</p>}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-3">
         <ActionForm action={setVoting.bind(null, id, m.published ? "unpublish" : "publish")}>
           <button className="btn w-full">{m.published ? "Despublicar" : "Publicar"}</button>
         </ActionForm>
@@ -52,19 +53,18 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
         </ActionForm>
       </div>
 
-      <section className="card">
-        <h2 className="mb-3 font-semibold">Datos</h2>
+      <Section icon="calendar" title="Datos" desc="Rival, hora, marcador y DT">
         <ActionForm action={updateMatch.bind(null, id)} className="flex flex-col gap-3">
           <label className="label" htmlFor="opponent">Rival</label>
           <input id="opponent" name="opponent" required defaultValue={m.opponent} className="input" />
           <label className="label" htmlFor="kickoff">Hora de inicio (Madrid)</label>
           <input id="kickoff" name="kickoff" type="time" step={1} defaultValue={m.kickoff ?? ""} className="input" />
-          <div className="flex gap-2">
-            <div className="flex-1">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
               <label className="label" htmlFor="goals_for">A favor</label>
               <input id="goals_for" name="goals_for" type="number" min={0} max={99} defaultValue={m.goals_for} className="input" />
             </div>
-            <div className="flex-1">
+            <div>
               <label className="label" htmlFor="goals_against">En contra</label>
               <input id="goals_against" name="goals_against" type="number" min={0} max={99} defaultValue={m.goals_against} className="input" />
             </div>
@@ -76,53 +76,52 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
               <option key={p.id} value={p.id}>{p.display_name}</option>
             ))}
           </select>
-          <button className="btn-ghost">Guardar datos</button>
+          <button className="btn w-full">Guardar datos</button>
         </ActionForm>
-      </section>
+      </Section>
 
-      <section className="card">
-        <h2 className="mb-3 font-semibold">Asistencia</h2>
+      <Section icon="list" title="Asistencia" desc="Alineación e informes del partido">
         <ActionForm action={setAttendance.bind(null, id)} className="flex flex-col gap-2">
           {ps.map((p) => (
-            <div key={p.id} className="flex items-center justify-between gap-2">
-              <label htmlFor={`r-${p.id}`} className="flex-1">{p.display_name}</label>
-              <select id={`r-${p.id}`} name={`role:${p.id}`} defaultValue={roles[p.id] ?? ""} className="input w-40">
+            <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2 last:border-0">
+              <label htmlFor={`r-${p.id}`} className="min-w-0 flex-1 truncate font-medium">{p.display_name}</label>
+              <select id={`r-${p.id}`} name={`role:${p.id}`} defaultValue={roles[p.id] ?? ""} className="input w-44">
                 <option value="">No vino</option>
                 <option value="played">Jugó</option>
                 <option value="injured_bench">Lesión/banquillo</option>
               </select>
               {/* Solo cuentan si "Jugó": el servidor los guarda en false en otro caso. */}
-              <label className="flex items-center gap-1 text-xs" title="Titular">
+              <label className="flex min-h-11 items-center gap-2 text-sm" title="Titular">
                 <input type="checkbox" name={`starter:${p.id}`} defaultChecked={lineupFlags[p.id]?.starter ?? false} />Titular
               </label>
-              <label className="flex items-center gap-1 text-xs" title="Portero">
+              <label className="flex min-h-11 items-center gap-2 text-sm" title="Portero">
                 <input type="checkbox" name={`gk:${p.id}`} defaultChecked={lineupFlags[p.id]?.goalkeeper ?? false} />🧤 Portero
               </label>
             </div>
           ))}
-          <button className="btn-ghost mt-2">Guardar asistencia</button>
+          <button className="btn w-full mt-2">Guardar asistencia</button>
         </ActionForm>
         {m.finished && m.published && !!lineup.length && (
           <>
-            <h3 className="mt-4 mb-2 font-semibold">Informes (goles y tarjetas)</h3>
+            <h3 className="font-heading font-semibold">Informes (goles y tarjetas)</h3>
             <ul className="flex flex-col gap-2">
               {lineup.map((p) => {
                 const r = reports[p.id];
                 return (
-                  <li key={p.id} className="rounded-xl border border-line p-3">
+                  <li key={p.id} className="rounded-xl border border-line bg-sunken p-3">
                     <ActionForm action={saveReportAdmin.bind(null, id, p.id)}>
                       <p className="mb-2 font-medium">{p.display_name}</p>
                       <ReportFields r={r} played={roles[p.id] === "played"} idPrefix={`rep-${p.id}`}
                         goalkeeper={!!lineupFlags[p.id]?.goalkeeper} concededDefault={soleGk ? m.goals_against : 0}
                         mates={played.filter((q) => q.id !== p.id).map((q) => ({ id: q.id, name: q.display_name }))}
                         given={Object.fromEntries(assists.filter((a) => a.assister_id === p.id).map((a) => [a.scorer_id, a.n]))} />
-                      <button className="btn-ghost mt-2">Guardar</button>
+                      <button className="btn-ghost mt-3 w-full">Guardar informe</button>
                     </ActionForm>
                     {!!r?.bicycle_pending && (
                       <ActionForm action={reviewBicycleGoals.bind(null, id, p.id, r.bicycle_revision)} className="mt-3 border-t border-line pt-3">
                         <p className="mb-2 text-sm">Chilenas pendientes: {r.bicycle_pending}</p>
                         <div className="flex flex-wrap gap-2">
-                          <button type="submit" name="decision" value="approve" className="btn-ghost">Aprobar chilena</button>
+                          <button type="submit" name="decision" value="approve" className="btn">Aprobar chilena</button>
                           <button type="submit" name="decision" value="reject" className="btn-ghost">Clasificar como gol normal</button>
                         </div>
                       </ActionForm>
@@ -134,16 +133,14 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
             <GoalsBalance reports={Object.values(reports)} goalsFor={m.goals_for} />
           </>
         )}
-      </section>
+      </Section>
 
-      <section className="card">
-        <h2 className="mb-3 font-semibold">Convocatoria desde WhatsApp</h2>
+      <Section fold icon="chat" title="Convocatoria desde WhatsApp" desc="Pega el mensaje del grupo">
         <WhatsappImport action={applyWhatsapp.bind(null, id)} players={ps} aliases={aliases ?? []}
           playedOn={m.played_on} opponent={m.opponent} locked={locked} />
-      </section>
+      </Section>
 
-      <section className="card">
-        <h2 className="mb-3 font-semibold">Añadir a la convocatoria</h2>
+      <Section fold icon="plus" title="Añadir a la convocatoria" desc="Inscribir a un jugador a mano">
         <ActionForm action={addSignup.bind(null, id)} className="flex flex-col gap-2">
           <label className="label" htmlFor="add-player">Jugador</label>
           <select id="add-player" name="player" required defaultValue="" className="input">
@@ -154,9 +151,9 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
           <select id="add-role" name="signup_role" defaultValue="player" className="input">
             {Object.entries(SIGNUP_ROLES).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
           </select>
-          <button className="btn">Añadir</button>
+          <button className="btn w-full">Añadir</button>
         </ActionForm>
-      </section>
+      </Section>
     </>
   );
 }

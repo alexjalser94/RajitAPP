@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ActionForm } from "../../ui";
 import { setSuggestionDone } from "./actions";
+import { Count, Section } from "./admin-ui";
 
 type S = { id: string; body: string; created_at: string; done: boolean; players: { display_name: string } | null };
 
@@ -16,12 +17,11 @@ export async function Suggestions({ supabase }: { supabase: SupabaseClient }) {
   const open = items.filter((s) => !s.done).length;
 
   return (
-    <section className="card">
-      <h2 className="mb-2 font-semibold">Buzón de sugerencias {open > 0 && <span className="text-sm text-accent">({open} nuevas)</span>}</h2>
+    <Section fold icon="chat" title="Buzón de sugerencias" desc="Ideas del equipo" open={open > 0} badge={open > 0 && <Count n={open} />}>
       {items.length ? (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col">
           {items.map((s) => (
-            <li key={s.id} className={`border-b border-line pb-3 last:border-0 ${s.done ? "opacity-60" : ""}`}>
+            <li key={s.id} className={`border-b border-line py-3 first:pt-0 last:border-0 last:pb-0 ${s.done ? "opacity-60" : ""}`}>
               <p className="text-xs text-muted">
                 {s.players?.display_name ?? "—"} · {new Date(s.created_at).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" })}
               </p>
@@ -35,6 +35,6 @@ export async function Suggestions({ supabase }: { supabase: SupabaseClient }) {
       ) : (
         <p className="text-sm text-muted">Aún no hay sugerencias.</p>
       )}
-    </section>
+    </Section>
   );
 }

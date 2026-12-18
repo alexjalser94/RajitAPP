@@ -1,4 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
+import MarketInfo from "@/app/(app)/clasificacion/market-info";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -116,17 +117,17 @@ export async function marketValues(supabase: Db) {
 }
 
 // Tarjeta "Valor de mercado" del perfil (propio o ajeno).
-export async function MarketCard({ supabase, playerId, mv }: { supabase: Db; playerId: string; mv?: MarketValue }) {
+export async function MarketCard({ supabase, playerId, mv, info = false }: { supabase: Db; playerId: string; mv?: MarketValue; info?: boolean }) {
   const { data } = await supabase.rpc("market_value_history", { p_player: playerId });
   const moves = ((data ?? []) as MarketMove[]).slice(0, 8);
   const value = Number(mv?.value ?? moves[0]?.value_after ?? 10);
   const status = mv?.status ?? marketStatus(value);
   const eq = marketEquivalence(value);
   return (
-    <section className="card">
-      <h2 className="font-semibold">Valor de mercado</h2>
-      <div className="mt-2 flex items-center gap-3">
-        <StatusIcon status={status} />
+    <section className="card flex flex-col gap-4">
+      <h2>Valor de mercado</h2>
+      <div className="flex items-center gap-3">
+        <StatusIcon status={status} size={48} />
         <div className="min-w-0">
           <p className="font-mono text-2xl font-extrabold">{fmtEur(value)}</p>
           {mv && (
@@ -137,18 +138,19 @@ export async function MarketCard({ supabase, playerId, mv }: { supabase: Db; pla
           <p className="text-sm text-muted">{status}</p>
         </div>
       </div>
-      {eq && <p className="mt-2 text-sm italic">Vales lo mismo que… {eq}</p>}
+      {eq && <p className="text-sm italic">Vales lo mismo que… {eq}</p>}
       {!!moves.length && (
-        <ul className="mt-2 flex flex-col gap-1 text-sm">
+        <ul className="flex flex-col text-sm">
           {moves.map((m) => (
-            <li key={m.match_id} className="flex justify-between gap-2">
+            <li key={m.match_id} className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-2 border-b border-line py-1.5 last:border-0">
               <span className="text-muted">{m.jornada ? `J${m.jornada}` : new Date(m.played_on).toLocaleDateString("es-ES")}</span>
-              <Delta d={m.delta} />
-              <span className="font-mono">{fmtEur(Number(m.value_after))}</span>
+              <span className="text-right">{Number(m.delta) ? <Delta d={m.delta} /> : <span className="text-xs text-muted">—</span>}</span>
+              <span className="min-w-20 text-right font-mono">{fmtEur(Number(m.value_after))}</span>
             </li>
           ))}
         </ul>
       )}
+      {info && <MarketInfo embedded />}
     </section>
   );
 }

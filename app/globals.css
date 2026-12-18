@@ -105,6 +105,26 @@ body {
   .btn-ghost:hover {
     background: var(--me-surface-hover);
   }
+  /* Acción destructiva discreta: secundario con tinte de peligro. */
+  .btn-danger {
+    color: var(--me-critical-source);
+    border-color: color-mix(in srgb, var(--me-critical-source) 45%, transparent);
+    background: transparent;
+  }
+  .btn-danger:hover {
+    background: var(--danger-bg);
+  }
+  /* Secciones plegables del admin: sin marcador nativo. */
+  .fold > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .fold[open] .fold-chev {
+    transform: rotate(180deg);
+  }
   .btn:disabled,
   .btn-ghost:disabled {
     background: var(--me-surface-hover);

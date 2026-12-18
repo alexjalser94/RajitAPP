@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { requireMember } from "@/lib/session";
 import { Brand, ProfileLink, TabBar } from "../ui";
@@ -15,7 +16,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <>
       <main className="page-in flex flex-1 flex-col gap-4 p-4 pb-24">
         <header className="flex items-center justify-between">
-          <Brand size={24} />
+          <Link href="/" aria-label="Ir al inicio"><Brand size={24} /></Link>
           <div className="ml-3 flex-1">
             <HomeOnly>
               <Suspense fallback={null}>

@@ -20,8 +20,10 @@ export default async function PerfilPage() {
   ]);
   return (
     <>
-      <h1>Mi perfil</h1>
-      <p className="text-sm text-muted">Usuario: @{player.username}</p>
+      <header>
+        <h1>Mi perfil</h1>
+        <p className="text-sm text-muted">Usuario: @{player.username}</p>
+      </header>
       <ProfileForm
         mode="edit"
         userId={user.id}
@@ -31,7 +33,7 @@ export default async function PerfilPage() {
         avatarPath={player.avatar_path}
         avatarUrl={urls[player.avatar_path ?? ""]}
       />
-      <MarketCard supabase={supabase} playerId={player.id} mv={market[player.id]} />
+      <MarketCard supabase={supabase} playerId={player.id} mv={market[player.id]} info />
       <TrophyPages trophies={(trophies ?? []) as ProfileTrophy[]} />
       <Suspense fallback={null}>
         <MyComments />

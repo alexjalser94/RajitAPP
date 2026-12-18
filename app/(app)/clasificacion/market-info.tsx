@@ -50,9 +50,10 @@ function Rows({ rows }: { rows: [string, string][] }) {
   );
 }
 
-export default function MarketInfo() {
+// embedded: dentro de otra tarjeta (sin borde ni fondo propios).
+export default function MarketInfo({ embedded = false }: { embedded?: boolean }) {
   return (
-    <details className="card rounded-[var(--me-radius)] text-sm">
+    <details className={embedded ? "border-t border-line pt-1 text-sm" : "card rounded-[var(--me-radius)] text-sm"}>
       <summary className="min-h-11 cursor-pointer font-semibold">ℹ️ Cómo se calcula</summary>
       <div className="flex flex-col gap-3 pt-2">
         <p className="text-muted">Todos empiezan en 10 € y el valor nunca baja de 0 €. Solo cambia a quien juega el partido; sin nota visible, la media cuenta 0 €.</p>

@@ -6,6 +6,7 @@ import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
 import { SIGNUP_ROLES, fmtDate, monthKey, todayMadrid, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm } from "../../ui";
+import { Avatar, Count, Section } from "./admin-ui";
 import { confirmAttendance, createInvite, grantHonorary, openMonthPoll, reviewSignup, revokeHonorary } from "./actions";
 
 type Signup = {
@@ -39,45 +40,63 @@ export default async function AdminPage() {
 
   return (
     <>
-      <h1>Admin</h1>
+      <header className="flex flex-col gap-3">
+        <h1>Admin</h1>
+        <dl className="grid grid-cols-3 gap-2 text-center">
+          {[
+            { k: "Pendientes", v: pend.length, hot: pend.length > 0 },
+            { k: "Jugadores", v: ps.length, hot: false },
+            { k: "Invitaciones", v: invites?.length ?? 0, hot: false },
+          ].map((s) => (
+            <div key={s.k} className={`rounded-xl border px-2 py-3 ${s.hot ? "border-brand bg-[var(--brand-tint)]" : "border-line bg-raised"}`}>
+              <dd className="font-heading text-xl font-bold leading-none">{s.v}</dd>
+              <dt className="mt-1 text-xs text-muted">{s.k}</dt>
+            </div>
+          ))}
+        </dl>
+      </header>
 
       {!!pend.length && (
-        <section className="card">
-          <h2 className="mb-2 font-semibold">Pendientes</h2>
-          <ul className="flex flex-col gap-3">
+        <Section icon="inbox" title="Pendientes" desc="Solicitudes y asistencias por confirmar" badge={<Count n={pend.length} tone="danger" />}>
+          <ul className="flex flex-col">
             {pend.map((s) => (
-              <li key={`${s.match_id}:${s.player_id}`} className="border-b border-line pb-3 last:border-0">
-                <p className="text-sm">
-                  {s.status === "pending"
-                    ? `${s.players?.display_name} se apunta como ${SIGNUP_ROLES[s.signup_role]}`
-                    : `¿Acudió ${s.players?.display_name} como ${SIGNUP_ROLES[s.signup_role]}?`}
-                  <span className="text-muted"> · {s.matches && `${fmtDate(s.matches.played_on)} vs ${s.matches.opponent}`}</span>
-                </p>
-                {s.signup_role === "coach" && s.status === "approved" && (
-                  <p className="mt-1 text-xs text-muted">Confirma el DT antes de publicar la votación.</p>
-                )}
-                <div className="mt-2 flex flex-wrap gap-2">
+              <li key={`${s.match_id}:${s.player_id}`} className="border-b border-line py-3 first:pt-0 last:border-0 last:pb-0">
+                <div className="flex items-start gap-3">
+                  <Avatar name={s.players?.display_name ?? "?"} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm">
+                      {s.status === "pending"
+                        ? `${s.players?.display_name} se apunta como ${SIGNUP_ROLES[s.signup_role]}`
+                        : `¿Acudió ${s.players?.display_name} como ${SIGNUP_ROLES[s.signup_role]}?`}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">{s.matches && `${fmtDate(s.matches.played_on)} vs ${s.matches.opponent}`}</p>
+                    {s.signup_role === "coach" && s.status === "approved" && (
+                      <p className="mt-1 text-xs text-muted">Confirma el DT antes de publicar la votación.</p>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
                   {s.status === "pending" ? (
                     <>
-                      <ActionForm action={reviewSignup.bind(null, s.match_id, s.player_id, true)}>
-                        <button className="btn">Aprobar</button>
+                      <ActionForm action={reviewSignup.bind(null, s.match_id, s.player_id, true)} className="min-w-28 flex-1">
+                        <button className="btn w-full">Aprobar</button>
                       </ActionForm>
-                      <ActionForm action={reviewSignup.bind(null, s.match_id, s.player_id, false)}>
-                        <button className="btn-ghost">Rechazar</button>
+                      <ActionForm action={reviewSignup.bind(null, s.match_id, s.player_id, false)} className="min-w-28 flex-1">
+                        <button className="btn-ghost btn-danger w-full">Rechazar</button>
                       </ActionForm>
                     </>
                   ) : (
                     <>
-                      <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "played")}>
-                        <button className="btn">{s.signup_role === "coach" ? "Confirmar DT" : s.signup_role === "spectator" ? "Asistió" : "Jugó"}</button>
+                      <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "played")} className="min-w-28 flex-1">
+                        <button className="btn w-full">{s.signup_role === "coach" ? "Confirmar DT" : s.signup_role === "spectator" ? "Asistió" : "Jugó"}</button>
                       </ActionForm>
                       {s.signup_role === "player" && (
-                        <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "injured_bench")}>
-                          <button className="btn-ghost">Lesionado/banquillo</button>
+                        <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "injured_bench")} className="min-w-28 flex-1">
+                          <button className="btn-ghost w-full">Lesionado/banquillo</button>
                         </ActionForm>
                       )}
-                      <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "absent")}>
-                        <button className="btn-ghost">No vino</button>
+                      <ActionForm action={confirmAttendance.bind(null, s.match_id, s.player_id, "absent")} className="min-w-28 flex-1">
+                        <button className="btn-ghost btn-danger w-full">No vino</button>
                       </ActionForm>
                     </>
                   )}
@@ -85,97 +104,118 @@ export default async function AdminPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
 
-      <section className="card">
-        <h2 className="mb-3 font-semibold">Jugador del mes</h2>
-        <ActionForm action={openMonthPoll} className="flex flex-col gap-3">
-          <label className="label" htmlFor="month">Mes</label>
-          <input id="month" name="month" type="month" required defaultValue={monthKey()} className="input" />
-          <label className="label" htmlFor="month-hours">Votación abierta (horas desde ahora)</label>
-          <input id="month-hours" name="hours" type="number" min={1} max={720} defaultValue={72} className="input" />
-          <button className="btn-ghost">Abrir votación del mes</button>
+      <Section icon="vote" title="Jugador del mes" desc="Abre la votación mensual">
+        <ActionForm action={openMonthPoll} className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label" htmlFor="month">Mes</label>
+              <input id="month" name="month" type="month" required defaultValue={monthKey()} className="input" />
+            </div>
+            <div>
+              <label className="label" htmlFor="month-hours">Horas abierta</label>
+              <input id="month-hours" name="hours" type="number" min={1} max={720} defaultValue={72} className="input" />
+            </div>
+          </div>
+          <button className="btn w-full">Abrir votación del mes</button>
         </ActionForm>
-      </section>
+      </Section>
 
-      <section className="card">
-        <h2 className="mb-3 font-semibold">Invitaciones</h2>
-        <ActionForm action={createInvite} className="flex flex-col gap-3">
-          <label className="label" htmlFor="inv-player">Vincular a jugador existente (opcional)</label>
-          <select id="inv-player" name="player" className="input">
-            <option value="">Jugador nuevo</option>
-            {ps.filter((p) => !p.user_id).map((p) => (
-              <option key={p.id} value={p.id}>{p.display_name}</option>
-            ))}
-          </select>
-          <label className="label" htmlFor="inv-role">Rol</label>
-          <select id="inv-role" name="role" className="input">
-            <option value="player">Jugador</option>
-            <option value="admin">Admin</option>
-          </select>
-          <button className="btn-ghost">Crear invitación</button>
+      <Section fold icon="mail" title="Invitaciones" desc="Enlaces de alta para jugadores" badge={!!invites?.length && <Count n={invites.length} />}>
+        <ActionForm action={createInvite} className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="min-w-0">
+              <label className="label" htmlFor="inv-player">Vincular a</label>
+              <select id="inv-player" name="player" className="input">
+                <option value="">Jugador nuevo</option>
+                {ps.filter((p) => !p.user_id).map((p) => (
+                  <option key={p.id} value={p.id}>{p.display_name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="min-w-0">
+              <label className="label" htmlFor="inv-role">Rol</label>
+              <select id="inv-role" name="role" className="input">
+                <option value="player">Jugador</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+          </div>
+          <button className="btn w-full">Crear invitación</button>
         </ActionForm>
         {!!invites?.length && (
-          <ul className="mt-3 flex flex-col gap-1 text-xs text-muted">
+          <ul className="flex flex-col gap-2 text-xs text-muted">
             {invites.map((i) => (
-              <li key={i.code} className="flex flex-col gap-1">
+              <li key={i.code} className="flex flex-col gap-1 rounded-xl border border-line bg-sunken p-3">
                 <CopyLink path={`/invite/${i.code}`} />
                 <span>{i.is_admin ? "admin" : "jugador"} · caduca {new Date(i.expires_at).toLocaleDateString("es-ES")}</span>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </Section>
 
-      <section className="card">
-        <h2 className="mb-2 font-semibold">Jugadores ({ps.length})</h2>
-        <ul className="flex flex-col gap-3">
+      <Section fold icon="users" title="Jugadores" desc="Plantilla registrada" badge={<Count n={ps.length} />}>
+        <ul className="flex flex-col">
           {ps.map((p) => (
-            <li key={p.id} className="border-b border-line pb-3 last:border-0">
-              <p>
-                {p.display_name} <span className="text-xs text-muted">@{p.username} · {positionsText(p.positions, " ")}</span>
-                {!p.active && <span className="text-xs text-danger font-semibold"> · inactivo</span>}
-                {p.is_admin && <span className="text-xs text-accent"> · admin</span>}
-              </p>
+            <li key={p.id} className="flex min-h-14 items-center gap-3 border-b border-line py-2 first:pt-0 last:border-0 last:pb-0">
+              <Avatar name={p.display_name} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{p.display_name}</p>
+                <p className="truncate text-xs text-muted">@{p.username} · {positionsText(p.positions, " ")}</p>
+              </div>
+              {!p.active && <span className="chip text-xs font-semibold text-danger">Inactivo</span>}
+              {p.is_admin && <span className="chip text-xs text-accent">Admin</span>}
             </li>
           ))}
         </ul>
-      </section>
-      <section className="card">
-        <h2 className="mb-2 font-semibold">Trofeos honoríficos</h2>
-        <ActionForm action={grantHonorary} className="flex flex-col gap-2">
-          <label className="label" htmlFor="hon-trophy">Trofeo</label>
-          <select id="hon-trophy" name="trophy" required className="input">
-            {(honTrophies ?? []).map((t) => <option key={t.key} value={t.key}>{t.emoji} {t.label}</option>)}
-          </select>
-          <label className="label" htmlFor="hon-player">Jugador</label>
-          <select id="hon-player" name="player" required defaultValue="" className="input">
-            <option value="" disabled>Elige jugador</option>
-            {ps.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
-          </select>
-          <label className="label" htmlFor="hon-season">Temporada</label>
-          <input id="hon-season" name="season" type="number" min={2000} max={2100} required defaultValue={Number(today.slice(0, 4))} className="input" />
-          <label className="label" htmlFor="hon-reason">Motivo (solo lo ven los admins)</label>
-          <input id="hon-reason" name="reason" required minLength={1} maxLength={200} className="input" />
-          <button className="btn">Conceder</button>
+      </Section>
+
+      <Section fold icon="trophy" title="Trofeos honoríficos" desc="Concede o retira premios especiales" badge={!!honGranted?.length && <Count n={honGranted.length} />}>
+        <ActionForm action={grantHonorary} className="flex flex-col gap-4">
+          <div>
+            <label className="label" htmlFor="hon-trophy">Trofeo</label>
+            <select id="hon-trophy" name="trophy" required className="input">
+              {(honTrophies ?? []).map((t) => <option key={t.key} value={t.key}>{t.emoji} {t.label}</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-[1fr_6.5rem] gap-3">
+            <div className="min-w-0">
+              <label className="label" htmlFor="hon-player">Jugador</label>
+              <select id="hon-player" name="player" required defaultValue="" className="input">
+                <option value="" disabled>Elige jugador</option>
+                {ps.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
+              </select>
+            </div>
+            <div className="min-w-0">
+              <label className="label" htmlFor="hon-season">Temporada</label>
+              <input id="hon-season" name="season" type="number" min={2000} max={2100} required defaultValue={Number(today.slice(0, 4))} className="input" />
+            </div>
+          </div>
+          <div>
+            <label className="label" htmlFor="hon-reason">Motivo (solo lo ven los admins)</label>
+            <input id="hon-reason" name="reason" required minLength={1} maxLength={200} className="input" />
+          </div>
+          <button className="btn w-full">Conceder</button>
         </ActionForm>
         {!!honGranted?.length && (
-          <ul className="mt-3 flex flex-col gap-2 text-sm">
+          <ul className="flex flex-col">
             {honGranted.map((h) => (
-              <li key={`${h.player_id}-${h.trophy_key}-${h.season}`} className="flex items-center justify-between gap-2">
-                <span className="min-w-0">
+              <li key={`${h.player_id}-${h.trophy_key}-${h.season}`} className="flex items-center justify-between gap-3 border-b border-line py-2 first:pt-0 last:border-0 last:pb-0">
+                <span className="min-w-0 text-sm">
                   {honTrophies?.find((t) => t.key === h.trophy_key)?.emoji} {ps.find((p) => p.id === h.player_id)?.display_name ?? "?"} · {h.season}
-                  <span className="block text-xs text-muted">{h.reason}</span>
+                  <span className="block truncate text-xs text-muted">{h.reason}</span>
                 </span>
                 <ActionForm action={revokeHonorary.bind(null, h.player_id, h.trophy_key, h.season)}>
-                  <button className="btn-ghost">Retirar</button>
+                  <button className="btn-ghost btn-danger">Retirar</button>
                 </ActionForm>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </Section>
       <Suspense fallback={null}>
         <Suggestions supabase={supabase} />
       </Suspense>

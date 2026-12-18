@@ -88,31 +88,62 @@ export function ProfileForm(props: {
 
   const toggle = (p: string) => setPositions((s) => (s.includes(p) ? s.filter((x) => x !== p) : [...s, p]));
 
+  const complete = props.mode === "complete";
+  const floppy = (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+      <path d="M17 21v-8H7v8" />
+      <path d="M7 3v5h8" />
+    </svg>
+  );
+  const save = (
+    <button
+      className={`btn shrink-0 ${complete ? "w-full" : "!px-0 w-11"}`}
+      disabled={pending}
+      aria-busy={pending}
+      aria-label="Guardar perfil"
+      title="Guardar perfil"
+    >
+      {floppy}
+      {complete && (pending ? "Guardando…" : "Guardar")}
+    </button>
+  );
+
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <div className="flex items-center gap-4">
-        <Avatar url={preview} name={name || "?"} size={80} />
-        <label className="btn-ghost cursor-pointer">
-          {preview ? "Cambiar foto" : "Añadir foto"}
+    <form onSubmit={onSubmit} className={`flex flex-col gap-4 ${complete ? "" : "card"}`}>
+      <div className="flex items-start gap-4">
+        <label className="relative block size-24 shrink-0 cursor-pointer rounded-full focus-within:shadow-[var(--me-focus)]" aria-label="Cambiar foto" title="Cambiar foto">
+          <Avatar url={preview} name={name || "?"} size={96} />
+          <span aria-hidden="true" className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full border border-line bg-[var(--me-brand)] text-[var(--me-on-brand)]">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14.5 4h-5L8 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3z" />
+              <circle cx="12" cy="13" r="3.5" />
+            </svg>
+          </span>
           <input type="file" accept="image/*" onChange={onFile} className="sr-only" />
         </label>
-      </div>
-      <div>
-        <label htmlFor="name" className="label">Nombre</label>
-        <input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} className="input" />
-      </div>
-      <fieldset>
-        <legend className="label">Posiciones (mín. 1)</legend>
-        <div className="flex flex-wrap gap-2">
-          {POSITIONS.map((p) => (
-            <button key={p} type="button" className="chip" aria-pressed={positions.includes(p)} onClick={() => toggle(p)}>
-              {positionLabel(p)}
-            </button>
-          ))}
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="name" className="label">Nombre</label>
+              <input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} className="input" />
+            </div>
+            {!complete && save}
+          </div>
+          <fieldset>
+            <legend className="label">Posiciones (mín. 1)</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {POSITIONS.map((p) => (
+                <button key={p} type="button" className="chip !min-h-10 !px-3 !text-sm" aria-pressed={positions.includes(p)} onClick={() => toggle(p)}>
+                  {positionLabel(p)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
         </div>
-      </fieldset>
+      </div>
       {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
-      <button className="btn" disabled={pending}>{pending ? "Guardando…" : "Guardar perfil"}</button>
+      {complete && save}
     </form>
   );
 }
