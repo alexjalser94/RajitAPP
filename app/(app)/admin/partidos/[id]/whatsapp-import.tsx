@@ -34,19 +34,22 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
     warnings.push(`El rival del mensaje (${h.opponent}) no coincide con el partido (${opponent}).`);
   }
 
-  const saved = entries.filter((e) => e.section !== "noreply");
+  // 🤷 cuenta como falta sin motivo salvo que el admin lo desmarque.
+  const [skip, setSkip] = useState<Record<string, boolean>>({});
+  const saved = entries.filter((e) => e.section !== "noreply" || !skip[e.norm]);
   const target = (e: Resolved) => (e.status === "ok" ? e.playerId : pick[e.norm] || null);
   const pending = saved.filter((e) => !target(e)).length;
 
   const payload = (() => {
     const seen = new Set<string>();
-    const out: { player_id: string; status: "approved" | "absent"; reason: Reason | null }[] = [];
-    // ✅ primero: si un jugador sale dos veces, gana el apuntado.
-    for (const e of [...saved].sort((a, b) => (a.section === "in" ? 0 : 1) - (b.section === "in" ? 0 : 1))) {
+    const out: { player_id: string; status: "approved" | "absent" | "noreply"; reason: Reason | null }[] = [];
+    // ✅, luego ❌, luego 🤷: si un jugador sale dos veces, gana la respuesta explícita.
+    const rank = { in: 0, out: 1, noreply: 2 };
+    for (const e of [...saved].sort((a, b) => rank[a.section] - rank[b.section])) {
       const id = target(e);
       if (!id || id === IGNORE || seen.has(id)) continue;
       seen.add(id);
-      out.push({ player_id: id, status: e.section === "in" ? "approved" : "absent", reason: e.section === "out" ? (reason[e.norm] ?? e.reason) || null : null });
+      out.push({ player_id: id, status: e.section === "in" ? "approved" : e.section === "out" ? "absent" : "noreply", reason: e.section === "out" ? (reason[e.norm] ?? e.reason) || null : null });
     }
     const al = saved
       .filter((e) => e.status !== "ok" && remember[e.norm] && pick[e.norm] && pick[e.norm] !== IGNORE && e.norm.length <= 40)
@@ -56,7 +59,7 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
 
   const row = (e: Resolved, i: number) => {
     const id = target(e);
-    const skipped = e.section === "out" && id && id !== IGNORE && lockedSet.has(id);
+    const skipped = e.section !== "in" && id && id !== IGNORE && lockedSet.has(id);
     return (
       <li key={`${e.section}-${i}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-2 text-sm">
         <span className="min-w-0 flex-1">
@@ -81,6 +84,12 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
             </label>
           </>
         )}
+        {e.section === "noreply" && (
+          <label className="flex items-center gap-1 text-xs">
+            <input type="checkbox" checked={!!skip[e.norm]} onChange={(ev) => setSkip({ ...skip, [e.norm]: ev.target.checked })} />
+            No marcar
+          </label>
+        )}
         {e.section === "out" && (
           <select aria-label={`Motivo de ${e.name}`} value={reason[e.norm] ?? e.reason ?? ""} className="input w-auto"
             onChange={(ev) => setReason({ ...reason, [e.norm]: ev.target.value as Reason | "" })}>
@@ -92,7 +101,7 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
     );
   };
 
-  const list = (s: "in" | "out", title: string) => {
+  const list = (s: Resolved["section"], title: string) => {
     const xs = entries.filter((e) => e.section === s);
     return !!xs.length && (
       <>
@@ -101,7 +110,6 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
       </>
     );
   };
-  const noreply = entries.filter((e) => e.section === "noreply");
 
   return (
     <ActionForm action={action} className="flex flex-col gap-2">
@@ -118,9 +126,8 @@ export function WhatsappImport({ action, players, aliases, playedOn, opponent, l
       )}
       {list("in", "✅ Apuntados")}
       {list("out", "❌ No pueden")}
-      {!!noreply.length && (
-        <p className="mt-2 text-sm text-muted">🤷 Sin respuesta (no se guarda): {noreply.map((e) => e.name).join(", ")}</p>
-      )}
+      {list("noreply", "🤷 Sin respuesta (se marcarán como falta sin motivo)")}
+      {entries.some((e) => e.section === "noreply") && <p className="text-xs text-muted">Quien luego juegue se corrige confirmando su asistencia.</p>}
       <input type="hidden" name="payload" value={payload} />
       {!!text.trim() && (
         <button className="btn" disabled={!saved.length || pending > 0}>

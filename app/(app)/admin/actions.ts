@@ -337,7 +337,7 @@ export async function applyWhatsapp(match: string, _: ActionState, fd: FormData)
     const e = entries.map((x) => {
       const { player_id, status, reason } = (x ?? {}) as Record<string, unknown>;
       if (typeof player_id !== "string" || !UUID.test(player_id)) throw new Error("Jugador inválido.");
-      if (status !== "approved" && status !== "absent") throw new Error("Estado inválido.");
+      if (status !== "approved" && status !== "absent" && status !== "noreply") throw new Error("Estado inválido.");
       if (reason != null && (typeof reason !== "string" || !ABSENCE.includes(reason))) throw new Error("Motivo inválido.");
       return { player_id, status, reason: status === "absent" ? (reason ?? null) : null };
     });
@@ -353,7 +353,7 @@ export async function applyWhatsapp(match: string, _: ActionState, fd: FormData)
     revalidatePath("/admin");
     revalidatePath(`/admin/partidos/${match}`);
     revalidatePath(`/partidos/${match}`);
-    return { ok: `Convocatoria aplicada (${data ?? 0} cambios).` };
+    return { ok: `Convocatoria aplicada (${data ?? 0} filas actualizadas).` };
   } catch (e) {
     return fail(e);
   }
