@@ -55,7 +55,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const assists = (asts ?? []) as Assist[];
   const names = Object.fromEntries(attendance.map((a) => [a.player_id, a.players?.display_name ?? "?"]));
   const assistTo = assistLabels(assists, names);
-  const mates = attendance.filter((a) => a.role === "played" && a.player_id !== player.id).map((a) => ({ id: a.player_id, name: names[a.player_id] }));
+  const mates = attendance.filter((a) => a.role === "played" && a.player_id !== player.id).map((a) => ({ id: a.player_id, name: names[a.player_id], noReport: !reports[a.player_id] }));
   const given = Object.fromEntries(assists.filter((a) => a.assister_id === player.id).map((a) => [a.scorer_id, a.n]));
   // Resultados en vivo (provisionales): solo con la votación abierta; null si no aplica.
   type Live = { state: "needs_vote" | "final" | "waiting" | "live"; published_ballots?: number; results?: Result[] };

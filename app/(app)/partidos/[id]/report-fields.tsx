@@ -75,7 +75,7 @@ function YellowCards({ initial }: { initial: number }) {
 // mates: compañeros que jugaron (sin el del informe); given: asistencias ya guardadas por goleador.
 export function ReportFields({ r, played, idPrefix, goalkeeper = false, concededDefault = 0, mates = [], given = {} }: {
   r?: MatchReport; played: boolean; idPrefix: string; goalkeeper?: boolean; concededDefault?: number;
-  mates?: { id: string; name: string }[]; given?: Record<string, number>;
+  mates?: { id: string; name: string; noReport?: boolean }[]; given?: Record<string, number>;
 }) {
   const y = r?.yellow_cards ?? 0;
   // Informes antiguos (0022) con asistencias sin destinatario.
@@ -124,7 +124,8 @@ export function ReportFields({ r, played, idPrefix, goalkeeper = false, conceded
               {mates.map((p) => (
                 <label key={p.id} htmlFor={`${idPrefix}-as-${p.id}`} className="flex flex-col text-xs">
                   {p.name}
-                  <input id={`${idPrefix}-as-${p.id}`} name={`assist:${p.id}`} type="number" inputMode="numeric" min={0} max={30} defaultValue={given[p.id] ?? 0} className={REPORT_NUMBER_CLASS} />
+                  <input id={`${idPrefix}-as-${p.id}`} name={`assist:${p.id}`} type="number" inputMode="numeric" min={0} max={30} defaultValue={given[p.id] ?? 0} disabled={p.noReport && !given[p.id]} className={REPORT_NUMBER_CLASS} />
+                  {p.noReport && !given[p.id] && <span className="text-muted">Aún no ha declarado goles</span>}
                 </label>
               ))}
               {!mates.length && <p className="text-xs text-muted">No hay compañeros que jugaran.</p>}

@@ -47,7 +47,7 @@ select throws_ok($$select public.set_match_report('c4000000-0000-0000-0000-00000
 select throws_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b4000000-0000-0000-0000-000000000004","n":1}]')$$,
   'P0001', 'el goleador no jugó el partido', 'goleador que no jugó falla');
 select throws_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b4000000-0000-0000-0000-000000000003","n":2}]')$$,
-  'P0001', 'Un goleador recibe más asistencias que goles ha marcado.', 'más asistencias que goles del goleador falla');
+  'P0001', 'No puedes darle más asistencias de las que goles declaró.', 'más asistencias que goles del goleador falla');
 select lives_ok($$select public.set_match_report('c4000000-0000-0000-0000-000000000001', 0, 0, false, p_assists_to => '[{"scorer":"b4000000-0000-0000-0000-000000000003","n":1}]')$$,
   'asistencia a p3');
 select is((select assists from public.match_reports where match_id = 'c4000000-0000-0000-0000-000000000001' and player_id = 'b4000000-0000-0000-0000-000000000002'),
