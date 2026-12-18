@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
-import { ASSIST_COLS, GoalsBalance, type Assist, MATCH_COLS, REPORT_COLS, SIGNUP_ROLES, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
+import { ASSIST_COLS, assistMates, GoalsBalance, type Assist, MATCH_COLS, REPORT_COLS, SIGNUP_ROLES, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
 import { ActionForm } from "../../../../ui";
 import { ReportFields } from "../../../partidos/[id]/report-fields";
 import { addSignup, applyWhatsapp, reviewBicycleGoals, saveReportAdmin, setAttendance, setVoting, updateMatch } from "../../actions";
@@ -121,7 +121,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
                       <p className="mb-2 font-medium">{p.display_name}</p>
                       <ReportFields r={r} played={roles[p.id] === "played"} idPrefix={`rep-${p.id}`}
                         goalkeeper={!!lineupFlags[p.id]?.goalkeeper} concededDefault={soleGk ? m.goals_against : 0}
-                        mates={played.filter((q) => q.id !== p.id).map((q) => ({ id: q.id, name: q.display_name }))}
+                        mates={assistMates(played.map((q) => ({ id: q.id, name: q.display_name })), reports, assists, p.id).map((m) => ({ ...m, noReport: false, max: 30 }))} // el admin no tiene la restricción de goles normales: el servidor valida
                         given={Object.fromEntries(assists.filter((a) => a.assister_id === p.id).map((a) => [a.scorer_id, a.n]))} />
                       <button className="btn-ghost mt-3 w-full">Guardar informe personal</button>
                     </ActionForm>

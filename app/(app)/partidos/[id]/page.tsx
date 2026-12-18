@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
-import { ASSIST_COLS, GoalsBalance, MATCH_COLS, assistLabels, type Assist, REPORT_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
+import { ASSIST_COLS, assistMates, GoalsBalance, MATCH_COLS, assistLabels, type Assist, REPORT_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm, TeamCrest } from "../../../ui";
 import { saveReport, signupMatch } from "./actions";
@@ -59,7 +59,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const assists = (asts ?? []) as Assist[];
   const names = Object.fromEntries(attendance.map((a) => [a.player_id, a.players?.display_name ?? "?"]));
   const assistTo = assistLabels(assists, names);
-  const mates = attendance.filter((a) => a.role === "played" && a.player_id !== player.id).map((a) => ({ id: a.player_id, name: names[a.player_id], noReport: !reports[a.player_id] }));
+  const mates = assistMates(attendance.filter((a) => a.role === "played").map((a) => ({ id: a.player_id, name: names[a.player_id] })), reports, assists, player.id);
   const given = Object.fromEntries(assists.filter((a) => a.assister_id === player.id).map((a) => [a.scorer_id, a.n]));
   // Resultados en vivo (provisionales): solo con la votación abierta; null si no aplica.
   type Live = { state: "needs_vote" | "final" | "waiting" | "live"; published_ballots?: number; results?: Result[] };

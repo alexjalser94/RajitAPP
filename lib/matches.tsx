@@ -96,6 +96,16 @@ export function assistLabels(list: Assist[], names: Record<string, string>) {
   return out;
 }
 
+// Compañeros a los que se puede asistir: gol asistible = normal_goals (goals − penalti − falta − chilena).
+// max = goles normales − asistencias ya recibidas de otros (tope 30); sin informe, noReport.
+export function assistMates(players: { id: string; name: string }[], reports: Record<string, MatchReport>, list: Assist[], selfId: string) {
+  return players.filter((p) => p.id !== selfId).map((p) => {
+    const rep = reports[p.id];
+    const got = list.filter((a) => a.scorer_id === p.id && a.assister_id !== selfId).reduce((s, a) => s + a.n, 0);
+    return { id: p.id, name: p.name, noReport: !rep, max: Math.max(0, Math.min(30, (rep?.normal_goals ?? 0) - got)) };
+  });
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Campos "assist:<uuid>" → [{ scorer, n }] (solo n de 1 a 30; el servidor revalida todo).

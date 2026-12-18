@@ -60,7 +60,7 @@ const GOAL_FIELDS = [
   ["bicycle_goals", "Gol de chilena", 10],
 ] as const;
 
-function GoalFields({ r, idPrefix, onTotal }: { r?: MatchReport; idPrefix: string; onTotal: (n: number) => void }) {
+function GoalFields({ r, idPrefix, onTotal }: { r?: MatchReport; idPrefix: string; onTotal: (total: number, normal: number) => void }) {
   const [values, setValues] = useState({
     normal_goals: String(r?.normal_goals ?? 0),
     pen_scored: String(r?.pen_scored ?? 0),
@@ -79,7 +79,7 @@ function GoalFields({ r, idPrefix, onTotal }: { r?: MatchReport; idPrefix: strin
           <div key={key} className="flex items-center justify-between gap-2">
             <label htmlFor={`${idPrefix}-${key}`} className="min-w-0 flex-1 break-words text-sm leading-tight">{label.replace("Gol de ", "").replace("Gol ", "")}</label>
             <Stepper id={`${idPrefix}-${key}`} name={key} label={label} max={max} value={values[key]}
-              onChange={(v) => { const next = { ...values, [key]: v }; setValues(next); onTotal(sum(next)); }} />
+              onChange={(v) => { const next = { ...values, [key]: v }; setValues(next); onTotal(sum(next), Number(next.normal_goals) || 0); }} />
           </div>
         ))}
       </div>
@@ -117,16 +117,20 @@ function YellowCards({ initial, talk }: { initial: number; talk: number }) {
 // Campos del informe (goles, en propia, tarjetas como casillas). La 2ª amarilla implica la 1ª (se resuelve al guardar).
 // goalkeeper: muestra "Encajados"; concededDefault: propuesta (goles en contra) si es el único portero.
 // mates: compañeros que jugaron (sin el del informe); given: asistencias ya guardadas por goleador.
+// max de cada compañero: goles normales suyos (sin penalti/falta/chilena) menos asistencias ya recibidas de otros.
 export function ReportFields({ r, played, idPrefix, goalkeeper = false, concededDefault = 0, mates = [], given = {} }: {
   r?: MatchReport; played: boolean; idPrefix: string; goalkeeper?: boolean; concededDefault?: number;
-  mates?: { id: string; name: string; noReport?: boolean }[]; given?: Record<string, number>;
+  mates?: { id: string; name: string; noReport?: boolean; max?: number }[]; given?: Record<string, number>;
 }) {
   const y = r?.yellow_cards ?? 0;
   // Informes antiguos (0022) con asistencias sin destinatario.
   const pending = (r?.assists ?? 0) - Object.values(given).reduce((a, n) => a + n, 0);
   const [goals, setGoals] = useState((r?.normal_goals ?? 0) + (r?.pen_scored ?? 0) + (r?.fk_goals ?? 0) + (r?.bicycle_goals ?? 0) + (r?.bicycle_pending ?? 0));
   // Datos ya guardados: el bloque queda visible aunque los goles sean 0 (no se desmonta: los inputs siguen en el FormData).
-  const saved = EXTRA_FIELDS.some(([k]) => (r?.[k] ?? 0) > 0) || Object.values(given).some((n) => n > 0) || pending > 0;
+  const hasGiven = Object.values(given).some((n) => n > 0) || pending > 0;
+  const saved = EXTRA_FIELDS.some(([k]) => (r?.[k] ?? 0) > 0) || hasGiven;
+  // Solo los goles normales se asisten (no penalti, falta ni chilena).
+  const [normal, setNormal] = useState(r?.normal_goals ?? 0);
   return (
     <div className="flex flex-col gap-2">
       <input type="hidden" name="bicycle_revision" value={r?.bicycle_revision ?? 0} />
@@ -137,7 +141,7 @@ export function ReportFields({ r, played, idPrefix, goalkeeper = false, conceded
               key={`${r?.bicycle_revision ?? 0}:${r?.normal_goals ?? 0}:${r?.pen_scored ?? 0}:${r?.fk_goals ?? 0}`}
               r={r}
               idPrefix={idPrefix}
-              onTotal={setGoals}
+              onTotal={(t, nrm) => { setGoals(t); setNormal(nrm); }}
             />
             <Row id={`${idPrefix}-own`} label="🥅 En propia">
               <Stepper id={`${idPrefix}-own`} name="own_goals" label="Goles en propia" max={10} defaultValue={r?.own_goals ?? 0} />
@@ -167,21 +171,25 @@ export function ReportFields({ r, played, idPrefix, goalkeeper = false, conceded
               </Row>
             ))}
           </Section>
+          {/* Oculto por CSS (no desmontado) si todos sus goles son de penalti/falta/chilena. */}
+          <div hidden={normal <= 0 && !hasGiven}>
           <Section icon="👟" title="Asistencias: ¿a quién?">
             {pending > 0 && <p className="text-xs text-danger">Indica a quién diste tus {r?.assists} asistencias.</p>}
             {mates.map((p) => {
-              const off = !!p.noReport && !given[p.id];
+              const g = given[p.id] ?? 0;
+              const off = (!!p.noReport || p.max === 0) && !g;
               return (
                 <div key={p.id}>
                   <Row id={`${idPrefix}-as-${p.id}`} label={p.name}>
-                    <Stepper id={`${idPrefix}-as-${p.id}`} name={`assist:${p.id}`} label={`Asistencias a ${p.name}`} max={30} defaultValue={given[p.id] ?? 0} disabled={off} />
+                    <Stepper id={`${idPrefix}-as-${p.id}`} name={`assist:${p.id}`} label={`Asistencias a ${p.name}`} max={Math.min(30, Math.max(p.max ?? 30, g))} defaultValue={g} disabled={off} />
                   </Row>
-                  {off && <span className="text-xs text-muted">Aún no ha declarado goles</span>}
+                  {off && <span className="text-xs text-muted">{p.noReport ? "Aún no ha declarado goles" : "Sin goles asistibles"}</span>}
                 </div>
               );
             })}
             {!mates.length && <p className="text-xs text-muted">No hay compañeros que jugaran.</p>}
           </Section>
+          </div>
               </div>
             </details>
           </div>
