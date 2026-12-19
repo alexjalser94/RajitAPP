@@ -71,7 +71,7 @@ export function ProfileForm(props: {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const n = name.trim();
-    if (!n || n.length > 40) return setError("Nombre: 1-40 caracteres.");
+    if (!n || n.length > 40) return setError("Mote: 1-40 caracteres.");
     if (!positions.length) return setError("Elige al menos una posición.");
     if (!photo && !props.avatarPath) return setError("La foto es obligatoria.");
     setPending(true);
@@ -141,7 +141,7 @@ export function ProfileForm(props: {
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-[7rem] flex-1">
-              <label htmlFor="name" className="label">Nombre</label>
+              <label htmlFor="name" className="label">Mote</label>
               <input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} className="input" />
             </div>
             {!complete && save}
