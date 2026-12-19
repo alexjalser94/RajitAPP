@@ -19,7 +19,7 @@ const lineOf = (code: string) => LEGACY[code];
 
 // Líneas por orden de preferencia: favorita, alternativas, y luego por cercanía a la favorita; portería solo como último recurso.
 function prefs(p: LinePlayer): Line[] {
-  const own = [...new Set(p.positions.map(lineOf).filter(Boolean))];
+  const own = [...new Set((p.positions ?? []).map(lineOf).filter(Boolean))];
   const fav = own[0] ?? "MC";
   const near = LINES.slice(1).sort((a, b) => Math.abs(LINES.indexOf(a) - LINES.indexOf(fav)) - Math.abs(LINES.indexOf(b) - LINES.indexOf(fav)) || LINES.indexOf(a) - LINES.indexOf(b));
   return [...new Set([...own.filter((l) => l !== "POR"), ...near, ...own.filter((l) => l === "POR"), "POR" as Line])];
@@ -32,7 +32,7 @@ export function assignLineup(players: LinePlayer[]): Lineup {
   const place = (p: LinePlayer, l: Line) => { slots[SLOTS_OF[l][used[l]++]] = p; };
 
   // 1) Portero: el marcado, o el primero cuya favorita es POR.
-  const gk = [...sorted].filter((p) => p.goalkeeper).sort(byName)[0] ?? sorted.find((p) => lineOf(p.positions[0]) === "POR");
+  const gk = [...sorted].filter((p) => p.goalkeeper).sort(byName)[0] ?? sorted.find((p) => lineOf(p.positions?.[0]) === "POR");
   if (gk) place(gk, "POR");
   const rest = sorted.filter((p) => p !== gk);
   const room = 7 - used.POR;

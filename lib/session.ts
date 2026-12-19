@@ -12,6 +12,7 @@ export type Player = {
   profile_completed: boolean;
   is_admin: boolean;
   active: boolean;
+  pending?: boolean; // perfil creado desde WhatsApp sin cuenta (0060); no está en PLAYER_COLS
 };
 
 export const PLAYER_COLS =

@@ -164,7 +164,7 @@ export function Avatar({ url, name, size = 40, square = false }: { url?: string;
       className={`inline-flex shrink-0 items-center justify-center ${square ? "rounded-[var(--me-radius)]" : "rounded-full"} border border-brand bg-raised font-heading font-semibold text-accent`}
       style={{ width: size, height: size }}
     >
-      {name.slice(0, 1).toUpperCase()}
+      {([...name][0] ?? "?").toUpperCase()}
     </span>
   );
 }

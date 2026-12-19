@@ -280,7 +280,7 @@ select throws_ok(
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000008","role":"authenticated"}', true);
 select throws_ok(
   $$select public.complete_profile('user8', '{}', 'a0000000-0000-0000-0000-000000000008/a.png')$$,
-  'P0001', 'Elige una sola posición favorita.', 'perfil sin posiciones rechazado');
+  'P0001', 'Elige entre 1 y 3 posiciones; la primera es tu favorita.', 'perfil sin posiciones rechazado');
 select throws_ok(
   $$select public.complete_profile('user8', '{MC}', 'a0000000-0000-0000-0000-000000000001/a.png')$$,
   'P0001', 'avatar_path debe estar en tu carpeta', 'avatar de otra carpeta rechazado');

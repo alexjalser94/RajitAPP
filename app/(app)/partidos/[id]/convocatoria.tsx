@@ -226,16 +226,18 @@ export function Convocatoria({ rows, applicants, empty, error, children, matchId
     <section className="card">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">Convocatoria</h2>
-        <div role="tablist" aria-label="Vista de la convocatoria" className="flex gap-1 rounded-[var(--me-radius)] border border-line p-1">
-          {([["list", "Lista"], ["field", "Campo"]] as const).map(([v, label]) => (
-            <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => choose(v)}
-              className={`min-h-11 min-w-16 rounded-[var(--me-radius-sm)] px-3 text-sm font-semibold ${view === v ? "bg-brand text-on-brand" : "text-muted"}`}>
-              {label}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          {tools}
+          <div role="tablist" aria-label="Vista de la convocatoria" className="flex gap-1 rounded-[var(--me-radius)] border border-line p-1">
+            {([["list", "Lista"], ["field", "Campo"]] as const).map(([v, label]) => (
+              <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => choose(v)}
+                className={`min-h-11 min-w-16 rounded-[var(--me-radius-sm)] px-3 text-sm font-semibold ${view === v ? "bg-brand text-on-brand" : "text-muted"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-      {tools}
       {error && <p className="mb-2 text-sm text-muted">No se han podido cargar las inscripciones.</p>}
       {!error && empty && <p className="text-sm text-muted">Aún no hay nadie en la convocatoria.</p>}
 

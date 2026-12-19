@@ -136,3 +136,9 @@ export function resolve(lines: Line[], players: PlayerRef[], aliases: AliasRef[]
   }
   return { entries, warnings };
 }
+
+// Mote para un perfil pendiente: sin decoración, sin espacios dobles, máximo 40 caracteres (null si queda vacío).
+export function cleanMote(s: string): string | null {
+  const m = [...clean(s)].slice(0, 40).join("").trim();
+  return m || null;
+}

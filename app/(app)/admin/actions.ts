@@ -343,11 +343,15 @@ export async function applyWhatsapp(match: string, _: ActionState, fd: FormData)
       throw new Error("Datos de convocatoria inválidos.");
     }
     const e = entries.map((x) => {
-      const { player_id, status, reason } = (x ?? {}) as Record<string, unknown>;
-      if (typeof player_id !== "string" || !UUID.test(player_id)) throw new Error("Jugador inválido.");
+      const { player_id, create_name, status, reason } = (x ?? {}) as Record<string, unknown>;
+      // Jugador existente o perfil pendiente nuevo con el mote (create_name, 0060), nunca ambos.
+      const name = typeof create_name === "string" ? create_name.replace(/\s+/g, " ").trim() : null;
+      if (create_name != null && (!name || [...name].length > 40)) throw new Error("Mote inválido (1-40 caracteres).");
+      if (!name && (typeof player_id !== "string" || !UUID.test(player_id))) throw new Error("Jugador inválido.");
+      if (name && player_id != null) throw new Error("Jugador inválido.");
       if (status !== "approved" && status !== "absent" && status !== "noreply") throw new Error("Estado inválido.");
       if (reason != null && (typeof reason !== "string" || !ABSENCE.includes(reason))) throw new Error("Motivo inválido.");
-      return { player_id, status, reason: status === "absent" ? (reason ?? null) : null };
+      return { ...(name ? { create_name: name } : { player_id }), status, reason: status === "absent" ? (reason ?? null) : null };
     });
     const a = aliases.map((x) => {
       const { alias, player } = (x ?? {}) as Record<string, unknown>;

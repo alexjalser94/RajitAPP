@@ -2,16 +2,25 @@ import { redirect } from "next/navigation";
 import { getSession, signAvatars } from "@/lib/session";
 import { signOut } from "../../actions";
 import { ProfileForm } from "../../profile-form";
+import { ClaimStep } from "./claim-step";
 
-export default async function CompletarPage() {
+export default async function CompletarPage({ searchParams }: PageProps<"/perfil/completar">) {
   const { supabase, user, player } = await getSession();
   if (!user) redirect("/login");
   if (player?.active && player.profile_completed) redirect("/");
+  // Perfiles pendientes de la convocatoria (0060): si falla o no hay, flujo normal.
+  const skip = (await searchParams).nuevo === "1";
+  const pending = player?.active && !skip
+    ? await Promise.resolve(supabase.rpc("pending_players")).then((r) => (r.error ? [] : ((r.data ?? []) as { id: string; display_name: string }[])), () => [])
+    : [];
+  const others = pending.filter((p) => p.id !== player?.id);
 
   return (
     <main className="flex flex-col gap-6 p-6">
       <h1>Completa tu perfil</h1>
-      {player?.active ? (
+      {player?.active && others.length ? (
+        <ClaimStep motes={[player.username, player.display_name]} pending={others} />
+      ) : player?.active ? (
         <ProfileForm
           mode="complete"
           userId={user.id}

@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { POSITIONS, positionLabel } from "@/lib/positions";
+import { POSITIONS, normalizePositions, positionLabel, setFavorite, togglePosition, type PosResult } from "@/lib/positions";
 import { Avatar } from "./ui";
 
 // Recorte cuadrado centrado a 512px; webp si el navegador lo soporta (Safari antiguo: jpeg).
@@ -32,11 +32,24 @@ export function ProfileForm(props: {
 }) {
   const router = useRouter();
   const [name, setName] = useState(props.name);
-  // Códigos antiguos (LD, MCD...) → grupo (DFC, MC) para que los chips reflejen la selección.
-  const toGroup = (p: string) => ({ LD: "DFC", LI: "DFC", MCD: "MC", MCO: "MC", MP: "MC", ED: "MC", EI: "MC" } as Record<string, string>)[p] ?? p;
-  // Una sola favorita: si tenía varias, la primera.
-  const [position, setPosition] = useState(props.positions[0] ? toGroup(props.positions[0]) : "");
-  const positions = position ? [position] : [];
+  // 1-3 posiciones; la primera es la favorita (códigos antiguos agrupados).
+  const [positions, setPositions] = useState(() => normalizePositions(props.positions));
+  const [posMsg, setPosMsg] = useState("");
+  const apply = (r: PosResult) => {
+    setPositions(r.positions);
+    setPosMsg(r.error ?? "");
+  };
+  // Mantener pulsado ~500 ms = favorita; el clic que sigue al pulsado largo se ignora.
+  const hold = useRef<{ t?: ReturnType<typeof setTimeout>; long: boolean }>({ long: false });
+  const press = (p: string) => {
+    hold.current.long = false;
+    hold.current.t = setTimeout(() => {
+      hold.current.long = true;
+      apply(setFavorite(positions, p));
+      navigator.vibrate?.(20);
+    }, 500);
+  };
+  const release = () => clearTimeout(hold.current.t);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState(props.avatarUrl);
   const [error, setError] = useState("");
@@ -59,7 +72,7 @@ export function ProfileForm(props: {
     e.preventDefault();
     const n = name.trim();
     if (!n || n.length > 40) return setError("Nombre: 1-40 caracteres.");
-    if (!positions.length) return setError("Elige tu posición favorita.");
+    if (!positions.length) return setError("Elige al menos una posición.");
     if (!photo && !props.avatarPath) return setError("La foto es obligatoria.");
     setPending(true);
     setError("");
@@ -136,15 +149,38 @@ export function ProfileForm(props: {
         </div>
       </div>
       <fieldset>
-        <legend className="label">Posición favorita</legend>
-        <p className="mb-1.5 text-xs text-muted">La que más sueles jugar</p>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-1.5">
-          {POSITIONS.map((p) => (
-            <button key={p} type="button" className="chip !min-h-10 justify-center text-center !px-1 !text-[13px]" aria-pressed={position === p} onClick={() => setPosition(p)}>
-              {positionLabel(p)}
-            </button>
-          ))}
+        <legend className="label">Posiciones</legend>
+        <p className="mb-1.5 text-xs text-muted">Toca para añadir otras posiciones · mantén pulsado para tu favorita (máx. 3)</p>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-1.5">
+          {POSITIONS.map((p) => {
+            const on = positions.includes(p);
+            const fav = positions[0] === p;
+            return (
+              <div key={p} className="flex min-w-0 items-stretch gap-1">
+                <button
+                  type="button"
+                  className="chip !min-h-11 min-w-0 flex-1 select-none justify-center text-center !px-1 !text-[13px] [-webkit-touch-callout:none] [touch-action:manipulation]"
+                  aria-pressed={on}
+                  aria-label={`${positionLabel(p)}${fav ? " (favorita)" : ""}`}
+                  onPointerDown={() => press(p)}
+                  onPointerUp={release}
+                  onPointerLeave={release}
+                  onPointerCancel={release}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onClick={() => (hold.current.long ? (hold.current.long = false) : apply(togglePosition(positions, p)))}
+                >
+                  <span className="break-words">{fav && "⭐ "}{positionLabel(p)}</span>
+                </button>
+                {on && !fav && (
+                  <button type="button" className="min-h-11 min-w-11 shrink-0 rounded-full border border-line text-base" aria-label={`Hacer ${positionLabel(p)} tu favorita`} title="Hacer favorita"
+                    onClick={() => apply(setFavorite(positions, p))}>☆</button>
+                )}
+              </div>
+            );
+          })}
         </div>
+        {positions[0] && <p className="mt-1.5 text-xs text-muted">⭐ Favorita: {positionLabel(positions[0])}</p>}
+        {posMsg && <p role="status" className="mt-1 text-xs text-danger font-semibold">{posMsg}</p>}
       </fieldset>
       {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
       {complete && save}
