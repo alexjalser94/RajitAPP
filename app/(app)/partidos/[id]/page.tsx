@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireMember, signAvatars } from "@/lib/session";
+import { PLAYER_COLS, requireMember, signAvatars, type Player } from "@/lib/session";
+import { applyWhatsapp } from "../../admin/actions";
+import { WhatsappDialog } from "./whatsapp-dialog";
 import { ASSIST_COLS, assistMates, GoalsBalance, MATCH_COLS, assistLabels, type Assist, REPORT_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm, TeamCrest } from "../../../ui";
@@ -30,7 +32,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
   if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }, { data: rivalRows }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }, { data: rivalRows }, { data: posRows }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,starter,goalkeeper,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
@@ -43,7 +45,18 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.rpc("match_live_results", { p_match: id }),
     supabase.rpc("report_edit_open", { p_match: id }),
     supabase.rpc("match_rival", { p_match: id }),
+    supabase.from("match_lineup_positions").select("player_id,x,y").eq("match_id", id),
   ]);
+  // Posiciones guardadas en el campo (0059). Si la tabla aún no existe, error → sin posiciones (1-2-3-1 por defecto).
+  const saved = Object.fromEntries(((posRows ?? []) as { player_id: string; x: number; y: number }[]).map((p) => [p.player_id, { x: p.x, y: p.y }]));
+  // Solo admin: datos del importador de WhatsApp y ausentes confirmados ("No juegan", sin motivo).
+  const [{ data: adminPlayers }, { data: aliases }, { data: adminSignups }] = player.is_admin
+    ? await Promise.all([
+        supabase.from("players").select(PLAYER_COLS).eq("active", true).order("display_name"),
+        supabase.from("player_aliases").select("alias,player_id"),
+        supabase.from("match_signups").select("player_id,status").eq("match_id", id),
+      ])
+    : [{ data: null }, { data: null }, { data: null }];
   const rival = ((rivalRows ?? []) as { avg_score: number; tier: string }[])[0];
   type Att = { player_id: string; role: string; starter: boolean; goalkeeper: boolean; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
@@ -75,6 +88,13 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     : { data: [] as { id: string; avatar_path: string | null }[] };
   const appPaths = Object.fromEntries((appPlayers ?? []).map((p) => [p.id, p.avatar_path]));
   const appUrls = await signAvatars(supabase, Object.values(appPaths));
+
+  const ps = (adminPlayers ?? []) as Player[];
+  const signups = (adminSignups ?? []) as { player_id: string; status: string }[];
+  const locked = [...new Set([...listed, ...signups.filter((s) => s.status === "attended").map((s) => s.player_id), ...(m.coach_player_id ? [m.coach_player_id] : [])])];
+  const absentIds = new Set(signups.filter((s) => s.status === "absent" && !listed.has(s.player_id)).map((s) => s.player_id));
+  const absent = ps.filter((p) => absentIds.has(p.id));
+  const absUrls = await signAvatars(supabase, absent.map((p) => p.avatar_path));
 
   return (
     <>
@@ -112,6 +132,14 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
       </section>
 
       <Convocatoria
+        matchId={id}
+        saved={saved}
+        canEdit={player.is_admin && !m.finished}
+        out={absent.map((p) => ({ id: p.id, name: p.display_name, avatar: absUrls[p.avatar_path ?? ""] }))}
+        tools={player.is_admin && (
+          <WhatsappDialog action={applyWhatsapp.bind(null, id)} players={ps} aliases={aliases ?? []}
+            playedOn={m.played_on} opponent={m.opponent} locked={locked} />
+        )}
         error={!!rosterError}
         empty={!attendance.length && !applicants.length}
         rows={attendance.map((a) => {

@@ -49,3 +49,24 @@ export function assignLineup(players: LinePlayer[]): Lineup {
   for (const p of left) place(p, prefs(p).find((l) => used[l] < CAP[l])!);
   return { slots, bench };
 }
+
+// Coordenadas por defecto (% del campo, x izq→der, y arriba→abajo; portería propia abajo).
+export const SLOT_XY: Record<Slot, [number, number]> = {
+  gk: [50, 88], defL: [27, 68], defR: [73, 68], midL: [16, 44], midC: [50, 48], midR: [84, 44], fwd: [50, 18],
+};
+export type XY = { x: number; y: number };
+export type Placed = { player: LinePlayer; x: number; y: number };
+
+// Titulares = los marcados `starter` si hay alguno (máx. 7); si no, los 7 que elige assignLineup.
+// Posición: la guardada (match_lineup_positions) si existe; si no, el puesto 1-2-3-1 por defecto.
+export function placeLineup(players: LinePlayer[], saved: Record<string, XY> = {}): { field: Placed[]; bench: LinePlayer[] } {
+  const marked = players.some((p) => p.starter);
+  const { slots, bench } = assignLineup(marked ? players.filter((p) => p.starter) : players);
+  const field = SLOTS.flatMap((s) => {
+    const p = slots[s];
+    if (!p) return [];
+    const [x, y] = SLOT_XY[s];
+    return [{ player: p, ...(saved[p.id] ?? { x, y }) }];
+  });
+  return { field, bench: [...bench, ...(marked ? players.filter((p) => !p.starter) : [])].sort(byName) };
+}

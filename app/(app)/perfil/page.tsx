@@ -66,7 +66,7 @@ export default async function PerfilPage() {
         </ActionForm>
       </section>
       <section className="card">
-        <h2 className="mb-2 font-semibold">Buzón de mejoras y sugerencias</h2>
+        <h2 className="mb-2 font-semibold">Buzón de rajadas de la app</h2>
         <ActionForm action={sendSuggestion} className="flex flex-col gap-2">
           <textarea name="body" required maxLength={1000} rows={4} aria-label="Tu sugerencia" placeholder="¿Qué mejorarías de la app?" className="input py-3" />
           <button className="btn-ghost">Enviar a los administradores</button>

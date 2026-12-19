@@ -366,3 +366,28 @@ export async function applyWhatsapp(match: string, _: ActionState, fd: FormData)
     return fail(e);
   }
 }
+
+// Alineación del partido: titulares (máx. 7) con su posición en % del campo. El resto de los que juegan queda en el banquillo.
+export async function saveLineup(match: string, slots: { player_id: string; x: number; y: number }[]): Promise<ActionState> {
+  try {
+    if (!UUID.test(match)) throw new Error("Partido inválido.");
+    if (!Array.isArray(slots) || slots.length > 7) throw new Error("La alineación admite como máximo 7 titulares.");
+    const s = slots.map(({ player_id, x, y }) => {
+      if (typeof player_id !== "string" || !UUID.test(player_id)) throw new Error("Jugador inválido.");
+      const c = (v: unknown) => {
+        if (typeof v !== "number" || !Number.isFinite(v)) throw new Error("Posición inválida.");
+        return Math.min(100, Math.max(0, Math.round(v)));
+      };
+      return { player_id, x: c(x), y: c(y) };
+    });
+    if (new Set(s.map((x) => x.player_id)).size !== s.length) throw new Error("Jugador repetido.");
+    const { supabase } = await admin();
+    const { error } = await supabase.rpc("set_match_lineup", { p_match: match, p_slots: s });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+    revalidatePath(`/partidos/${match}`);
+    revalidatePath(`/admin/partidos/${match}`);
+    return { ok: "Alineación guardada." };
+  } catch (e) {
+    return fail(e);
+  }
+}

@@ -21,7 +21,7 @@ export async function Suggestions({ supabase }: { supabase: SupabaseClient }) {
   const open = items.filter((s) => !s.done).length;
 
   return (
-    <Section fold icon="chat" title="Buzón de sugerencias" desc="Ideas del equipo" open={open > 0} badge={open > 0 && <Count n={open} />}>
+    <Section fold icon="chat" title="Buzón de rajadas de la app" desc="Ideas del equipo" open={open > 0} badge={open > 0 && <Count n={open} />}>
       {items.length ? (
         <ul className="flex flex-col">
           {items.map((s) => (
