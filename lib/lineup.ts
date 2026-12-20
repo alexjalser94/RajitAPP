@@ -57,10 +57,31 @@ export const SLOT_XY: Record<Slot, [number, number]> = {
 export type XY = { x: number; y: number };
 export type Placed = { player: LinePlayer; x: number; y: number };
 
-// Titulares = los marcados `starter` si hay alguno (máx. 7); si no, los 7 que elige assignLineup.
-// Posición: la guardada (match_lineup_positions) si existe; si no, el puesto 1-2-3-1 por defecto.
-export function placeLineup(players: LinePlayer[], saved: Record<string, XY> = {}): { field: Placed[]; bench: LinePlayer[] } {
+const LINE_Y: Record<Line, number> = { POR: 88, DFC: 68, MC: 44, DEL: 18 };
+const PER_ROW = 4; // más de 4 avatares de 72 px en una fila se solapan a 360 px
+
+// Modo automático (sin alineación marcada): todos al campo por su línea favorita (portero marcado a POR, sin posición a MC),
+// cada línea en filas horizontales repartidas; con más de 4 se parte en filas escalonadas (±10 en y). Sin banquillo ni límite.
+export function autoField(players: LinePlayer[]): Placed[] {
+  const lines = Object.fromEntries(LINES.map((l) => [l, [] as LinePlayer[]])) as Record<Line, LinePlayer[]>;
+  for (const p of [...players].sort(byName)) lines[p.goalkeeper ? "POR" : lineOf(p.positions?.[0]) ?? "MC"].push(p);
+  return LINES.flatMap((l) => {
+    const ps = lines[l];
+    const rows = Math.ceil(ps.length / PER_ROW);
+    return Array.from({ length: rows }, (_, r) => {
+      const row = ps.slice(Math.round((r * ps.length) / rows), Math.round(((r + 1) * ps.length) / rows));
+      const y = Math.min(96, Math.max(4, LINE_Y[l] + (r - (rows - 1) / 2) * 10));
+      return row.map((p, i) => ({ player: p, x: Math.round(((i + 1) / (row.length + 1)) * 100), y }));
+    }).flat();
+  });
+}
+
+// Titulares = marcados `starter` o con posición guardada (máx. 7, resto al banquillo; la posición guardada manda).
+// Sin ninguno: modo automático (autoField). Con `forEdit` (editar alineación) sin titulares: los 7 de assignLineup.
+export function placeLineup(players: LinePlayer[], saved: Record<string, XY> = {}, forEdit = false): { field: Placed[]; bench: LinePlayer[] } {
+  players = players.map((p) => (saved[p.id] && !p.starter ? { ...p, starter: true } : p));
   const marked = players.some((p) => p.starter);
+  if (!marked && !forEdit) return { field: autoField(players), bench: [] };
   const { slots, bench } = assignLineup(marked ? players.filter((p) => p.starter) : players);
   const field = SLOTS.flatMap((s) => {
     const p = slots[s];

@@ -6,7 +6,7 @@ import { WhatsappDialog } from "./whatsapp-dialog";
 import { ASSIST_COLS, assistMates, GoalsBalance, MATCH_COLS, assistLabels, type Assist, REPORT_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm, TeamCrest } from "../../../ui";
-import { saveReport, signupMatch } from "./actions";
+import { saveReport, setMyAttendance, signupMatch } from "./actions";
 import { Convocatoria } from "./convocatoria";
 import { liveSignature } from "@/lib/live-signature";
 import { LiveRefresh } from "./live-refresh";
@@ -22,7 +22,8 @@ const SIGNUP_LABEL: Record<string, string> = {
   absent: "no asististe",
 };
 
-type Signup = { signup_role: SignupRole; status: string };
+type Signup = { signup_role: SignupRole; status: string; absence_reason?: string | null };
+const REASONS: Record<string, string> = { viaje: "Viaje", lesion: "Lesión", familia: "Familia", trabajo: "Trabajo", otro: "Otro" };
 type SignupEntry = Signup & { player_id: string; display_name: string };
 
 export default async function PartidoPage({ params }: PageProps<"/partidos/[id]">) {
@@ -38,7 +39,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.rpc("match_results", { p_match: id }),
     supabase.rpc("match_comments", { p_match: id }),
     supabase.from("badges").select("key,emoji,label"),
-    supabase.from("match_signups").select("status,signup_role").eq("match_id", id).eq("player_id", player.id).maybeSingle<Signup>(),
+    supabase.from("match_signups").select("status,signup_role,absence_reason").eq("match_id", id).eq("player_id", player.id).maybeSingle<Signup>(),
     supabase.rpc("match_signup_roster", { p_match: id }),
     supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
     supabase.from("match_assists").select(ASSIST_COLS).eq("match_id", id),
@@ -84,9 +85,12 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
 
   // Fotos de los inscritos sin alineación: el RPC solo devuelve id y nombre; el avatar sale de players.
   const { data: appPlayers } = applicants.length
-    ? await supabase.from("players").select("id,avatar_path").in("id", applicants.map((e) => e.player_id))
-    : { data: [] as { id: string; avatar_path: string | null }[] };
+    ? await supabase.from("players").select("id,avatar_path,positions").in("id", applicants.map((e) => e.player_id))
+    : { data: [] as { id: string; avatar_path: string | null; positions: string[] | null }[] };
   const appPaths = Object.fromEntries((appPlayers ?? []).map((p) => [p.id, p.avatar_path]));
+  const appPos = Object.fromEntries((appPlayers ?? []).map((p) => [p.id, (p.positions ?? []) as string[]]));
+  const going = signup && ["approved", "attended"].includes(signup.status);
+  const notGoing = signup && ["absent", "rejected"].includes(signup.status);
   const appUrls = await signAvatars(supabase, Object.values(appPaths));
 
   const ps = (adminPlayers ?? []) as Player[];
@@ -129,6 +133,32 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
             <button className="btn w-full">Apuntarme</button>
           </ActionForm>
         ))}
+        {!mine && !m.finished && m.played_on >= todayMadrid() && (
+          <div className="mt-3 text-left">
+            <p className="mb-2 text-sm font-semibold">
+              ¿Vas al partido?{" "}
+              <span className="font-normal text-muted">
+                {going ? "Vas ✅" : notGoing ? `No vas ❌${signup?.absence_reason ? ` (${REASONS[signup.absence_reason] ?? "otro"})` : ""}` : signup ? "Pendiente" : "Sin responder"}
+              </span>
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <ActionForm action={setMyAttendance.bind(null, id, true)}>
+                <button className={`${going ? "btn" : "btn-ghost"} min-h-11 w-full`} aria-pressed={!!going}>✅ Voy</button>
+              </ActionForm>
+              <details className="group">
+                <summary className={`${notGoing ? "btn" : "btn-ghost"} min-h-11 w-full cursor-pointer list-none`} aria-pressed={!!notGoing}>❌ No puedo ir</summary>
+                <ActionForm action={setMyAttendance.bind(null, id, false)} className="mt-2 flex flex-col gap-2">
+                  <label htmlFor="absence-reason" className="label">Motivo (opcional)</label>
+                  <select id="absence-reason" name="reason" defaultValue={signup?.absence_reason ?? ""} className="input">
+                    <option value="">Prefiero no decirlo</option>
+                    {Object.entries(REASONS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                  </select>
+                  <button className="btn min-h-11 w-full">Confirmar</button>
+                </ActionForm>
+              </details>
+            </div>
+          </div>
+        )}
       </section>
 
       <Convocatoria
@@ -159,7 +189,8 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
             right: a.player_id === m.coach_player_id ? "DT" : a.role === "played" ? (a.players ? positionsText(a.players.positions) : "") : "Lesionado o banquillo",
           };
         })}
-        applicants={applicants.map((e) => ({ id: e.player_id, name: e.display_name, avatar: appUrls[appPaths[e.player_id] ?? ""], role: SIGNUP_ROLES[e.signup_role], status: e.status }))}
+        applicants={applicants.map((e) => ({ id: e.player_id, name: e.display_name, avatar: appUrls[appPaths[e.player_id] ?? ""], role: SIGNUP_ROLES[e.signup_role], status: e.status,
+          positions: appPos[e.player_id] ?? [], candidate: e.signup_role === "player" && (e.status === "approved" || e.status === "attended") }))}
       >
         {m.finished && <GoalsBalance reports={Object.values(reports)} goalsFor={m.goals_for} />}
       </Convocatoria>

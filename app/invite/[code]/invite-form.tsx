@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { ThemeToggle } from "../../theme-toggle";
 import { useState } from "react";
 import { createClient, syntheticEmail } from "@/lib/supabase/client";
 
@@ -16,7 +17,7 @@ export function InviteForm({ code }: { code: string }) {
     const name = String(f.get("name")).trim();
     const password = String(f.get("password"));
     if (!/^[a-z0-9_]{3,20}$/.test(username)) return setError("Apodo: 3-20 caracteres: letras, números o _.");
-    if (!name || name.length > 40) return setError("Mote: 1-40 caracteres.");
+    if (!name || name.length > 40) return setError("Nombre real: 1-40 caracteres.");
     if (password.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
     if (password !== f.get("password2")) return setError("Las contraseñas no coinciden.");
 
@@ -50,12 +51,13 @@ export function InviteForm({ code }: { code: string }) {
     <main className="flex flex-1 flex-col justify-center gap-6 p-6 pt-16">
       <h1>Únete al equipo</h1>
       <form onSubmit={onSubmit} className="card flex flex-col gap-4">
+        <div className="-mb-2 flex justify-end"><ThemeToggle compact /></div>
         <div>
-          <label htmlFor="name" className="label">Mote (como te llamamos en el equipo)</label>
-          <input id="name" name="name" required maxLength={40} autoComplete="nickname" className="input" />
+          <label htmlFor="name" className="label">Nombre real (no se muestra ni se puede cambiar)</label>
+          <input id="name" name="name" required maxLength={40} autoComplete="name" className="input" />
         </div>
         <div>
-          <label htmlFor="username" className="label">Usuario para entrar (sin espacios, solo para el login)</label>
+          <label htmlFor="username" className="label">Usuario (será tu mote en la app y no se podrá cambiar)</label>
           <input id="username" name="username" required autoComplete="username" autoCapitalize="none" pattern="[A-Za-z0-9_]{3,20}" title="3-20 caracteres: letras, números o _" className="input" />
         </div>
         <div>

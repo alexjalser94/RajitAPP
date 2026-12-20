@@ -31,7 +31,7 @@ export function ProfileForm(props: {
   avatarUrl?: string;
 }) {
   const router = useRouter();
-  const [name, setName] = useState(props.name);
+  const name = props.name; // el mote (usuario) no se edita; la RPC ignora p_display_name
   // 1-3 posiciones; la primera es la favorita (códigos antiguos agrupados).
   const [positions, setPositions] = useState(() => normalizePositions(props.positions));
   const [posMsg, setPosMsg] = useState("");
@@ -139,10 +139,11 @@ export function ProfileForm(props: {
           <input type="file" accept="image/*" onChange={onFile} className="sr-only" />
         </label>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-[7rem] flex-1">
-              <label htmlFor="name" className="label">Mote</label>
-              <input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} className="input" />
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="label">Mote</p>
+              <p className="break-words text-lg font-semibold">{name}</p>
+              <p className="text-xs text-muted">Es tu usuario; no se puede cambiar.</p>
             </div>
             {!complete && save}
           </div>

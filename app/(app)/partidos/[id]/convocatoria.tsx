@@ -21,7 +21,7 @@ export type ConvRow = {
   goals: number;
   assists: number;
 };
-export type ConvApplicant = { id: string; name: string; avatar?: string; role: string; status: string };
+export type ConvApplicant = { id: string; name: string; avatar?: string; role: string; status: string; positions?: string[]; candidate?: boolean }; // candidate: inscrito confirmado como jugador (va al campo)
 export type ConvPerson = { id: string; name: string; avatar?: string };
 
 type View = "list" | "field";
@@ -135,9 +135,16 @@ export function Convocatoria({ rows, applicants, empty, error, children, matchId
   const benchRef = useRef<HTMLDivElement>(null);
   const press = useRef<{ id: string; x0: number; y0: number; moved: boolean } | null>(null);
 
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  const players = rows.filter((r) => r.played && !r.coach);
-  const lineup = placeLineup(players.map((r) => ({ id: r.id, name: r.name, starter: r.starter, goalkeeper: r.goalkeeper, positions: r.positions })), saved);
+  // Inscritos confirmados sin alineación: filas sintéticas para que salgan en el campo (y se puedan colocar).
+  const extra: ConvRow[] = applicants.filter((a) => a.candidate).map((a) => ({
+    id: a.id, name: a.name, avatar: a.avatar, played: true, coach: false, starter: false, goalkeeper: false,
+    positions: a.positions ?? [], tag: "", right: "", goals: 0, assists: 0,
+  }));
+  const byId = new Map([...rows, ...extra].map((r) => [r.id, r]));
+  const players = [...rows.filter((r) => r.played && !r.coach), ...extra];
+  const linePlayers = players.map((r) => ({ id: r.id, name: r.name, starter: r.starter, goalkeeper: r.goalkeeper, positions: r.positions }));
+  const lineup = placeLineup(linePlayers, saved);
+  const fieldApplicants = applicants.filter((a) => !a.candidate);
   const field = edit ? Object.entries(edit).map(([id, p]) => ({ id, ...p })) : lineup.field.map((f) => ({ id: f.player.id, x: f.x, y: f.y }));
   const onField = new Set(field.map((f) => f.id));
   const bench = edit ? players.filter((r) => !onField.has(r.id)) : lineup.bench.map((p) => byId.get(p.id)!);
@@ -253,7 +260,7 @@ export function Convocatoria({ rows, applicants, empty, error, children, matchId
             </div>
           ) : (
             <button type="button" className="btn-ghost mb-2 min-h-11 w-full"
-              onClick={() => { setEdit(Object.fromEntries(field.map((f) => [f.id, { x: f.x, y: f.y }]))); setMsg(null); }}>
+              onClick={() => { setEdit(Object.fromEntries(placeLineup(linePlayers, saved, true).field.map((f) => [f.player.id, { x: f.x, y: f.y }]))); setMsg(null); }}>
               ✏️ Editar alineación
             </button>
           ))}
@@ -304,7 +311,7 @@ export function Convocatoria({ rows, applicants, empty, error, children, matchId
                 ))}
               </ul>
             </div>
-          ) : (bench.length > 0 || applicants.length > 0) && (
+          ) : (bench.length > 0 || fieldApplicants.length > 0) && (
             <div className="mt-3">
               <h3 className="mb-1 text-sm font-semibold">Banquillo</h3>
               <ul className="flex flex-wrap gap-3">
@@ -313,7 +320,7 @@ export function Convocatoria({ rows, applicants, empty, error, children, matchId
                     <Link href={`/jugadores/${r.id}`} aria-label={`Ver perfil de ${r.name}`} className="flex flex-col items-center text-center"><Mini p={r} /></Link>
                   </li>
                 ))}
-                {applicants.map((a) => (
+                {fieldApplicants.map((a) => (
                   <li key={a.id} className="w-16 min-w-0">
                     <Link href={`/jugadores/${a.id}`} aria-label={`Ver perfil de ${a.name}`} className="flex flex-col items-center text-center">
                       <Mini p={a} sub={a.status === "pending" ? "Pendiente" : "Confirmado"} />

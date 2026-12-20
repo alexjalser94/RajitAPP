@@ -55,7 +55,7 @@ select is(public.claim_pending_player((select id from pep)), (select id from pep
 select is(public.me(), (select id from pep), 'me() pasa a ser el pendiente');
 reset role;
 select is((select username || display_name || is_admin::text || pending::text || profile_completed::text from public.players where id = (select id from pep)),
-  'pp4Pepóntruefalsefalse', 'usuario y admin transferidos, se conserva el mote de la convocatoria');
+  'pp4PP4truefalsefalse', 'identidad y admin transferidos');
 select ok(not exists (select 1 from public.players where id = 'b6000000-0000-0000-0000-000000000004'), 'fila nueva borrada');
 select ok(exists (select 1 from public.attendance a join pep on pep.id = a.player_id), 'historial conservado');
 

@@ -17,6 +17,20 @@ export async function signupMatch(id: string, _: ActionState, form: FormData): P
   return { ok: "Solicitud enviada." };
 }
 
+const ABSENCE = ["viaje", "lesion", "familia", "trabajo", "otro"];
+
+// El propio jugador confirma o cancela su asistencia (set_my_attendance, 0064). El motivo solo lo ven él y el admin.
+export async function setMyAttendance(id: string, going: boolean, _: ActionState, form: FormData): Promise<ActionState> {
+  const raw = form.get("reason");
+  const reason = !going && typeof raw === "string" && ABSENCE.includes(raw) ? raw : null;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_my_attendance", { p_match: id, p_going: going, p_reason: reason });
+  if (error) return { error: rpcErrorMessage(error.message) };
+  revalidatePath(`/partidos/${id}`);
+  revalidatePath("/admin");
+  return { ok: going ? "Asistencia confirmada." : "Has indicado que no puedes ir." };
+}
+
 export async function saveReport(id: string, _: ActionState, form: FormData): Promise<ActionState> {
   try {
     const data = readReport(form);

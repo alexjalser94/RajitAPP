@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { signInWithUsername } from "@/lib/supabase/client";
+import { ThemeToggle } from "../theme-toggle";
 
 export function LoginForm() {
   const router = useRouter();
@@ -30,7 +31,10 @@ export function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="card flex flex-col gap-4">
       <div>
-        <label htmlFor="username" className="label">Usuario</label>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <label htmlFor="username" className="label !mb-0">Usuario</label>
+          <ThemeToggle compact />
+        </div>
         <input id="username" name="username" required autoComplete="username" autoCapitalize="none" className="input" />
       </div>
       <div>
