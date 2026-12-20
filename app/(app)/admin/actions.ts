@@ -207,6 +207,19 @@ export async function createInvite(_: ActionState, fd: FormData): Promise<Action
   }
 }
 
+// Cierra un enlace de invitación (caduca ya). RLS invites_admin: solo admin.
+export async function closeInvite(code: string): Promise<ActionState> {
+  try {
+    const { supabase } = await admin();
+    const { error } = await supabase.from("invites").update({ expires_at: new Date().toISOString() }).eq("code", code);
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/admin");
+  return { ok: "Enlace cerrado." };
+}
+
 export async function openMonthPoll(_: ActionState, fd: FormData): Promise<ActionState> {
   try {
     const { supabase } = await admin();

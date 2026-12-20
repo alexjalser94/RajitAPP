@@ -7,7 +7,7 @@ import { SIGNUP_ROLES, fmtDate, monthKey, todayMadrid, type SignupRole } from "@
 import { positionsText } from "@/lib/positions";
 import { ActionForm } from "../../ui";
 import { Avatar, Count, Section } from "./admin-ui";
-import { confirmAttendance, createInvite, grantHonorary, openMonthPoll, reviewSignup, revokeHonorary } from "./actions";
+import { closeInvite, confirmAttendance, createInvite, grantHonorary, openMonthPoll, reviewSignup, revokeHonorary } from "./actions";
 
 type Signup = {
   match_id: string;
@@ -23,7 +23,7 @@ export default async function AdminPage() {
   if (!player.is_admin) notFound();
   const [{ data: players }, { data: invites }, { data: signups }, { data: honTrophies }, { data: honGranted }] = await Promise.all([
     supabase.from("players").select(`${PLAYER_COLS},pending`).order("display_name"),
-    supabase.from("invites").select("code,expires_at,player_id,is_admin").is("used_at", null).gt("expires_at", new Date().toISOString()),
+    supabase.from("invites").select("code,expires_at,player_id,is_admin,reusable,redeemed_count").is("used_at", null).gt("expires_at", new Date().toISOString()),
     supabase
       .from("match_signups")
       .select("match_id,player_id,status,signup_role,players(display_name),matches(played_on,opponent)")
@@ -155,6 +155,15 @@ export default async function AdminPage() {
               <li key={i.code} className="flex flex-col gap-1 rounded-xl border border-line bg-sunken p-3">
                 <CopyLink path={`/invite/${i.code}`} />
                 <span>{i.is_admin ? "admin" : "jugador"} · caduca {new Date(i.expires_at).toLocaleDateString("es-ES")}</span>
+                {i.reusable && (
+                  <div className="flex items-center gap-2">
+                    <span className="chip whitespace-nowrap text-accent">Reutilizable</span>
+                    <span>{i.redeemed_count} {i.redeemed_count === 1 ? "alta" : "altas"}</span>
+                  </div>
+                )}
+                <ActionForm action={closeInvite.bind(null, i.code)}>
+                  <button className="btn-ghost btn-danger w-full">Cerrar enlace</button>
+                </ActionForm>
               </li>
             ))}
           </ul>

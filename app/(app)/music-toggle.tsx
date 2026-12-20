@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 const KEY = "rajit-music"; // "1" = estaba sonando; "t" = segundo por el que iba
 
 // Segundos donde empieza cada estribillo; se marcan con puntos en la barra. Vacío = sin puntos.
-const CHORUS: number[] = [];
+const CHORUS: number[] = [72, 128, 192, 264]; // estimado por análisis del audio (±4 s); alternativa: 100, 160, 180, 252
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 

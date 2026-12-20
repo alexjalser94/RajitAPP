@@ -33,7 +33,8 @@ select lives_ok($$select public.submit_ballot('c5600000-0000-0000-0000-000000000
 insert into res select public.match_live_results('c5600000-0000-0000-0000-000000000001');
 select is((select j->>'state' from res), 'live', 'tras 1 voto: live');
 select is((select (e->>'avg_score')::numeric from res, jsonb_array_elements(j->'results') e where e->>'display_name' = 'LN2'), 6.0, 'media con 1 voto');
-select ok((select j->'results' from res) @> '[{"display_name":"LN2","awards":{"mvp":0}}]', 'premio provisional con 1 voto');
+-- 0070: los premios en vivo solo entre objetivos con >= anon_threshold() notas.
+select ok(not ((select j->'results' from res) @> '[{"display_name":"LN2","awards":{"mvp":0}}]'), 'sin premio provisional con 1 voto (k para premios)');
 select ok((select j::text from res) not ilike '%oculto%', 'sin comentarios en vivo');
 select ok(not (select j from res) ?| array['total_ballots', 'published_ballots', 'needed'], 'sin total de recibos');
 select set_config('request.jwt.claims', '{"sub":"a5600000-0000-0000-0000-000000000002","role":"authenticated"}', true);

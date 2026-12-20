@@ -220,7 +220,7 @@ export function ResultsList({
   /** En vivo: media en pasos de 0,5 y sin recuentos (solo presencia). */
   live?: boolean;
 }) {
-  if (!res.length) return <p className="text-sm text-muted">Se publican al cerrar la votación si han votado al menos 3.</p>;
+  if (!res.length) return <p className="text-sm text-muted">Aparece en directo cuando hayan votado al menos 3 (si ya has votado) o al cerrar la votación.</p>;
   const sorted = [...res].sort((x, y) => (x.kind === y.kind ? Number(y.avg_score) - Number(x.avg_score) : x.kind === "coach" ? 1 : -1));
   return (
     <ol className="flex flex-col gap-3">

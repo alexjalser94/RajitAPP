@@ -14,7 +14,7 @@ export const MAX_CHARS = 5000;
 export const MAX_LINES = 80;
 
 // Decoración que no forma parte de un nombre: emojis, banderas, FE0F, ZWJ, tonos de piel, keycap y *_~.
-const DECOR = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}️‍\u{1F3FB}-\u{1F3FF}⃣*_~]/gu;
+const DECOR = /[\p{Cf}\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}️‍\u{1F3FB}-\u{1F3FF}⃣*_~]/gu;
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 const clean = (s: string) => squash(s.replace(DECOR, ""));
 

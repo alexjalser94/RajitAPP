@@ -16,7 +16,7 @@ export function InviteForm({ code }: { code: string }) {
     const username = String(f.get("username")).trim().toLowerCase();
     const name = String(f.get("name")).trim();
     const password = String(f.get("password"));
-    if (!/^[a-z0-9_]{3,20}$/.test(username)) return setError("Usuario: 3-20 caracteres: letras, números o _.");
+    if (username.length < 3 || username.length > 20 || !/^[a-z0-9_]+(\.[a-z0-9_]+)*$/.test(username)) return setError("Usuario: 3-20 caracteres: letras, números, _ o . (sin punto al principio, al final ni dos seguidos).");
     if (!name || name.length > 40) return setError("Nombre real: 1-40 caracteres.");
     if (password.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
     if (password !== f.get("password2")) return setError("Las contraseñas no coinciden.");
@@ -66,7 +66,7 @@ export function InviteForm({ code }: { code: string }) {
         </div>
         <div>
           <label htmlFor="username" className="label">Usuario (será tu mote en la app y no se podrá cambiar)</label>
-          <input id="username" name="username" required autoComplete="username" autoCapitalize="none" pattern="[A-Za-z0-9_]{3,20}" title="3-20 caracteres: letras, números o _" className="input" />
+          <input id="username" name="username" required autoComplete="username" autoCapitalize="none" pattern="[A-Za-z0-9_.]{3,20}" title="3-20 caracteres: letras, números, _ o ." className="input" />
         </div>
         <div>
           <label htmlFor="password" className="label">Contraseña</label>
