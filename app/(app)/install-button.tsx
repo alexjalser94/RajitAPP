@@ -156,6 +156,10 @@ function GuideDialog({ guide, open, intro, onClose, onInstall }: {
 export function InstallPrompt() {
   const mode = useSyncExternalStore(subscribe, getSnapshot, () => "none" as Mode);
   const [closed, setClosed] = useState(false);
+  // Pide almacenamiento persistente: evita que el navegador borre los datos de la app (sesión, caché) por falta de espacio.
+  useEffect(() => {
+    void navigator.storage?.persist?.().catch(() => {});
+  }, []);
   const guide = mode === "none" ? null : getGuide();
   if (!guide) return null;
 

@@ -149,6 +149,16 @@ export function ProfileForm(props: {
           </div>
         </div>
       </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="btn-ghost flex min-h-11 cursor-pointer items-center justify-center gap-1 text-sm focus-within:shadow-[var(--me-focus)]">
+          🖼️ Galería
+          <input type="file" accept="image/*" onChange={onFile} className="sr-only" />
+        </label>
+        <label className="btn-ghost flex min-h-11 cursor-pointer items-center justify-center gap-1 text-sm focus-within:shadow-[var(--me-focus)]">
+          📷 Hacerme una foto
+          <input type="file" accept="image/*" capture="user" onChange={onFile} className="sr-only" />
+        </label>
+      </div>
       <fieldset>
         <legend className="label">Posiciones</legend>
         <p className="mb-1.5 text-xs text-muted">Toca para añadir otras posiciones · mantén pulsado para tu favorita (máx. 3)</p>
