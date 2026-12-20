@@ -11,7 +11,7 @@ select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-0000000
 select public.redeem_invite('mote-test-code-1', 'Alejandro Jaldo');
 reset role;
 
-select is((select display_name from public.players where username = 'bronco'), 'Bronco', 'display_name = usuario con inicial en mayuscula');
+select is((select display_name from public.players where username = 'bronco'), '@bronco', 'display_name = @usuario');
 select is((select full_name from public.players where username = 'bronco'), 'Alejandro Jaldo', 'el nombre real va a full_name');
 
 update public.players set positions = '{POR}', avatar_path = 'a7000000-0000-0000-0000-000000000001/a.png', profile_completed = true where username = 'bronco';
@@ -20,7 +20,7 @@ select set_config('request.jwt.claims', '{"sub":"a7000000-0000-0000-0000-0000000
 select public.update_profile('Otro Nombre', '{POR,DEL}', 'a7000000-0000-0000-0000-000000000001/a.png');
 reset role;
 
-select is((select display_name from public.players where username = 'bronco'), 'Bronco', 'update_profile no cambia el mote');
+select is((select display_name from public.players where username = 'bronco'), '@bronco', 'update_profile no cambia el mote');
 select is((select full_name from public.players where username = 'bronco'), 'Alejandro Jaldo', 'update_profile no cambia el nombre real');
 select is((select positions::text from public.players where username = 'bronco'), '{POR,DEL}', 'update_profile guarda posiciones');
 

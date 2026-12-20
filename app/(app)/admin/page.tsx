@@ -168,7 +168,7 @@ export default async function AdminPage() {
               <Avatar name={p.display_name} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{p.display_name}</p>
-                <p className="truncate text-xs text-muted">{p.pending ? "Creado desde la convocatoria" : `@${p.username} · ${positionsText(p.positions, " ")}`}</p>
+                <p className="truncate text-xs text-muted">{p.pending ? "Creado desde la convocatoria" : positionsText(p.positions, " ")}</p>
               </div>
               {p.pending && <span className="chip shrink-0 whitespace-nowrap text-xs text-muted">Sin perfil</span>}
               {!p.active && <span className="chip shrink-0 whitespace-nowrap text-xs font-semibold text-danger">Inactivo</span>}
