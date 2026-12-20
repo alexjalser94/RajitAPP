@@ -3,12 +3,13 @@
 -- goals_for/goals_against = desde el punto de vista de FF Videosistemas. Partidos sin publicar.
 -- Cada semana: editar la lista de abajo (resultados / cambios de fecha u hora) y ejecutar de nuevo.
 -- voting_closes_at: dia del partido + 3 dias (solo se aplica al INSERT; el upsert no la toca).
--- Nota: la web no lista las jornadas 1 y 2.
 
 with admin as (
   select id from public.players where is_admin order by created_at limit 1
 ), v(jornada, played_on, kickoff, is_home, opponent, goals_for, goals_against, finished) as (
   values
+    (1,  date '2026-10-18', time '14:00', false, 'Achanta FC',            3, 2, true),
+    (2,  date '2026-10-25', time '16:30', true,  'Bayern De Moli FC',      1, 9, true),
     (3,  date '2026-11-08', time '12:45', false, 'Hangover 69',            2, 6, true),
     (4,  date '2026-11-15', time '11:30', true,  'Barrilete Cosmico',      6, 2, true),
     (5,  date '2026-11-22', time '19:00', false, 'Talarubias FC',          1, 2, true),
