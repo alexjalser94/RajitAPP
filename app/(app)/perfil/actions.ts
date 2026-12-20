@@ -1,6 +1,6 @@
 "use server";
 
-import { requireMember, rpcErrorMessage } from "@/lib/session";
+import { requireMember, rpcErrorMessage, safeMessage } from "@/lib/session";
 import type { ActionState } from "../../ui";
 
 // Solo la propia: cambia la cuenta de la sesión; no se acepta ningún id de jugador del cliente.
@@ -14,7 +14,7 @@ export async function changePassword(_: ActionState, fd: FormData): Promise<Acti
     if (error) throw new Error(error.message);
     return { ok: "Contraseña cambiada." };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : String(e) };
+    return { error: safeMessage(e instanceof Error ? e.message : String(e)) };
   }
 }
 
@@ -25,6 +25,6 @@ export async function sendSuggestion(_: ActionState, fd: FormData): Promise<Acti
     if (error) throw new Error(rpcErrorMessage(error.message));
     return { ok: "Gracias, los administradores la leerán." };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : String(e) };
+    return { error: safeMessage(e instanceof Error ? e.message : String(e)) };
   }
 }

@@ -28,7 +28,7 @@ const TABS: { id: string; label: string; rows: Row[]; note?: string }[] = [
     label: "Premios",
     rows: [
       ["🏅", "MVP", "+4"],
-      ["🤡", "ÑVP (Vaya día)", "−4"],
+      ["💩", "ÑVP (Vaya día)", "−4"],
       ["🎩", "Dandy", "+2"],
     ],
   },

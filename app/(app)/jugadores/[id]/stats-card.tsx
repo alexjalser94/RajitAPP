@@ -18,9 +18,9 @@ const level = (s: number | null) =>
 
 function Hero({ value, label, sub, cls = "" }: { value: string; label: string; sub?: string; cls?: string }) {
   return (
-    <div className="flex min-w-0 flex-col items-center rounded-xl border border-line px-2 py-3 text-center">
-      <span className={`text-3xl font-extrabold leading-none ${cls}`}>{value}</span>
-      <span className="mt-1.5 text-xs font-semibold">{label}</span>
+    <div className="flex min-w-0 flex-col items-center rounded-xl border border-line px-1 py-3 text-center">
+      <span className={`whitespace-nowrap text-[clamp(1.25rem,7vw,1.875rem)] font-extrabold leading-none ${cls}`}>{value}</span>
+      <span className="mt-1.5 text-xs font-semibold leading-tight [overflow-wrap:anywhere]">{label}</span>
       {sub && <span className="text-[11px] text-muted">{sub}</span>}
     </div>
   );
@@ -66,7 +66,7 @@ export function StatsCard({ year, w, acts }: { year: number; w: StatsWrapped; ac
   return (
     <section className="card flex flex-col gap-3">
       <h2>Estadísticas {year}</h2>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <Hero value={n(w.avg_score)} label="Nota media" cls={level(w.avg_score)} />
         <Hero value={w.rank ? `${top}${w.rank}º` : "—"} label="Puesto en medias" sub={w.rank ? `de ${w.ranked}` : undefined} />
         <Hero value={String(w.played)} label="Partidos jugados" sub={`${w.rated} valorados`} />
@@ -77,7 +77,7 @@ export function StatsCard({ year, w, acts }: { year: number; w: StatsWrapped; ac
         <Cell emoji="💩" value={w.awards.vaya_dia} label="ÑVP" accent />
       </div>
       {acts && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-2">
+        <div className={`grid gap-2 ${acts.keeper ? "grid-cols-3" : "grid-cols-4"}`}>
           <Cell emoji="⚽" value={acts.goals} label="Goles" />
           <Cell emoji="🅰️" value={acts.assists} label="Asistencias" />
           <Cell emoji="🟨" value={acts.yellow} label="Amarillas" />

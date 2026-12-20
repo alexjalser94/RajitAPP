@@ -16,7 +16,7 @@ export function InviteForm({ code }: { code: string }) {
     const username = String(f.get("username")).trim().toLowerCase();
     const name = String(f.get("name")).trim();
     const password = String(f.get("password"));
-    if (!/^[a-z0-9_]{3,20}$/.test(username)) return setError("Apodo: 3-20 caracteres: letras, números o _.");
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) return setError("Usuario: 3-20 caracteres: letras, números o _.");
     if (!name || name.length > 40) return setError("Nombre real: 1-40 caracteres.");
     if (password.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
     if (password !== f.get("password2")) return setError("Las contraseñas no coinciden.");
@@ -40,7 +40,15 @@ export function InviteForm({ code }: { code: string }) {
     }
     const { error: rpcError } = await supabase.rpc("redeem_invite", { p_code: code, p_display_name: name });
     setPending(false);
-    if (rpcError) return setError(rpcError.code === "23505" ? "Ese nombre de usuario ya existe." : rpcError.message);
+    // "ya tienes jugador": el canje anterior sí llegó a hacerse (reintento tras un corte): seguimos como éxito.
+    if (rpcError && !/ya tienes jugador/.test(rpcError.message)) {
+      return setError(
+        rpcError.code === "23505" ? "Ese nombre de usuario ya existe."
+        : /invitacion invalida/.test(rpcError.message) ? "Esta invitación no es válida o ha caducado. Pide otra a un admin."
+        : /jugador ya vinculado/.test(rpcError.message) ? "Este perfil ya está vinculado a otra cuenta."
+        : "No se pudo completar el alta. Inténtalo de nuevo.",
+      );
+    }
     // Cuenta creada: cerramos la sesión y pasamos al login (el perfil se completa al entrar).
     await supabase.auth.signOut();
     router.replace("/login?alta=1");

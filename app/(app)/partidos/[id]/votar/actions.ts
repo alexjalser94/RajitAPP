@@ -47,12 +47,15 @@ export async function submitBallot(matchId: string, ratings: Rating[], awards: A
   };
   // Reintento ante deadlock/serialización/timeout; idempotente: el voto doble lo rechaza ballots (23505).
   let error;
+  let retried = false;
   for (let attempt = 0; ; attempt++) {
     ({ error } = await supabase.rpc("submit_ballot", args));
     if (!error || attempt >= 2 || !TRANSIENT_CODES.includes(error.code)) break;
+    retried = true;
     console.warn("[submit_ballot] reintento", attempt + 1, error.code);
     await new Promise((r) => setTimeout(r, 50 + Math.random() * 200));
   }
-  if (error) return { error: TRANSIENT_CODES.includes(error.code) ? BUSY_MESSAGE : rpcErrorMessage(error.message) };
+  // Tras un reintento, 23505 = el primer intento sí se guardó: es éxito.
+  if (error && !(retried && error.code === "23505")) return { error: TRANSIENT_CODES.includes(error.code) ? BUSY_MESSAGE : rpcErrorMessage(error.message) };
   redirect(`/partidos/${matchId}`);
 }

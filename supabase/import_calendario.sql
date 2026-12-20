@@ -1,8 +1,9 @@
 -- RajitAPP: carga/actualizacion del calendario de FF Videosistemas (NO es migracion; idempotente).
 -- Fuente: https://juegosmunicipales.lasrozas.es/es/team/view/9491#matches  (Futbol 7 Senior Primera Division 26/27)
 -- goals_for/goals_against = desde el punto de vista de FF Videosistemas. Partidos sin publicar.
+-- Sin ningun admin todavia, created_by queda a null (opcional desde 0057).
 -- Cada semana: editar la lista de abajo (resultados / cambios de fecha u hora) y ejecutar de nuevo.
--- voting_closes_at: dia del partido + 3 dias (solo se aplica al INSERT; el upsert no la toca).
+-- voting_closes_at: dia del partido + 4 dias (solo se aplica al INSERT; el upsert no la toca).
 
 with admin as (
   select id from public.players where is_admin order by created_at limit 1
@@ -27,7 +28,7 @@ insert into public.matches
 select v.jornada, v.played_on, v.kickoff, v.is_home, v.opponent, v.goals_for, v.goals_against, v.finished,
        'La Dehesa - F7 Norte Recinto Ferial', false,
        ((v.played_on + 4)::timestamp at time zone 'Europe/Madrid'), admin.id
-  from v cross join admin
+  from v left join admin on true
 on conflict (jornada) do update
   set played_on = excluded.played_on, kickoff = excluded.kickoff, is_home = excluded.is_home,
       opponent = excluded.opponent, goals_for = excluded.goals_for,

@@ -50,6 +50,7 @@ export function ProfileForm(props: {
     }, 500);
   };
   const release = () => clearTimeout(hold.current.t);
+  const [photoMenu, setPhotoMenu] = useState(false);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState(props.avatarUrl);
   const [error, setError] = useState("");
@@ -83,7 +84,7 @@ export function ProfileForm(props: {
       const { error } = await supabase.storage.from("avatars").upload(path, photo, { upsert: true, contentType: photo.type });
       if (error) {
         setPending(false);
-        return setError(`Error subiendo la foto: ${error.message}`);
+        return setError("No se pudo subir la foto. Prueba con otra o inténtalo de nuevo.");
       }
     }
     const { error } =
@@ -98,7 +99,7 @@ export function ProfileForm(props: {
     setPending(false);
     if (error || nameError) {
       const e = (error ?? nameError)!;
-      return setError(e.code === "23505" ? "Ese nombre de usuario ya existe." : e.message);
+      return setError(e.code === "23505" ? "Ese nombre de usuario ya existe." : "No se pudo guardar el perfil. Inténtalo de nuevo.");
     }
     router.replace(props.mode === "complete" ? "/" : "/perfil");
     router.refresh();
@@ -128,16 +129,32 @@ export function ProfileForm(props: {
   return (
     <form onSubmit={onSubmit} className={`flex flex-col gap-4 ${complete ? "" : "card"}`}>
       <div className="flex items-start gap-3">
-        <label className="relative block size-24 shrink-0 cursor-pointer rounded-full focus-within:shadow-[var(--me-focus)]" aria-label="Cambiar foto" title="Cambiar foto">
-          <Avatar url={preview} name={name || "?"} size={96} />
-          <span aria-hidden="true" className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full border border-line bg-[var(--me-brand)] text-[var(--me-on-brand)]">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14.5 4h-5L8 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3z" />
-              <circle cx="12" cy="13" r="3.5" />
-            </svg>
-          </span>
-          <input type="file" accept="image/*" onChange={onFile} className="sr-only" />
-        </label>
+        <div className="relative shrink-0" onKeyDown={(e) => e.key === "Escape" && setPhotoMenu(false)}>
+          <button type="button" className="relative block size-24 rounded-full focus-visible:shadow-[var(--me-focus)]" aria-label="Cambiar foto" aria-haspopup="menu" aria-expanded={photoMenu} title="Cambiar foto" onClick={() => setPhotoMenu((v) => !v)}>
+            <Avatar url={preview} name={name || "?"} size={96} />
+            <span aria-hidden="true" className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full border border-line bg-[var(--me-brand)] text-[var(--me-on-brand)]">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14.5 4h-5L8 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3z" />
+                <circle cx="12" cy="13" r="3.5" />
+              </svg>
+            </span>
+          </button>
+          {photoMenu && (
+            <>
+              <button type="button" aria-label="Cerrar menú" tabIndex={-1} className="fixed inset-0 z-10 cursor-default" onClick={() => setPhotoMenu(false)} />
+              <div role="menu" className="card absolute left-0 top-full z-20 mt-2 flex w-56 flex-col gap-1 !p-2 shadow-lg">
+                <label role="menuitem" className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--me-radius-sm)] px-3 font-semibold focus-within:shadow-[var(--me-focus)]">
+                  🖼️ Elegir de la galería
+                  <input type="file" accept="image/*" onChange={(e) => { setPhotoMenu(false); void onFile(e); }} className="sr-only" />
+                </label>
+                <label role="menuitem" className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--me-radius-sm)] px-3 font-semibold focus-within:shadow-[var(--me-focus)]">
+                  📷 Hacer una foto
+                  <input type="file" accept="image/*" capture="user" onChange={(e) => { setPhotoMenu(false); void onFile(e); }} className="sr-only" />
+                </label>
+              </div>
+            </>
+          )}
+        </div>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1">
@@ -148,16 +165,6 @@ export function ProfileForm(props: {
             {!complete && save}
           </div>
         </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="btn-ghost flex min-h-11 cursor-pointer items-center justify-center gap-1 text-sm focus-within:shadow-[var(--me-focus)]">
-          🖼️ Galería
-          <input type="file" accept="image/*" onChange={onFile} className="sr-only" />
-        </label>
-        <label className="btn-ghost flex min-h-11 cursor-pointer items-center justify-center gap-1 text-sm focus-within:shadow-[var(--me-focus)]">
-          📷 Hacerme una foto
-          <input type="file" accept="image/*" capture="user" onChange={onFile} className="sr-only" />
-        </label>
       </div>
       <fieldset>
         <legend className="label">Posiciones</legend>
