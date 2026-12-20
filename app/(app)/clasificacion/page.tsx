@@ -19,7 +19,7 @@ type Row = {
 };
 
 const TABS = {
-  medias: { label: "Medias", value: (r: Row) => r.avg_score ?? -1, fmt: (r: Row) => (r.avg_score == null ? "—" : Number(r.avg_score).toFixed(2)) },
+  medias: { label: "Medias", value: (r: Row) => r.avg_score ?? -1, fmt: (r: Row) => (r.avg_score == null ? "0" : Number(r.avg_score).toFixed(2)) },
   mvp: { label: "MVP 🏆", value: (r: Row) => r.mvp, fmt: (r: Row) => `${r.mvp}` },
   nvp: { label: "ÑVP 💩", value: (r: Row) => r.vaya_dia, fmt: (r: Row) => `${r.vaya_dia}` },
   valor: { label: "Valor 💶", value: () => 0, fmt: () => "" },
@@ -35,26 +35,25 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
   const [{ data }, market, { data: players }] = await Promise.all([
     supabase.rpc("season_rankings", { p_year: year }),
     marketValues(supabase),
-    tab === "valor"
-      ? supabase.from("players").select("id,display_name,avatar_path").eq("active", true)
-      : Promise.resolve({ data: null }),
+    supabase.from("players").select("id,display_name,avatar_path").eq("active", true),
   ]);
   const { value, fmt } = TABS[tab];
-  const rows = tab === "valor"
-    // Valor de mercado: todos los jugadores activos, de mayor a menor.
-    ? ((players ?? []) as { id: string; display_name: string; avatar_path: string | null }[])
-        .map((p) => ({ player_id: p.id, display_name: p.display_name, avatar_path: p.avatar_path } as Row))
-        .filter((r) => market[r.player_id])
-        .sort((a, b) => {
-          const [x, y] = [market[a.player_id], market[b.player_id]];
-          const by = order === "valor" ? Number(y.value) - Number(x.value)
-            : (order === "sube" ? 1 : -1) * (Number(y.delta_last ?? 0) - Number(x.delta_last ?? 0));
-          return by || a.display_name.localeCompare(b.display_name);
-        })
-    : ((data ?? []) as Row[])
-        .filter((r) => (tab === "medias" ? r.avg_score != null : value(r) > 0))
-        // Desempate de MVP: mejor media de puntos.
-        .sort((a, b) => value(b) - value(a) || (tab === "mvp" ? (b.avg_score ?? -1) - (a.avg_score ?? -1) : 0) || a.display_name.localeCompare(b.display_name));
+  const all = (players ?? []) as { id: string; display_name: string; avatar_path: string | null }[];
+  const byId = new Map(((data ?? []) as Row[]).map((r) => [r.player_id, r]));
+  // Todos los jugadores activos salen siempre: sin datos, a 0 (y con su valor de mercado actual).
+  const zero = (p: (typeof all)[number]): Row => ({ player_id: p.id, display_name: p.display_name, avatar_path: p.avatar_path, played: 0, rated: 0, avg_score: null, mvp: 0, dandy: 0, vaya_dia: 0, pos_badges: 0, neg_badges: 0 });
+  const rows = (tab === "valor" ? all.filter((p) => market[p.id]) : all)
+    .map((p) => byId.get(p.id) ?? zero(p))
+    .sort((a, b) => {
+      if (tab === "valor") {
+        const [x, y] = [market[a.player_id], market[b.player_id]];
+        const by = order === "valor" ? Number(y.value) - Number(x.value)
+          : (order === "sube" ? 1 : -1) * (Number(y.delta_last ?? 0) - Number(x.delta_last ?? 0));
+        return by || a.display_name.localeCompare(b.display_name);
+      }
+      // Desempate de MVP: mejor media de puntos.
+      return value(b) - value(a) || (tab === "mvp" ? (b.avg_score ?? -1) - (a.avg_score ?? -1) : 0) || a.display_name.localeCompare(b.display_name);
+    });
   const top = Math.max(1, ...rows.map(value));
   const urls = await signAvatars(supabase, rows.map((r) => r.avatar_path));
 
@@ -92,7 +91,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
         <ol className="card flex flex-col gap-1">
           {rows.map((r, i) => {
             const me = r.player_id === player.id;
-            const medal = i < 3 ? ["🥇", "🥈", "🥉"][i] : null;
+            const medal = i < 3 && (tab === "valor" || value(r) > 0) ? ["🥇", "🥈", "🥉"][i] : null;
             const mv = market[r.player_id];
             return (
               <li key={r.player_id} className={`row rounded-xl px-2 py-2 ${me ? "bg-[var(--brand-tint)] font-semibold text-accent" : ""}`}>
@@ -113,7 +112,10 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
                   ) : (
                     <>
                       <span className="shrink-0 whitespace-nowrap text-xs text-muted">{r.played} PJ</span>
-                      <span className={`min-w-12 shrink-0 text-right font-mono font-extrabold ${i < 3 ? "text-xl" : ""}`}>{fmt(r)}</span>
+                      <span className="flex shrink-0 flex-col items-end">
+                        <span className={`min-w-12 text-right font-mono font-extrabold ${medal ? "text-xl" : ""}`}>{fmt(r)}</span>
+                        {mv && <span className="text-[11px] text-muted">{fmtEur(Number(mv.value))}</span>}
+                      </span>
                     </>
                   )}
                 </div>
