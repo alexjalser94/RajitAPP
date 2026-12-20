@@ -8,7 +8,8 @@ export const TROPHY_SVG = new Set<string>([
 
 // Animación al pulsar el trofeo (keyframes en globals.css); por defecto "boing".
 export const TROPHY_ANIM: Record<string, string> = {
-  torpe: "fall", pillo: "fall", metepatas: "shake", sergio_ramos: "fly", deja_intentarlo: "sad",
+  torpe: "fall",
+  capucha_al_bus: "fly", pillo: "fall", metepatas: "shake", sergio_ramos: "fly", deja_intentarlo: "sad",
   nueve_mm: "kick", francotirador: "kick", triple_20: "zoom", salmonete: "wobble", juninho: "fly",
   puskas: "flip", rogerio_ceni: "kick", puchimbol: "punch", amigos_bronco: "boing", estatua: "freeze",
   t_rex: "boing", el_pupas: "wobble", sinverguenza: "fly", willy_fog: "fly",

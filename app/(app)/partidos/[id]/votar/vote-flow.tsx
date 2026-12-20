@@ -144,14 +144,14 @@ function RatingStep({
         <label htmlFor="comment" className={`${sectionTitle} mb-2 block`}>Comentario (opcional)</label>
         <textarea
           id="comment"
-          maxLength={280}
+          maxLength={250}
           rows={3}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           className="input py-3"
           placeholder="Ej.: Gran partido, cerró bien la banda…"
         />
-        <p className="text-right text-xs text-muted">{comment.length}/280</p>
+        <p className="text-right text-xs text-muted">{comment.length}/250</p>
       </section>
 
       <div className="grid gap-2" style={{ gridTemplateColumns: onBack ? "1fr 2fr" : "1fr" }}>
@@ -187,7 +187,7 @@ type Props = {
 };
 
 // Borrador SOLO en este dispositivo (localStorage): nunca se envía al servidor, para no ligar notas a su autor.
-type Draft = { v: 1; savedAt: number; step: number; inList: boolean; ratings: Record<string, Rating>; awards: Partial<Awards>; rival: number | null };
+type Draft = { v: 1; savedAt: number; step: number; inList: boolean; ratings: Record<string, Rating>; awards: Partial<Awards>; rival: number | null; team?: number | null; teamComment?: string };
 const DRAFT_MAX_AGE = 3 * 24 * 3600 * 1000;
 const draftKey = (matchId: string, voterId: string) => `rajit-vote-draft:${matchId}:${voterId}`;
 const halfStep = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n * 2);
@@ -213,6 +213,8 @@ function loadDraft(key: string, players: Target[], coach: Target | null, badges:
       Number.isInteger(d.step) && d.step >= 0 && d.step <= total + 2 &&
       typeof d.inList === "boolean" &&
       (d.rival === null || (halfStep(d.rival) && d.rival >= 0 && d.rival <= 10)) &&
+      (d.team == null || (halfStep(d.team) && d.team >= 0 && d.team <= 10)) &&
+      (d.teamComment === undefined || (typeof d.teamComment === "string" && d.teamComment.length <= 250)) &&
       d.awards && typeof d.awards === "object" &&
       (Object.keys(d.awards) as string[]).every((k) => k in AWARDS && ids.has((d.awards as Record<string, string>)[k])) &&
       d.ratings && typeof d.ratings === "object" &&
@@ -223,7 +225,7 @@ function loadDraft(key: string, players: Target[], coach: Target | null, badges:
           (isCoach ? coach?.id === id : ids.has(id)) &&
           r?.target_id === id && r.kind === (isCoach ? "coach" : "player") &&
           halfStep(r.score) && r.score >= -2 && r.score <= 10 &&
-          typeof r.comment === "string" && r.comment.length <= 280 &&
+          typeof r.comment === "string" && r.comment.length <= 250 &&
           Array.isArray(r.badges) && r.badges.length <= (isCoach ? 0 : 3) && new Set(r.badges).size === r.badges.length &&
           r.badges.every((b) => badgeKeys.has(b))
         );
@@ -260,6 +262,8 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
   const [ratings, setRatings] = useState<Record<string, Rating>>(draft?.ratings ?? {});
   const [awards, setAwards] = useState<Partial<Awards>>(draft?.awards ?? {});
   const [rival, setRival] = useState<number | null>(draft?.rival ?? null); // null = sin valorar
+  const [team, setTeam] = useState<number | null>(draft?.team ?? null);
+  const [teamComment, setTeamComment] = useState(draft?.teamComment ?? "");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const stopSaving = useRef(false);
@@ -269,12 +273,12 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
     const t = setTimeout(() => {
       if (stopSaving.current) return;
       try {
-        const d: Draft = { v: 1, savedAt: Date.now(), step, inList, ratings, awards, rival };
+        const d: Draft = { v: 1, savedAt: Date.now(), step, inList, ratings, awards, rival, team, teamComment };
         localStorage.setItem(storageKey, JSON.stringify(d));
       } catch {} // sin almacenamiento: se vota igual, sin guardado
     }, 300);
     return () => clearTimeout(t);
-  }, [storageKey, step, inList, ratings, awards, rival]);
+  }, [storageKey, step, inList, ratings, awards, rival, team, teamComment]);
 
   const restart = () => {
     clearDraft(storageKey);
@@ -284,6 +288,8 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
     setRatings({});
     setAwards({});
     setRival(null);
+    setTeam(null);
+    setTeamComment("");
   };
 
   if (!players.length) return <p className="card">No hay compañeros que puntuar en este partido.</p>;
@@ -445,6 +451,49 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
           </ul>
           <p className="text-xs text-muted">Tu nota es anónima; solo se muestra la media cuando hay votos suficientes.</p>
         </section>
+        <section className="card flex flex-col items-center gap-3 text-center">
+          <div>
+            <h2 className="text-lg font-bold">Valora a tu equipo</h2>
+            <p className="text-sm text-muted">Cómo ha jugado el equipo en general · opcional</p>
+          </div>
+          <output htmlFor="team" className="text-4xl font-extrabold leading-none text-accent">{team === null ? "—" : team.toFixed(1)}</output>
+          <input
+            id="team"
+            type="range"
+            min={0}
+            max={10}
+            step={0.5}
+            value={team ?? 5}
+            aria-label="Nota para tu equipo"
+            aria-valuetext={team === null ? "Sin valorar" : undefined}
+            onChange={(e) => setTeam(Number(e.target.value))}
+            onPointerDown={() => team === null && setTeam(5)}
+            onTouchStart={() => team === null && setTeam(5)}
+            onKeyDown={() => team === null && setTeam(5)}
+            className="range w-full"
+          />
+          <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Nota rápida del equipo">
+            {RIVAL_QUICK.map((n) => (
+              <button key={n} type="button" className="chip min-h-11 min-w-11 justify-center" aria-pressed={team === n} onClick={() => setTeam(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="chip" aria-pressed={team === null} onClick={() => setTeam(null)}>
+            No valorar
+          </button>
+          <label htmlFor="team-comment" className="sr-only">Comentario sobre el equipo</label>
+          <textarea
+            id="team-comment"
+            maxLength={250}
+            rows={3}
+            value={teamComment}
+            onChange={(e) => setTeamComment(e.target.value)}
+            className="input w-full py-3 text-left"
+            placeholder="Comentario sobre el equipo (opcional)"
+          />
+          <p className="w-full text-right text-xs text-muted">{teamComment.length}/250</p>
+        </section>
         <div className="grid grid-cols-[1fr_2fr] gap-2">
           <button type="button" onClick={() => setStep(targets.length)} className="btn-ghost">Atrás</button>
           <button type="button" className="btn" onClick={() => setStep(step + 1)}>Continuar</button>
@@ -488,6 +537,13 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
         </span>
         <button type="button" onClick={() => setStep(targets.length + 1)} className="min-h-11 shrink-0 font-semibold text-accent underline">Cambiar</button>
       </p>
+      <p className="card flex items-center justify-between gap-3 text-sm">
+        <span>
+          Tu equipo: <strong>{team === null ? "Sin valorar" : team.toFixed(1)}</strong>
+          {teamComment.trim() && <> · con comentario</>}
+        </span>
+        <button type="button" onClick={() => setStep(targets.length + 1)} className="min-h-11 shrink-0 font-semibold text-accent underline">Cambiar</button>
+      </p>
       {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
       <div className="grid grid-cols-[1fr_2fr] gap-2">
         <button type="button" onClick={() => setStep(step - 1)} className="btn-ghost" disabled={pending}>Atrás</button>
@@ -498,7 +554,7 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
           onClick={() =>
             startTransition(async () => {
               setError("");
-              const res = await submitBallot(matchId, Object.values(ratings), awards as Awards, rival);
+              const res = await submitBallot(matchId, Object.values(ratings), awards as Awards, rival, team, teamComment);
               if (res?.error) setError(res.error);
               else {
                 stopSaving.current = true;

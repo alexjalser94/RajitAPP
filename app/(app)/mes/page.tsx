@@ -16,7 +16,13 @@ export default async function MesesPage() {
       return (c ?? []) as Candidate[];
     }),
   );
-  const urls = await signAvatars(supabase, tops.flat().map((c) => c.avatar_path));
+  const trozos = await Promise.all(
+    months.map(async (ym) => {
+      const { data: c } = await supabase.rpc("month_candidates", { p_month: `${ym}-01`, p_category: "trozo" });
+      return ((c ?? []) as Candidate[])[0];
+    }),
+  );
+  const urls = await signAvatars(supabase, [...tops.flat(), ...trozos.filter(Boolean)].map((c) => c.avatar_path));
   const label = (ym: string) =>
     new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("es-ES", { timeZone: "UTC", month: "long", year: "numeric" });
 
@@ -28,6 +34,7 @@ export default async function MesesPage() {
         {months.map((ym, i) => {
           const top = tops[i];
           const win = top[0];
+          const trozo = trozos[i];
           return (
             <li key={ym}>
               <details className="card group">
@@ -41,6 +48,14 @@ export default async function MesesPage() {
                     </span>
                   ) : (
                     <span className="text-sm text-muted">—</span>
+                  )}
+                  {trozo && (
+                    <span className="flex items-center gap-2" title="Trozo del mes (el peor)">
+                      <span aria-hidden>🥔</span>
+                      <span className="sr-only">Trozo del mes:</span>
+                      <Avatar url={urls[trozo.avatar_path ?? ""]} name={trozo.display_name} size={28} />
+                      <span className="font-semibold">{trozo.display_name}</span>
+                    </span>
                   )}
                   <span aria-hidden className="text-muted transition-transform group-open:rotate-180">▾</span>
                 </summary>

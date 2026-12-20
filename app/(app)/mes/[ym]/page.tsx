@@ -17,17 +17,24 @@ export default async function MesPage({ params }: PageProps<"/mes/[ym]">) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) notFound();
   const month = `${ym}-01`;
   const { supabase, player } = await requireMember();
-  const [{ data: cands }, { data: poll }, { data: ballot }, { data: results }] = await Promise.all([
-    supabase.rpc("month_candidates", { p_month: month }),
-    supabase.from("month_polls").select("closes_at").eq("month", month).maybeSingle(),
-    supabase.from("month_ballots").select("month").eq("month", month).eq("voter_id", player.id).maybeSingle(),
-    supabase.rpc("month_results", { p_month: month }),
-  ]);
-  const candidates = (cands ?? []) as Candidate[];
-  const res = (results ?? []) as { player_id: string; display_name: string; votes: number }[];
-  const urls = await signAvatars(supabase, candidates.map((c) => c.avatar_path));
+  const cats = await Promise.all(
+    (["mejor", "trozo"] as const).map(async (category) => {
+      const [{ data: cands }, { data: ballot }, { data: results }] = await Promise.all([
+        supabase.rpc("month_candidates", { p_month: month, p_category: category }),
+        supabase.from("month_ballots").select("month").eq("month", month).eq("voter_id", player.id).eq("category", category).maybeSingle(),
+        supabase.rpc("month_results", { p_month: month, p_category: category }),
+      ]);
+      return { category, candidates: (cands ?? []) as Candidate[], ballot, res: (results ?? []) as { player_id: string; display_name: string; votes: number }[] };
+    }),
+  );
+  const { data: poll } = await supabase.from("month_polls").select("closes_at").eq("month", month).maybeSingle();
+  const urls = await signAvatars(supabase, cats.flatMap((c) => c.candidates.map((x) => x.avatar_path)));
   const open = !!poll && new Date(poll.closes_at) > new Date();
   const label = new Date(`${month}T00:00:00Z`).toLocaleDateString("es-ES", { timeZone: "UTC", month: "long", year: "numeric" });
+  const TEXT = {
+    mejor: { title: "🏆 Jugador del mes", hint: "Media de sus 3 mejores partidos del mes (mínimo 2)." },
+    trozo: { title: "🥔 Trozo del mes", hint: "El peor del mes: media de sus 3 peores partidos (mínimo 2)." },
+  };
 
   return (
     <>
@@ -35,11 +42,14 @@ export default async function MesPage({ params }: PageProps<"/mes/[ym]">) {
         <Link href={`/mes/${shift(ym, -1)}`} className="min-h-11 content-center">← Anterior</Link>
         <Link href={`/mes/${shift(ym, 1)}`} className="min-h-11 content-center">Siguiente →</Link>
       </nav>
-      <h1 className="first-letter:uppercase">Jugador de {label}</h1>
+      <h1 className="first-letter:uppercase">{label}</h1>
 
+      {cats.map(({ category, candidates, ballot, res }) => (
+      <div key={category} className="flex flex-col gap-4">
+      <h2 className="text-lg font-bold">{TEXT[category].title}</h2>
       <section className="card">
         <h2 className="mb-1 font-semibold">Candidatos</h2>
-        <p className="mb-3 text-xs text-muted">Media de sus 3 mejores partidos del mes (mínimo 2).</p>
+        <p className="mb-3 text-xs text-muted">{TEXT[category].hint}</p>
         {!candidates.length ? (
           <p className="text-sm text-muted">Aún no hay candidatos con datos visibles.</p>
         ) : (
@@ -66,11 +76,11 @@ export default async function MesPage({ params }: PageProps<"/mes/[ym]">) {
         ) : !open ? (
           <p className="text-sm text-muted">Votación cerrada.</p>
         ) : (
-          <ActionForm action={submitMonthVote.bind(null, ym)} className="flex flex-col gap-2">
+          <ActionForm action={submitMonthVote.bind(null, ym, category)} className="flex flex-col gap-2">
             <p className="text-xs text-muted">
               Cierra {new Date(poll.closes_at).toLocaleString("es-ES", { timeZone: "Europe/Madrid" })}. Voto anónimo; solo si jugaste algún partido del mes.
             </p>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Candidatos">
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Candidatos: ${TEXT[category].title}`}>
               {candidates.filter((c) => c.player_id !== player.id).map((c) => (
                 <label key={c.player_id} className="chip">
                   <input type="radio" name="target" value={c.player_id} required className="sr-only" />
@@ -96,6 +106,8 @@ export default async function MesPage({ params }: PageProps<"/mes/[ym]">) {
           </ol>
         </section>
       )}
+      </div>
+      ))}
     </>
   );
 }

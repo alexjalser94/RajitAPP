@@ -31,7 +31,7 @@ export async function ProfileTicker({ supabase, playerId }: { supabase: Db; play
     w?.avg_score != null && { icon: "⭐", label: "Nota media", value: ES(w.avg_score) },
     w?.rank != null && w.ranked > 0 && { icon: "🏅", label: "Puesto", value: `${w.rank}º de ${w.ranked}` },
     !!w?.awards.mvp && { icon: "🏆", label: "MVP", value: w.awards.mvp },
-    !!w?.awards.vaya_dia && { icon: "💩", label: "ÑVP", value: w.awards.vaya_dia },
+    !!w?.awards.vaya_dia && { icon: "🗑️", label: "ÑVP", value: w.awards.vaya_dia },
     !!w?.awards.dandy && { icon: "🎩", label: "Dandy", value: w.awards.dandy },
     !!r?.goals && { icon: "⚽", label: "Goles", value: r.goals },
     !!r?.assists_given && { icon: "🅰️", label: "Asist.", value: r.assists_given },

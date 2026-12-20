@@ -14,7 +14,7 @@ export type Rating = {
 export type Awards = { mvp: string; dandy: string; vaya_dia: string };
 
 // Validación de forma; las reglas (quién, cuántos, rango, insignias) las impone submit_ballot.
-export async function submitBallot(matchId: string, ratings: Rating[], awards: Awards, rivalScore: number | null = null): Promise<{ error: string }> {
+export async function submitBallot(matchId: string, ratings: Rating[], awards: Awards, rivalScore: number | null = null, teamScore: number | null = null, teamComment = ""): Promise<{ error: string }> {
   const ok =
     typeof matchId === "string" &&
     Array.isArray(ratings) &&
@@ -27,7 +27,7 @@ export async function submitBallot(matchId: string, ratings: Rating[], awards: A
         r.score <= 10 &&
         Number.isInteger(r.score * 2) &&
         typeof r.comment === "string" &&
-        r.comment.length <= 280 &&
+        r.comment.length <= 250 &&
         Array.isArray(r.badges) &&
         r.badges.length <= 3 &&
         r.badges.every((b) => typeof b === "string") &&
@@ -36,7 +36,10 @@ export async function submitBallot(matchId: string, ratings: Rating[], awards: A
     ["mvp", "dandy", "vaya_dia"].every((k) => typeof awards?.[k as keyof Awards] === "string");
   const rivalOk =
     rivalScore === null || (typeof rivalScore === "number" && rivalScore >= 0 && rivalScore <= 10 && Number.isInteger(rivalScore * 2));
-  if (!ok || !rivalOk) return { error: "Datos del voto inválidos." };
+  const teamOk =
+    (teamScore === null || (typeof teamScore === "number" && teamScore >= 0 && teamScore <= 10 && Number.isInteger(teamScore * 2))) &&
+    typeof teamComment === "string" && teamComment.length <= 250;
+  if (!ok || !rivalOk || !teamOk) return { error: "Datos del voto inválidos." };
 
   const supabase = await createClient();
   const args = {
@@ -44,6 +47,8 @@ export async function submitBallot(matchId: string, ratings: Rating[], awards: A
     p_ratings: ratings.map((r) => ({ ...r, comment: r.comment.trim() || null })),
     p_awards: { mvp: awards.mvp, dandy: awards.dandy, vaya_dia: awards.vaya_dia },
     p_rival_score: rivalScore,
+    p_team_score: teamScore,
+    p_team_comment: teamComment.trim() || null,
   };
   // Reintento ante deadlock/serialización/timeout; idempotente: el voto doble lo rechaza ballots (23505).
   let error;

@@ -217,7 +217,7 @@ select ok(public.player_feedback('b0000000-0000-0000-0000-000000000002')->'comme
 select ok(public.player_feedback('b0000000-0000-0000-0000-000000000002')::text !~ '[0-9a-f]{8}-[0-9a-f]{4}-',
   'feedback: sin ids');
 select is(public.player_feedback('b0000000-0000-0000-0000-000000000001'),
-  '{"n_matches":0,"n_ratings":0,"avg_score":null,"n_comments":0,"top_positive":[],"top_negative":[],"comments":[]}'::jsonb,
+  '{"n_matches":0,"n_ratings":0,"avg_score":null,"n_comments":0,"top_positive":[],"top_negative":[],"badges":[],"comments":[]}'::jsonb,
   'feedback: vacio con < 3 ratings');
 reset role;
 insert into public.ratings (match_id, target_id, kind, score, comment)
@@ -375,7 +375,7 @@ select lives_ok($$select public.open_month_poll((date_trunc('month', current_dat
 select throws_ok($$select public.open_month_poll('2026-01-15', now() + interval '2 days')$$,
   'P0001', 'mes invalido', 'mes que no empieza en dia 1 rechazado');
 select lives_ok($$select * from public.my_notifications()$$, 'my_notifications ejecuta');
-select is((select count(*) from public.my_trophies(extract(year from current_date)::int)), 69::bigint,
+select is((select count(*) from public.my_trophies(extract(year from current_date)::int)), 70::bigint,
   'my_trophies devuelve el catalogo');
 reset role;
 -- Nota -2 y 10 aceptadas por la tabla; -2.5 rechazada.

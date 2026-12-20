@@ -21,7 +21,7 @@ type Row = {
 const TABS = {
   medias: { label: "Medias", value: (r: Row) => r.avg_score ?? -1, fmt: (r: Row) => (r.avg_score == null ? "0" : Number(r.avg_score).toFixed(2)) },
   mvp: { label: "MVP 🏆", value: (r: Row) => r.mvp, fmt: (r: Row) => `${r.mvp}` },
-  nvp: { label: "ÑVP 💩", value: (r: Row) => r.vaya_dia, fmt: (r: Row) => `${r.vaya_dia}` },
+  nvp: { label: "ÑVP 🗑️", value: (r: Row) => r.vaya_dia, fmt: (r: Row) => `${r.vaya_dia}` },
   valor: { label: "Valor 💶", value: () => 0, fmt: () => "" },
 } as const;
 

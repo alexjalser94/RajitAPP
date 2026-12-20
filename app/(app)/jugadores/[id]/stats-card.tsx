@@ -74,7 +74,7 @@ export function StatsCard({ year, w, acts }: { year: number; w: StatsWrapped; ac
       <div className="grid grid-cols-3 gap-2">
         <Cell emoji="🏆" value={w.awards.mvp} label="MVP" accent />
         <Cell emoji="🎩" value={w.awards.dandy} label="Dandy" accent />
-        <Cell emoji="💩" value={w.awards.vaya_dia} label="ÑVP" accent />
+        <Cell emoji="🗑️" value={w.awards.vaya_dia} label="ÑVP" accent />
       </div>
       {acts && (
         <div className={`grid gap-2 ${acts.keeper ? "grid-cols-3" : "grid-cols-4"}`}>

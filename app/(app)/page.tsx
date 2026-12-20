@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireMember } from "@/lib/session";
+import { lazyResultSync } from "@/lib/lazy-sync";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import { TeamCrest } from "../ui";
+import { MatchWeather } from "./match-weather";
 import { InstallButton } from "./install-button";
 import { StandingsChip, StandingsChipSkeleton } from "./standings-chip";
 import { ProfileTicker, ProfileTickerSkeleton } from "./profile-ticker";
@@ -16,6 +18,7 @@ export default async function Home() {
     supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
   ]);
   const all = (data ?? []) as Match[];
+  lazyResultSync(all);
   const today = todayMadrid();
   const next = all.find((m) => !m.finished && m.played_on >= today);
   const last = [...all].reverse().find((m) => m.finished);
@@ -56,6 +59,7 @@ export default async function Home() {
           <p className="text-sm text-muted">
             {fmtDate(next.played_on)}{next.kickoff && <> · <strong className="text-2xl font-extrabold text-ink">{fmtTime(next.kickoff)}</strong></>}{next.venue ? ` · ${next.venue}` : ""}
           </p>
+          <Suspense fallback={null}><MatchWeather playedOn={next.played_on} kickoff={next.kickoff} /></Suspense>
         </Link>
       )}
       {last ? (

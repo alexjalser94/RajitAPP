@@ -7,6 +7,8 @@ export type Feedback = {
   n_comments: number;
   top_positive: BadgeCount[];
   top_negative: BadgeCount[];
+  // 0067: todas las chapas recibidas, de más a menos (ausente con el RPC anterior).
+  badges?: (BadgeCount & { key: string; kind: "positive" | "negative" })[];
   comments: string[];
 };
 
@@ -48,6 +50,18 @@ export function PlayerFeedback({ data, self, name }: { data: Feedback | null; se
           Aún no hay comentarios visibles. Se muestran cuando cierra la votación del partido y hay al menos 3 valoraciones.
         </p>
       )}
+      {!!data?.badges?.length && (
+        <ul className="card flex flex-wrap gap-2" aria-label="Chapas recibidas">
+          {data.badges.map((b) => (
+            <li key={b.key} className={`chip ${b.kind === "positive" ? "text-success" : "text-danger"}`} title={b.label}>
+              <span aria-hidden>{b.emoji}</span>
+              <span className="text-ink">{b.label}</span>
+              <span className="font-mono font-bold">×{b.n}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {!!comments.length && (
         <>
           <ul className="flex flex-col gap-2">{comments.slice(0, VISIBLE).map(card)}</ul>

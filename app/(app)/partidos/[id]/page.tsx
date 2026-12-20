@@ -33,7 +33,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
   if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }, { data: rivalRows }, { data: posRows }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }, { data: rivalRows }, { data: posRows }, { data: teamRows }, { data: voteRows }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,starter,goalkeeper,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
@@ -47,6 +47,9 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.rpc("report_edit_open", { p_match: id }),
     supabase.rpc("match_rival", { p_match: id }),
     supabase.from("match_lineup_positions").select("player_id,x,y").eq("match_id", id),
+    supabase.rpc("match_team", { p_match: id }),
+    // Solo admin (42501 si no): recuento sin nombres.
+    player.is_admin && m.published ? supabase.rpc("match_vote_status", { p_match: id }) : Promise.resolve({ data: null }),
   ]);
   // Posiciones guardadas en el campo (0059). Si la tabla aún no existe, error → sin posiciones (1-2-3-1 por defecto).
   const saved = Object.fromEntries(((posRows ?? []) as { player_id: string; x: number; y: number }[]).map((p) => [p.player_id, { x: p.x, y: p.y }]));
@@ -59,6 +62,8 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
       ])
     : [{ data: null }, { data: null }, { data: null }];
   const rival = ((rivalRows ?? []) as { avg_score: number; tier: string }[])[0];
+  const team = ((teamRows ?? []) as { avg_score: number | null; comments: string[] | null }[])[0];
+  const votes = ((voteRows ?? []) as { voted: number; total: number }[])[0];
   type Att = { player_id: string; role: string; starter: boolean; goalkeeper: boolean; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
   const urls = await signAvatars(supabase, attendance.map((a) => a.players?.avatar_path));
@@ -118,6 +123,11 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
           <Link href={`/partidos/${id}/votar`} className="btn mt-3 w-full">Votar</Link>
         )}
         {ballot && <p className="mt-2 text-sm text-accent">Ya has votado ✓</p>}
+        {votes && (
+          <p className="mt-2 text-sm text-muted">
+            Han votado {votes.voted} de {votes.total} · Faltan {Math.max(votes.total - votes.voted, 0)}
+          </p>
+        )}
 
         {!mine && !m.finished && m.played_on >= todayMadrid() && (signup ? (
           <p className="mt-2 text-sm text-muted">
@@ -242,6 +252,19 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
             <span>Nota al rival ({m.opponent})<span className="block text-xs text-muted">{rival.tier}</span></span>
             <strong className="text-2xl font-extrabold text-accent">{Number(rival.avg_score).toFixed(1)}</strong>
           </p>
+        )}
+        {team && team.avg_score !== null && (
+          <div className="mt-3 rounded-xl border border-[var(--me-border)] p-3 text-sm">
+            <p className="flex items-center justify-between gap-3">
+              <span>Nuestro equipo</span>
+              <strong className="text-2xl font-extrabold text-accent">{Number(team.avg_score).toFixed(1)}</strong>
+            </p>
+            {!!team.comments?.length && (
+              <ul className="mt-2 flex flex-col gap-1 text-muted">
+                {team.comments.map((c, i) => <li key={i}>“{c}”</li>)}
+              </ul>
+            )}
+          </div>
         )}
         {!!res.length && (
           <Link href={`/partidos/${id}/resumen`} className="btn-ghost mt-3 w-full">Resumen para compartir</Link>

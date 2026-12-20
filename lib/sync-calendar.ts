@@ -9,10 +9,10 @@ export type SyncResult = { ok: boolean; status: number; error?: string; dry: boo
 const fmt = (m: WebMatch) =>
   `J${m.jornada} ${m.played_on} ${m.kickoff} ${m.is_home ? "L" : "V"} ${m.opponent} ` + (m.finished ? `${m.goals_for}-${m.goals_against}` : "sin jugar");
 
-const madridDate = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
+const madridDate = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
 
 // Reglas: INSERT de jornadas nuevas con published=false; PATCH solo de campos de calendario/resultado; nunca DELETE.
-// today=true: solo actua si hay partido HOY (Madrid) no finished en BD y la web ya trae marcador.
+// today=true: solo actua si hay partido de HOY o AYER (Madrid) no finished en BD y la web ya trae marcador.
 export async function syncCalendar({ today = false, dry = false } = {}): Promise<SyncResult> {
   const fail = (status: number, error: string): SyncResult => ({ ok: false, status, error, dry, changes: [] });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -31,11 +31,12 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
     const rows = new Map((dbRows as Row[]).map((r) => [r.jornada, r]));
 
     const todayMad = madridDate();
+    const yesterdayMad = madridDate(-1);
     let adminId: string | undefined;
     const changes: string[] = [];
     for (const m of cal.data) {
       const row = rows.get(m.jornada);
-      if (today && !(m.played_on === todayMad && m.finished && row && !row.finished)) continue;
+      if (today && !((m.played_on === todayMad || m.played_on === yesterdayMad) && m.finished && row && !row.finished)) continue;
       if (!row) {
         adminId ??= (await sb.from("players").select("id").eq("is_admin", true).limit(1)).data?.[0]?.id;
         if (!adminId) return fail(500, "no hay ningun player con is_admin=true para created_by");

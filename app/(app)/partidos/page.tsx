@@ -1,31 +1,10 @@
 import Link from "next/link";
-import { after } from "next/server";
 import { requireMember } from "@/lib/session";
-import { MATCH_COLS, ResultChip, VOTING_STATUS_LABEL, fmtDate, fmtTime, seasonSummary, todayMadrid, votingStatus, type Match } from "@/lib/matches";
-import { syncCalendar } from "@/lib/sync-calendar";
+import { MATCH_COLS, ResultChip, VOTING_STATUS_LABEL, fmtDate, fmtTime, seasonSummary, votingStatus, type Match } from "@/lib/matches";
+import { lazyResultSync } from "@/lib/lazy-sync";
+import { Suspense } from "react";
 import { TeamCrest } from "../../ui";
-
-let lastLazy = 0; // por instancia: evita machacar la web si se abre /partidos muchas veces
-
-// Domingo con partido hoy sin finalizar y >=2h desde su hora de inicio: refresco en segundo plano.
-function lazyResultSync(matches: Match[]) {
-  const now = new Date();
-  const tz = { timeZone: "Europe/Madrid" } as const;
-  if (now.toLocaleDateString("en-US", { ...tz, weekday: "short" }) !== "Sun" || Date.now() - lastLazy < 600_000) return;
-  const [h, mi] = now.toLocaleTimeString("en-GB", { ...tz, hour12: false }).split(":").map(Number);
-  const today = todayMadrid();
-  const due = matches.some((m) => {
-    if (m.played_on !== today || m.finished || !m.kickoff) return false;
-    const [kh, km] = m.kickoff.split(":").map(Number);
-    return h * 60 + mi >= kh * 60 + km + 120;
-  });
-  if (!due) return;
-  lastLazy = Date.now();
-  after(async () => {
-    const r = await syncCalendar({ today: true });
-    if (!r.ok) console.error(`[partidos] refresco perezoso: ${r.error}`);
-  });
-}
+import { MatchWeather } from "../match-weather";
 
 export default async function PartidosPage() {
   const { supabase, player } = await requireMember();
@@ -92,6 +71,7 @@ export default async function PartidosPage() {
                       {fmtDate(m.played_on)}{m.kickoff && <> · <strong className="text-lg font-extrabold text-ink">{fmtTime(m.kickoff)}</strong></>}
                       {m.published && m.finished ? ` · ${VOTING_STATUS_LABEL[votingStatus(m)].toLowerCase()}` : ""}
                     </span>
+                    {!m.finished && <Suspense fallback={null}><MatchWeather playedOn={m.played_on} kickoff={m.kickoff} /></Suspense>}
                     {player.is_admin && !m.published && <span className="ml-0 block text-xs text-accent">Sin publicar</span>}
                   </span>
                   <span className="shrink-0 whitespace-nowrap"><ResultChip m={m} /></span>
