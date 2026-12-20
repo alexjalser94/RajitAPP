@@ -62,5 +62,6 @@ export async function submitBallot(matchId: string, ratings: Rating[], awards: A
   }
   // Tras un reintento, 23505 = el primer intento sí se guardó: es éxito.
   if (error && !(retried && error.code === "23505")) return { error: TRANSIENT_CODES.includes(error.code) ? BUSY_MESSAGE : rpcErrorMessage(error.message) };
-  redirect(`/partidos/${matchId}`);
+  // Tras votar, directo al informe personal: votos + informes cierran el partido.
+  redirect(`/partidos/${matchId}#informe`);
 }

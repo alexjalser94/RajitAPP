@@ -3,10 +3,16 @@ import { requireMember, signAvatars, type Player } from "@/lib/session";
 import { normalizePositions, positionLabel } from "@/lib/positions";
 import { Avatar } from "../../../ui";
 import { PlayerFeedback, type Feedback } from "./feedback";
+import { LivePoll } from "../../live-poll";
+import { dataSignature } from "@/lib/live-signature";
+import { myOpenVotes } from "@/lib/live-votes";
 import { REPORT_COLS, type MatchReport } from "@/lib/matches";
 import { FormArrow, MarketCard, StatusIcon, marketValues } from "@/lib/market";
 
 import { StatsCard, type StatsActions, type StatsWrapped as Wrapped } from "./stats-card";
+
+// Firma del feedback sin la lista de comentarios (va en orden aleatorio).
+const FB_KEYS = ["n_matches", "n_ratings", "n_comments", "avg_score", "badges"];
 
 // Perfil público dentro del equipo (cualquier miembro ve a cualquier jugador). Trofeos: solo los propios (RLS).
 export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]">) {
@@ -17,12 +23,13 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
   // Informe público del partido (match_reports: sin autor de voto), solo partidos publicados y terminados del año.
   const { data: ms } = await supabase.from("matches").select("id").eq("published", true).eq("finished", true)
     .gte("played_on", `${year}-01-01`).lte("played_on", `${year}-12-31`);
-  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }] = await Promise.all([
+  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live] = await Promise.all([
     supabase.from("players").select("id,display_name,positions,avatar_path,pending").eq("id", id).maybeSingle<Pick<Player, "id" | "display_name" | "positions" | "avatar_path" | "pending">>(),
     supabase.rpc("player_feedback", { p_player: id }),
     marketValues(supabase).catch(() => ({} as Awaited<ReturnType<typeof marketValues>>)),
     supabase.rpc("season_wrapped", { p_year: year, p_player: id }).then((r) => r, () => ({ data: null, error: true as unknown as null })),
     ms?.length ? supabase.from("match_reports").select(REPORT_COLS).eq("player_id", id).in("match_id", ms.map((m) => m.id)) : { data: [] },
+    myOpenVotes(supabase, me.id),
   ]);
   if (!p) notFound();
   const w = wrRes.error ? null : (wrRes.data as Wrapped | null);
@@ -58,6 +65,11 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
       <MarketCard supabase={supabase} playerId={p.id} mv={market[p.id]} />
       {!!w && <StatsCard year={year} w={w} acts={acts} />}
       <PlayerFeedback data={fb as Feedback | null} self={p.id === me.id} name={p.display_name} />
+      {/* Comentarios en vivo (0069): solo de partidos abiertos con 3 o más comentarios que ya votaste. */}
+      {live.pending.length > 0 && <p className="card text-sm text-muted">Vota para ver los comentarios en directo.</p>}
+      {live.voted.length > 0 && (
+        <LivePoll rpc="player_feedback" args={{ p_player: id }} keys={FB_KEYS} signature={dataSignature(fb, FB_KEYS)} />
+      )}
     </>
   );
 }

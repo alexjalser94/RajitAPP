@@ -49,6 +49,8 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
       }
       const patch: Record<string, unknown> = {};
       for (const k of FIELDS) {
+        // Sin resultado en la web (league.ts pone 0-0): no se pisa el marcador del admin ni se baja finished.
+        if (!m.finished && (k === "finished" || k === "goals_for" || k === "goals_against")) continue;
         const dbv = k === "kickoff" ? (row.kickoff as string | null)?.slice(0, 5) : row[k];
         // El rival se compara sin distinguir mayusculas: la web lo escribe en MAYUSCULAS y la BD guarda "Hangover 69".
         const same = k === "opponent" ? String(m[k]).toLowerCase() === String(dbv).toLowerCase() : m[k] === dbv;

@@ -3,6 +3,9 @@ import { requireMember, signAvatars } from "@/lib/session";
 import MarketInfo from "./market-info";
 import { Delta, FormArrow, StatusIcon, Trend, fmtEur, fmtPct, marketEquivalence, marketValues } from "@/lib/market";
 import { Avatar } from "../../ui";
+import { dataSignature } from "@/lib/live-signature";
+import { LivePoll } from "../live-poll";
+import { myOpenVotes } from "@/lib/live-votes";
 
 type Row = {
   player_id: string;
@@ -32,10 +35,12 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
   const order = sp.o === "sube" || sp.o === "baja" ? sp.o : "valor";
   const { supabase, player } = await requireMember();
   const year = new Date().getFullYear();
-  const [{ data }, market, { data: players }] = await Promise.all([
-    supabase.rpc("season_rankings", { p_year: year }),
+  // Incluye los partidos abiertos con >= 3 votos en los que ya voté (0069).
+  const [{ data }, market, { data: players }, live] = await Promise.all([
+    supabase.rpc("season_rankings_live", { p_year: year }),
     marketValues(supabase),
     supabase.from("players").select("id,display_name,avatar_path").eq("active", true),
+    myOpenVotes(supabase, player.id),
   ]);
   const { value, fmt } = TABS[tab];
   const all = (players ?? []) as { id: string; display_name: string; avatar_path: string | null }[];
@@ -85,6 +90,8 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
         </nav>
       )}
       {tab === "valor" && <MarketInfo label="Valor de mercado" />}
+      {tab !== "valor" && live.pending.length > 0 && <p className="card text-sm text-muted">Vota para ver el ranking en directo.</p>}
+      {tab !== "valor" && live.voted.length > 0 && <LivePoll rpc="season_rankings_live" args={{ p_year: year }} signature={dataSignature(data)} />}
       {!rows.length ? (
         <p className="card text-sm text-muted">Aún no hay datos visibles esta temporada.</p>
       ) : (

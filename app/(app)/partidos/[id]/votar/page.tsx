@@ -41,6 +41,7 @@ export default async function VotarPage({ params }: PageProps<"/partidos/[id]/vo
           <p className="mt-2 text-muted">{block}</p>
         </section>
         {status === "scheduled" && mine && !ballot && m.voting_opens_at && <RefreshAtOpening opensAt={m.voting_opens_at} />}
+        {ballot && mine && <Link href={`/partidos/${id}#informe`} className="btn">Rellena tu informe para cerrar el partido</Link>}
         <Link href={`/partidos/${id}`} className="btn-ghost">Volver al partido</Link>
         {(ballot || status === "closed") && <ClearVoteDraft matchId={id} voterId={player.id} />}
       </>

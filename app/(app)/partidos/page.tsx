@@ -5,6 +5,7 @@ import { lazyResultSync } from "@/lib/lazy-sync";
 import { Suspense } from "react";
 import { TeamCrest } from "../../ui";
 import { MatchWeather } from "../match-weather";
+import { DownloadCalendar } from "./download-calendar";
 
 export default async function PartidosPage() {
   const { supabase, player } = await requireMember();
@@ -18,7 +19,7 @@ export default async function PartidosPage() {
   const played = allMatches.filter((m) => m.finished).sort(byRecent);
   lazyResultSync(matches);
   const s = seasonSummary(matches);
-  // Ids con resumen disponible (publicado, terminado y votación cerrada con umbral), sin conteos.
+  // Ids con resumen disponible (final, o en vivo con >= 3 votos si ya voté: 0069), sin conteos.
   const { data: withSummary } = await supabase.rpc("matches_with_summary");
   const hasSummary = new Set((withSummary ?? []) as string[]);
 
@@ -26,17 +27,7 @@ export default async function PartidosPage() {
     <>
       <div className="flex items-center justify-between gap-3">
         <h1>Partidos</h1>
-        <a
-          href="/api/calendario"
-          download
-          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-muted transition-colors hover:text-ink focus-visible:outline-2"
-        >
-          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={18} height={18}>
-            <rect x="3" y="5" width="18" height="16" rx="2" />
-            <path d="M16 3v4M8 3v4M3 10h18M12 14v4M10 16h4" />
-          </svg>
-          Calendario
-        </a>
+        <DownloadCalendar />
       </div>
       {!matches.length && <p className="text-muted">Aún no hay partidos.</p>}
       {s.pj > 0 && (

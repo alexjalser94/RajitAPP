@@ -26,6 +26,10 @@ export const fmtDate = (d: string) =>
 
 export const votingDeadlinePassed = (m: Match, now = Date.now()) => Date.parse(m.voting_closes_at) <= now;
 
+// Informe personal disponible: publicado y con la votación ya abierta (o terminado).
+export const reportOpen = (m: Match, now = Date.now()) =>
+  m.published && (m.finished || (!!m.voting_opens_at && Date.parse(m.voting_opens_at) <= now));
+
 export function votingStatus(m: Match, now = Date.now()) {
   if (!m.published) return "draft";
   if (votingDeadlinePassed(m, now)) return "closed";
@@ -158,7 +162,7 @@ export function GoalsBalance({ reports, goalsFor }: { reports: MatchReport[]; go
   return <p className="mt-2 text-xs text-muted">Faltan {goalsFor - sum} goles por asignar al marcador ({sum} de {goalsFor})</p>;
 }
 
-// Partidos terminados en los que estoy en la alineación y aún no he dado mi informe.
+// Partidos con la votación abierta (o terminados) en los que estoy en la alineación y aún no he dado mi informe.
 export async function pendingReports(supabase: Db, me: string): Promise<Match[]> {
   const [{ data: att }, { data: reps }] = await Promise.all([
     supabase.from("attendance").select("match_id").eq("player_id", me),
@@ -172,7 +176,7 @@ export async function pendingReports(supabase: Db, me: string): Promise<Match[]>
     .select(MATCH_COLS)
     .in("id", ids)
     .eq("published", true)
-    .eq("finished", true)
+    .or(`finished.eq.true,voting_opens_at.lte.${new Date().toISOString()}`)
     .order("played_on");
   return (data ?? []) as Match[];
 }

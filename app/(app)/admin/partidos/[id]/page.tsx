@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
-import { ASSIST_COLS, assistMates, GoalsBalance, type Assist, MATCH_COLS, REPORT_COLS, SIGNUP_ROLES, fmtDate, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
+import { ASSIST_COLS, assistMates, GoalsBalance, type Assist, MATCH_COLS, REPORT_COLS, SIGNUP_ROLES, fmtDate, reportOpen, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
 import { ActionForm } from "../../../../ui";
 import { ReportFields } from "../../../partidos/[id]/report-fields";
 import { addSignup, applyWhatsapp, reviewBicycleGoals, saveReportAdmin, setAttendance, setVoting, updateMatch } from "../../actions";
@@ -109,7 +109,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
           })}
           <button className="btn w-full mt-2">Guardar asistencia</button>
         </ActionForm>
-        {m.finished && m.published && !!lineup.length && (
+        {reportOpen(m) && !!lineup.length && (
           <>
             <h3 className="font-heading font-semibold">Informes personales (goles y tarjetas)</h3>
             <ul className="flex flex-col gap-2">

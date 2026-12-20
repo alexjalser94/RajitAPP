@@ -47,7 +47,7 @@ update public.matches set voting_closes_at = now() + interval '1 day' where id =
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
 select lives_ok($$select public.submit_ballot('c9000000-0000-0000-0000-000000000001', (select r from papeletas where n = 3), '{"mvp":"b9000000-0000-0000-0000-000000000004","dandy":"b9000000-0000-0000-0000-000000000004","vaya_dia":"b9000000-0000-0000-0000-000000000004"}'::jsonb)$$, 'vota p3');
-select ok('c9000000-0000-0000-0000-000000000001'::uuid not in (select public.matches_with_summary()), 'votación abierta con 3 recibos: no aparece');
+select ok('c9000000-0000-0000-0000-000000000001'::uuid in (select public.matches_with_summary()), 'votación abierta con 3 recibos y recibo propio: aparece (0069)');
 
 reset role;
 update public.matches set voting_closes_at = now() - interval '1 second', finished = false where id = 'c9000000-0000-0000-0000-000000000001';

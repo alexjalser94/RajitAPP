@@ -5,6 +5,9 @@ import { AWARDS, Score, fmtDate } from "@/lib/matches";
 import { Delta, fmtEur } from "@/lib/market";
 import { Avatar, ShareButton } from "../../../../ui";
 import { PlayerBadges, type InfoChip } from "./info-chip";
+import { dataSignature } from "@/lib/live-signature";
+import { LivePoll } from "../../../live-poll";
+import { myOpenVotes } from "@/lib/live-votes";
 
 type Ref = { player_id: string; name: string };
 type Row = {
@@ -22,6 +25,7 @@ type Row = {
   market: { value_after: number; delta: number } | null;
 };
 type Wrapped = {
+  live?: boolean;
   match: { jornada: number | null; played_on: string; opponent: string; goals_for: number; goals_against: number };
   awards: Record<keyof typeof AWARDS, Ref[]>;
   players: Row[];
@@ -54,10 +58,24 @@ const fmtScore = (s: number) => Number(s).toFixed(2);
 
 export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/resumen">) {
   const { id } = await params;
-  const { supabase } = await requireMember();
+  const { supabase, player } = await requireMember();
   const { data } = await supabase.rpc("match_wrapped", { p_match: id });
   const w = data as Wrapped | null;
-  if (!w) notFound();
+  if (!w) {
+    // Votación abierta: el resumen en directo solo para quien ya votó (y con al menos 3 votos).
+    const { voted, pending } = await myOpenVotes(supabase, player.id, id);
+    if (!voted.length && !pending.length) notFound();
+    return (
+      <>
+        <Link href={`/partidos/${id}`} className="inline-flex min-h-11 items-center text-sm text-muted">← Partido</Link>
+        <p className="card text-sm text-muted">
+          {pending.length ? "Vota para ver el resumen en directo." : "El resumen en directo aparece cuando hayan votado al menos 3."}
+        </p>
+        {pending.length ? <Link href={`/partidos/${id}/votar`} className="btn w-full">Votar</Link>
+          : <LivePoll rpc="match_wrapped" args={{ p_match: id }} signature={dataSignature(null)} />}
+      </>
+    );
+  }
   const { match: m, awards, players } = w;
   const urls = await signAvatars(supabase, players.map((p) => p.avatar_path));
   const avatarOf = Object.fromEntries(players.map((p) => [p.player_id, urls[p.avatar_path ?? ""]]));
@@ -101,6 +119,7 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
         <h1 className="text-xl font-bold">vs {m.opponent}</h1>
         <div className="text-3xl"><Score m={m} /></div>
       </article>
+      {w.live && <LivePoll rpc="match_wrapped" args={{ p_match: id }} signature={dataSignature(data)} />}
 
       <section className="card flex flex-col gap-3" aria-label="Premios del partido">
         <h2 className="font-semibold">Premios</h2>

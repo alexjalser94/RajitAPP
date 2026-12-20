@@ -1,11 +1,16 @@
 import { requireMember } from "@/lib/session";
 import { fmtDate } from "@/lib/matches";
 import { TeamCrest } from "@/app/ui";
+import { dataSignature } from "@/lib/live-signature";
+import { myOpenVotes } from "@/lib/live-votes";
+import { LivePoll } from "../live-poll";
+
+const FB_KEYS = ["n_matches", "n_ratings", "n_comments"];
 
 type M = { id: string; opponent: string; jornada: number | null; played_on: string };
 
 // Comentarios anónimos recibidos, agrupados por partido. match_comments ya aplica el umbral
-// (votación cerrada, ≥3 recibos y ≥3 valoraciones por objetivo); aquí solo filtramos los míos.
+// (votación cerrada, ≥3 recibos y ≥3 valoraciones por objetivo; o en vivo, 0069); aquí solo filtramos los míos.
 // ponytail: filtra por display_name (lo que devuelve la RPC); con nombres repetidos se mezclarían.
 export async function MyComments() {
   const { supabase, player } = await requireMember();
@@ -13,7 +18,8 @@ export async function MyComments() {
     .from("matches")
     .select("id,opponent,jornada,played_on")
     .eq("published", true)
-    .eq("finished", true)
+    // Terminados o con la votación ya abierta: en vivo match_comments solo da los de partidos que ya voté (0069).
+    .or(`finished.eq.true,voting_opens_at.lte.${new Date().toISOString()}`)
     .order("played_on", { ascending: false });
   const matches = (data ?? []) as M[];
   const groups = (
@@ -25,10 +31,16 @@ export async function MyComments() {
       }),
     )
   ).filter((g) => g.comments.length);
+  const live = await myOpenVotes(supabase, player.id);
+  const fb = live.voted.length ? (await supabase.rpc("player_feedback", { p_player: player.id })).data : null;
 
   return (
     <section aria-labelledby="coment-t" className="flex flex-col gap-2">
       <h2 id="coment-t">Comentarios recibidos</h2>
+      {live.pending.length > 0 && <p className="card text-sm text-muted">Vota para ver los comentarios en directo.</p>}
+      {live.voted.length > 0 && (
+        <LivePoll rpc="player_feedback" args={{ p_player: player.id }} keys={FB_KEYS} signature={dataSignature(fb, FB_KEYS)} />
+      )}
       {groups.length ? (
         groups.map(({ m, comments }) => (
           <div key={m.id} className="card flex flex-col gap-3">

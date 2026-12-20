@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, signAvatars, type Player } from "@/lib/session";
 import { applyWhatsapp } from "../../admin/actions";
 import { WhatsappDialog } from "./whatsapp-dialog";
-import { ASSIST_COLS, assistMates, GoalsBalance, MATCH_COLS, assistLabels, type Assist, REPORT_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
+import { ASSIST_COLS, assistMates, GoalsBalance, MATCH_COLS, assistLabels, type Assist, REPORT_COLS, ResultsList, SIGNUP_ROLES, Score, fmtDate, reportOpen, todayMadrid, votingMessage, votingStatus, type Match, type MatchReport, type Result, type SignupRole } from "@/lib/matches";
 import { positionsText } from "@/lib/positions";
 import { ActionForm, TeamCrest } from "../../../ui";
 import { saveReport, setMyAttendance, signupMatch } from "./actions";
@@ -63,7 +63,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     : [{ data: null }, { data: null }, { data: null }];
   const rival = ((rivalRows ?? []) as { avg_score: number; tier: string }[])[0];
   const team = ((teamRows ?? []) as { avg_score: number | null; comments: string[] | null }[])[0];
-  const votes = ((voteRows ?? []) as { voted: number; total: number }[])[0];
+  const votes = ((voteRows ?? []) as { voted: number; total: number; reports_missing?: number }[])[0];
   type Att = { player_id: string; role: string; starter: boolean; goalkeeper: boolean; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
   const urls = await signAvatars(supabase, attendance.map((a) => a.players?.avatar_path));
@@ -123,9 +123,12 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
           <Link href={`/partidos/${id}/votar`} className="btn mt-3 w-full">Votar</Link>
         )}
         {ballot && <p className="mt-2 text-sm text-accent">Ya has votado ✓</p>}
+        {ballot && myRole === "played" && !myReport && reportOpen(m) && (
+          <Link href="#informe" className="btn mt-3 w-full">Rellena tu informe para cerrar el partido</Link>
+        )}
         {votes && (
           <p className="mt-2 text-sm text-muted">
-            Han votado {votes.voted} de {votes.total} · Faltan {Math.max(votes.total - votes.voted, 0)}
+            Han votado {votes.voted} de {votes.total} · Faltan {Math.max(votes.total - votes.voted, 0)} votos y {votes.reports_missing ?? 0} informes
           </p>
         )}
 
@@ -205,7 +208,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         {m.finished && <GoalsBalance reports={Object.values(reports)} goalsFor={m.goals_for} />}
       </Convocatoria>
 
-      {mine && m.finished && m.published && (
+      {mine && reportOpen(m) && (
         <section id="informe" className="card">
           <h2 className="mb-1 font-semibold">Tu informe personal</h2>
           <p className="mb-3 text-sm text-muted">Rellena solo lo que hiciste en el partido.</p>
