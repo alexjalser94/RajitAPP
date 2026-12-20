@@ -70,6 +70,9 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const mine = attendance.some((a) => a.player_id === player.id);
   const status = votingStatus(m);
   const res = (results ?? []) as Result[];
+  // Resumen en directo (0069): con >= 3 votos y habiendo votado, aunque la votación siga abierta.
+  const { data: summaryIds } = await supabase.rpc("matches_with_summary");
+  const liveSummary = ((summaryIds ?? []) as string[]).includes(id);
   const listed = new Set(attendance.map((a) => a.player_id));
   const reports = Object.fromEntries(((reps ?? []) as MatchReport[]).map((r) => [r.player_id, r]));
   const commentsByName: Record<string, string[]> = {};
@@ -249,7 +252,14 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
 
       <section className="card">
         <h2 className="mb-2 font-semibold">Resumen del partido</h2>
-        <ResultsList res={res} badges={badgeMap} comments={commentsByName} reports={reports} assistTo={assistTo} />
+        {!res.length && liveSummary ? (
+          <>
+            <p className="text-sm text-muted">Ya hay al menos 3 votos: el resumen se ve en directo y se actualiza con cada voto.</p>
+            <Link href={`/partidos/${id}/resumen`} className="btn mt-3 w-full">Ver el resumen en directo</Link>
+          </>
+        ) : (
+          <ResultsList res={res} badges={badgeMap} comments={commentsByName} reports={reports} assistTo={assistTo} />
+        )}
         {rival && (
           <p className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[var(--me-border)] p-3 text-sm">
             <span>Nota al rival ({m.opponent})<span className="block text-xs text-muted">{rival.tier}</span></span>

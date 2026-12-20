@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 export type Player = {
@@ -21,6 +22,9 @@ export const PLAYER_COLS =
 
 // Una sola consulta por request (React cache).
 export const getSession = cache(async () => {
+  // auth-js lee Date.now() (caducidad del token) antes de su primera petición: sin esto Next avisa
+  // de "unstable value Date.now()" al prerenderizar. connection() marca la lectura como de petición.
+  await connection();
   const supabase = await createClient();
   const {
     data: { user },
