@@ -34,7 +34,7 @@ El tema se elige entre Sistema, Oscuro y Claro. Las pantallas que requieren sesi
 - [Next.js](https://nextjs.org) 16 (App Router, Server Components, Server Actions) y React 19
 - TypeScript y Tailwind CSS 4
 - [Supabase](https://supabase.com): Postgres, Auth, Storage (`@supabase/ssr` y `@supabase/supabase-js`)
-- Despliegue en [Vercel](https://vercel.com) (versión 1.0.0; funciones en la región `dub1`, ver `vercel.json`)
+- Despliegue en [Vercel](https://vercel.com) (versión 1.0.1; funciones en la región `dub1`, ver `vercel.json`)
 
 ## Arquitectura y anonimato
 
