@@ -6,7 +6,7 @@ type Db = Awaited<ReturnType<typeof createClient>>;
 // Solo recibos propios (RLS ballots_own); nunca cuenta recibos ajenos.
 export async function myOpenVotes(supabase: Db, playerId: string, matchId?: string) {
   const now = new Date().toISOString();
-  let q = supabase.from("matches").select("id").eq("published", true).lte("voting_opens_at", now).gt("voting_closes_at", now);
+  let q = supabase.from("matches").select("id").eq("published", true).eq("cancelled", false).lte("voting_opens_at", now).gt("voting_closes_at", now);
   if (matchId) q = q.eq("id", matchId);
   const { data: open } = await q;
   const ids = (open ?? []).map((m) => m.id as string);

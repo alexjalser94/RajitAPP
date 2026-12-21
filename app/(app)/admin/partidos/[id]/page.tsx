@@ -4,7 +4,7 @@ import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
 import { ASSIST_COLS, assistMates, GoalsBalance, type Assist, MATCH_COLS, REPORT_COLS, SIGNUP_ROLES, fmtDate, reportOpen, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
 import { ActionForm } from "../../../../ui";
 import { ReportFields } from "../../../partidos/[id]/report-fields";
-import { addSignup, applyWhatsapp, reviewBicycleGoals, saveReportAdmin, setAttendance, setVoting, updateMatch } from "../../actions";
+import { addSignup, applyWhatsapp, reviewBicycleGoals, saveReportAdmin, setAttendance, setCancelled, setVoting, updateMatch } from "../../actions";
 import { WhatsappImport } from "./whatsapp-import";
 import { Section } from "../../admin-ui";
 
@@ -53,6 +53,10 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
           <button className="btn-ghost w-full">{deadlinePassed ? "Reabrir 24h" : "Cerrar votación"}</button>
         </ActionForm>
       </div>
+
+      <ActionForm action={setCancelled.bind(null, id, !m.cancelled)}>
+        <button className="btn-ghost w-full">{m.cancelled ? "Reabrir partido cancelado" : "Cancelar partido"}</button>
+      </ActionForm>
 
       <Section icon="calendar" title="Datos" desc="Rival, hora, marcador y DT">
         <ActionForm action={updateMatch.bind(null, id)} className="flex flex-col gap-3">

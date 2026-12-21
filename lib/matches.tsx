@@ -20,9 +20,10 @@ export type Match = {
   is_home: boolean;
   venue: string | null;
   finished: boolean;
+  cancelled: boolean;
 };
 
-export const MATCH_COLS = "id,played_on,opponent,goals_for,goals_against,coach_player_id,published,voting_opens_at,voting_closes_at,jornada,kickoff,is_home,venue,finished";
+export const MATCH_COLS = "id,played_on,opponent,goals_for,goals_against,coach_player_id,published,voting_opens_at,voting_closes_at,jornada,kickoff,is_home,venue,finished,cancelled";
 
 export const fmtDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("es-ES", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
@@ -31,7 +32,7 @@ export const votingDeadlinePassed = (m: Match, now = Date.now()) => Date.parse(m
 
 // Informe personal disponible: publicado y con la votación ya abierta (o terminado).
 export const reportOpen = (m: Match, now = Date.now()) =>
-  m.published && (m.finished || (!!m.voting_opens_at && Date.parse(m.voting_opens_at) <= now));
+  m.published && !m.cancelled && (m.finished || (!!m.voting_opens_at && Date.parse(m.voting_opens_at) <= now));
 
 export function votingStatus(m: Match, now = Date.now()) {
   if (!m.published) return "draft";
@@ -80,6 +81,7 @@ export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
     .select(MATCH_COLS)
     .in("id", ids)
     .eq("published", true)
+    .eq("cancelled", false)
     .lte("voting_opens_at", now)
     .gt("voting_closes_at", now)
     .order("played_on");
@@ -179,6 +181,7 @@ export async function pendingReports(supabase: Db, me: string): Promise<Match[]>
     .select(MATCH_COLS)
     .in("id", ids)
     .eq("published", true)
+    .eq("cancelled", false)
     .or(`finished.eq.true,voting_opens_at.lte.${new Date().toISOString()}`)
     .order("played_on");
   return (data ?? []) as Match[];

@@ -20,7 +20,7 @@ export default async function Home() {
   const all = (data ?? []) as Match[];
   lazyResultSync(all);
   const today = todayMadrid();
-  const next = all.find((m) => !m.finished && m.played_on >= today);
+  const next = all.find((m) => !m.finished && !m.cancelled && m.played_on >= today);
   const last = [...all].reverse().find((m) => m.finished);
 
   return (

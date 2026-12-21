@@ -62,7 +62,8 @@ export default async function PartidosPage() {
                       {fmtDate(m.played_on)}{m.kickoff && <> · <strong className="text-lg font-extrabold text-ink">{fmtTime(m.kickoff)}</strong></>}
                       {m.published && m.finished ? ` · ${VOTING_STATUS_LABEL[votingStatus(m)].toLowerCase()}` : ""}
                     </span>
-                    {!m.finished && <Suspense fallback={null}><MatchWeather playedOn={m.played_on} kickoff={m.kickoff} /></Suspense>}
+                    {m.cancelled && <span className="ml-0 text-xs font-semibold text-danger">Cancelado</span>}
+                    {!m.finished && !m.cancelled && <Suspense fallback={null}><MatchWeather playedOn={m.played_on} kickoff={m.kickoff} /></Suspense>}
                     {player.is_admin && !m.published && <span className="ml-0 block text-xs text-accent">Sin publicar</span>}
                   </span>
                   <span className="shrink-0 whitespace-nowrap"><ResultChip m={m} /></span>

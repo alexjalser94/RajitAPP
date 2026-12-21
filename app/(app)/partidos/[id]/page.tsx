@@ -122,11 +122,12 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         <p className="text-sm text-muted">{fmtDate(m.played_on)}</p>
         <p className="my-1 flex items-center justify-center gap-2 text-lg font-semibold">vs <TeamCrest name={m.opponent} size={30} />{m.opponent}</p>
         <Score m={m} />
+        {m.cancelled && <p className="mt-2 font-semibold text-danger">Partido cancelado</p>}
         <p className="mt-2 text-sm text-muted">
           {votingMessage(m, status)}
         </p>
         {status === "scheduled" && mine && !ballot && m.voting_opens_at && <RefreshAtOpening opensAt={m.voting_opens_at} />}
-        {status === "open" && mine && !ballot && (
+        {status === "open" && !m.cancelled && mine && !ballot && (
           <Link href={`/partidos/${id}/votar`} className="btn mt-3 w-full">Votar</Link>
         )}
         {ballot && <p className="mt-2 text-sm text-accent">Ya has votado ✓</p>}
@@ -139,7 +140,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
           </p>
         )}
 
-        {!mine && !m.finished && m.played_on >= todayMadrid() && (signup ? (
+        {!mine && !m.finished && !m.cancelled && m.played_on >= todayMadrid() && (signup ? (
           <p className="mt-2 text-sm text-muted">
             Inscripción como {SIGNUP_ROLES[signup.signup_role]}: {SIGNUP_LABEL[signup.status] ?? signup.status}
           </p>
@@ -153,7 +154,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
             <button className="btn w-full">Apuntarme</button>
           </ActionForm>
         ))}
-        {!mine && !m.finished && m.played_on >= todayMadrid() && (
+        {!mine && !m.finished && !m.cancelled && m.played_on >= todayMadrid() && (
           <div className="mt-3 text-left">
             <p className="mb-2 text-sm font-semibold">
               ¿Vas al partido?{" "}
@@ -238,7 +239,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
           {liveData.state === "needs_vote" ? (
             <>
               <p className="text-sm text-muted">Vota para ver los resultados en vivo.</p>
-              {mine && <Link href={`/partidos/${id}/votar`} className="btn mt-3 w-full">Votar</Link>}
+              {mine && !m.cancelled && <Link href={`/partidos/${id}/votar`} className="btn mt-3 w-full">Votar</Link>}
             </>
           ) : liveData.state === "waiting" || !liveData.results?.length ? (
             // "waiting" solo llega con el RPC antiguo durante el despliegue.

@@ -150,6 +150,20 @@ export async function setVoting(id: string, op: "publish" | "unpublish" | "close
   return { ok: "Hecho." };
 }
 
+export async function setCancelled(id: string, cancelled: boolean): Promise<ActionState> {
+  try {
+    const { supabase } = await admin();
+    const { error } = await supabase.rpc("set_match_cancelled", { p_match: id, p_cancelled: cancelled });
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(`/admin/partidos/${id}`);
+  revalidatePath("/partidos");
+  revalidatePath("/");
+  return { ok: cancelled ? "Partido cancelado." : "Partido reactivado." };
+}
+
 export async function reviewSignup(match: string, player: string, approve: boolean): Promise<ActionState> {
   try {
     const { supabase } = await admin();

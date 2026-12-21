@@ -9,7 +9,7 @@ export default async function VotarPage({ params }: PageProps<"/partidos/[id]/vo
   const { id } = await params;
   const { supabase, player } = await requireMember();
   const { data: m } = await supabase.from("matches").select(MATCH_COLS).eq("id", id).eq("published", true).maybeSingle<Match>();
-  if (!m) notFound();
+  if (!m || m.cancelled) notFound();
 
   const [{ data: att }, { data: ballot }, { data: badges }, { data: coachRow }, { data: spectator }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,players(display_name,avatar_path,positions)").eq("match_id", id),
