@@ -1,9 +1,12 @@
+// Trofeos con icono 3D en /public/trophies/<key>.webp (tienen prioridad sobre el SVG).
+export const TROPHY_WEBP = new Set<string>(["amigos_bronco","chupapollas","constante","debutante","diana","el_pupas","fijo_10","fijo_20","fijo_5","impecable","mala_epoca","notable","puchimbol","racha_7","rajado","saco_boxeo","sinverguenza","willy_fog"]);
+
 // Trofeos con icono SVG propio en /public/trophies/<key>.svg; el resto usa su emoji.
 export const TROPHY_SVG = new Set<string>([
-  "bocas","constante","debutante","diana","el_elegido","fijo_10","fijo_20","fijo_5","goat","jirafa","juanma_miranda","la_12","metela_tu","mis_amigos","mvp_1","mvp_3","nirafa","notable","omnipresente","pablo_alfaro","pep_guardiola","pitichi","racha_7","rajado","rey_tangana","rompepiernas","saco_boxeo","tu_quien_eres","vaya_dia_1","vaya_dia_3",
-  "torpe","metepatas","sergio_ramos","deja_intentarlo","triple_20","nueve_mm","pillo","salmonete","francotirador","juninho","puskas","rogerio_ceni","puchimbol","amigos_bronco","estatua","t_rex","el_pupas","sinverguenza","willy_fog",
-  "mejor_amigo","hermanos_otra_madre","juan_palomo","impecable","chupapollas","caza_tesoros","cristobal_colon","francesco",
-  "mala_epoca","queso_suizo","punteria_feria","sturridge","dali","terminator","oliver_y_benji","tieso","cerilla","flan",
+  "bocas","el_elegido","goat","jirafa","juanma_miranda","la_12","metela_tu","mis_amigos","mvp_1","mvp_3","nirafa","omnipresente","pablo_alfaro","pep_guardiola","pitichi","rey_tangana","rompepiernas","tu_quien_eres","vaya_dia_1","vaya_dia_3",
+  "torpe","metepatas","sergio_ramos","deja_intentarlo","triple_20","nueve_mm","pillo","salmonete","francotirador","juninho","puskas","rogerio_ceni","estatua","t_rex",
+  "mejor_amigo","hermanos_otra_madre","juan_palomo","caza_tesoros","cristobal_colon","francesco",
+  "queso_suizo","punteria_feria","sturridge","dali","terminator","oliver_y_benji","tieso","cerilla","flan",
 ]);
 
 // Animación al pulsar el trofeo (keyframes en globals.css); por defecto "boing".
@@ -21,6 +24,7 @@ export const TROPHY_ANIM: Record<string, string> = {
 };
 
 export function TrophyIcon({ k, emoji, className }: { k: string; emoji: string; className?: string }) {
+  const ext = TROPHY_WEBP.has(k) ? "webp" : TROPHY_SVG.has(k) ? "svg" : null;
   // eslint-disable-next-line @next/next/no-img-element
-  return TROPHY_SVG.has(k) ? <img src={`/trophies/${k}.svg`} alt="" className={className ?? "inline-block h-9 w-9"} /> : <span className={className}>{emoji}</span>;
+  return ext ? <img src={`/trophies/${k}.${ext}`} alt="" className={className ?? "inline-block h-9 w-9"} /> : <span className={className}>{emoji}</span>;
 }
