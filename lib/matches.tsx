@@ -1,5 +1,7 @@
 import type { createClient } from "@/lib/supabase/server";
 import { BadgeIcon } from "@/lib/badge-icon";
+import type { CommentItem } from "@/lib/reactions";
+import { ReactableComment } from "@/app/(app)/comment-reactions";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -216,7 +218,7 @@ export function ResultsList({
 }: {
   res: Result[];
   badges: Record<string, BadgeInfo>;
-  comments?: Record<string, string[]>;
+  comments?: Record<string, CommentItem[]>;
   reports?: Record<string, MatchReport>;
   assistTo?: Record<string, string>;
   /** En vivo: media en pasos de 0,5 y sin recuentos (solo presencia). */
@@ -250,6 +252,7 @@ export function ResultsList({
                   <details className="text-right">
                     <summary aria-label="Ver mis valoraciones de este partido" className="block cursor-pointer list-none font-mono text-2xl font-extrabold text-accent underline decoration-dotted">{Number(r.avg_score).toFixed(live ? 1 : 2)}</summary>
                     <p className="mt-1 text-[10px] text-muted">Valoraciones anónimas, de mayor a menor</p>
+                    {mine.scores.length >= 5 && <p className="text-[10px] text-muted">Las notas muy alejadas del resto pesan menos en la media.</p>}
                     <span className="mt-1 flex flex-wrap justify-end gap-1">
                       {mine.scores.map((s, i) => <span key={i} className="chip">{Number(s).toLocaleString("es-ES")}</span>)}
                     </span>
@@ -279,7 +282,7 @@ export function ResultsList({
             {!!notes.length && (
               <ul className="mt-2 flex flex-col gap-1 border-t border-line pt-2 text-sm">
                 {notes.map((c, i) => (
-                  <li key={i} className="text-muted">“{c}”</li>
+                  <li key={c.key ?? i}><ReactableComment item={c} quote="“”" className="text-muted" /></li>
                 ))}
               </ul>
             )}

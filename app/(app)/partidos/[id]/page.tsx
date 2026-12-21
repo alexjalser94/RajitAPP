@@ -12,6 +12,7 @@ import { liveSignature } from "@/lib/live-signature";
 import { LiveRefresh } from "./live-refresh";
 import { RefreshAtOpening } from "./refresh-at-opening";
 import { ReportFields } from "./report-fields";
+import type { CommentItem, Reactions } from "@/lib/reactions";
 
 
 const SIGNUP_LABEL: Record<string, string> = {
@@ -77,8 +78,9 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const liveSummary = ((summaryIds ?? []) as string[]).includes(id);
   const listed = new Set(attendance.map((a) => a.player_id));
   const reports = Object.fromEntries(((reps ?? []) as MatchReport[]).map((r) => [r.player_id, r]));
-  const commentsByName: Record<string, string[]> = {};
-  for (const c of (comments ?? []) as { target: string; comment: string }[]) (commentsByName[c.target] ??= []).push(c.comment);
+  const commentsByName: Record<string, CommentItem[]> = {};
+  for (const c of (comments ?? []) as { target: string; comment: string; key?: string; reactions?: Reactions }[])
+    (commentsByName[c.target] ??= []).push({ key: c.key, text: c.comment, reactions: c.reactions });
   const myReport = reports[player.id];
   const myRole = attendance.find((a) => a.player_id === player.id)?.role;
   const assists = (asts ?? []) as Assist[];
@@ -262,6 +264,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         ) : (
           <ResultsList res={res} badges={badgeMap} comments={commentsByName} reports={reports} assistTo={assistTo} mine={{ id: player.id, scores: (myScores ?? []) as number[] }} />
         )}
+        {res.some((r) => r.n_ratings >= 5) && <p className="mt-2 text-xs text-muted">Las notas muy alejadas del resto pesan menos en la media.</p>}
         {rival && (
           <p className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[var(--me-border)] p-3 text-sm">
             <span>Nota al rival ({m.opponent})<span className="block text-xs text-muted">{rival.tier}</span></span>

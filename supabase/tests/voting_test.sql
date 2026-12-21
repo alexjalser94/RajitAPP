@@ -1,7 +1,7 @@
 begin;
 set local time zone 'UTC';
 create extension if not exists pgtap with schema extensions;
-select plan(239);
+select plan(240);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -214,12 +214,19 @@ select is((public.player_feedback('b0000000-0000-0000-0000-000000000002')->>'n_r
   'feedback: agregados con >= 3 ratings');
 select ok(public.player_feedback('b0000000-0000-0000-0000-000000000002')->'comments' ? 'crack',
   'feedback: comentario visible con >= 3 ratings');
-select ok(public.player_feedback('b0000000-0000-0000-0000-000000000002')::text !~ '[0-9a-f]{8}-[0-9a-f]{4}-',
-  'feedback: sin ids');
+select ok(jsonb_set(public.player_feedback('b0000000-0000-0000-0000-000000000002'), '{comment_items}',
+            (select coalesce(jsonb_agg(i - 'key'), '[]') from jsonb_array_elements(
+               public.player_feedback('b0000000-0000-0000-0000-000000000002')->'comment_items') i))::text
+          !~ '[0-9a-f]{8}-[0-9a-f]{4}-',
+  'feedback: sin ids (salvo comment_items[].key)');
+create temp table fb_keys as
+select (i->>'key')::uuid k from jsonb_array_elements(public.player_feedback('b0000000-0000-0000-0000-000000000002')->'comment_items') i;
 select is(public.player_feedback('b0000000-0000-0000-0000-000000000001'),
-  '{"n_matches":0,"n_ratings":0,"avg_score":null,"n_comments":0,"top_positive":[],"top_negative":[],"badges":[],"comments":[]}'::jsonb,
+  '{"n_matches":0,"n_ratings":0,"avg_score":null,"n_comments":0,"top_positive":[],"top_negative":[],"badges":[],"comments":[],"comment_items":[]}'::jsonb,
   'feedback: vacio con < 3 ratings');
 reset role;
+select ok((select count(*) from fb_keys) > 0 and not exists (select 1 from fb_keys join public.ratings r on r.id = fb_keys.k),
+  'feedback: las keys no son ratings.id');
 insert into public.ratings (match_id, target_id, kind, score, comment)
 select 'c0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002', 'player', 5, 'oculto'
   from generate_series(1, 3);

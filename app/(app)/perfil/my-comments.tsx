@@ -4,6 +4,8 @@ import { TeamCrest } from "@/app/ui";
 import { dataSignature } from "@/lib/live-signature";
 import { myOpenVotes } from "@/lib/live-votes";
 import { LivePoll } from "../live-poll";
+import { ReactableComment } from "../comment-reactions";
+import type { CommentItem, Reactions } from "@/lib/reactions";
 
 const FB_KEYS = ["n_matches", "n_ratings", "n_comments"];
 
@@ -26,8 +28,8 @@ export async function MyComments() {
     await Promise.all(
       matches.map(async (m) => {
         const { data: c } = await supabase.rpc("match_comments", { p_match: m.id });
-        const mine = ((c ?? []) as { target: string; comment: string }[]).filter((x) => x.target === player.display_name);
-        return { m, comments: mine.map((x) => x.comment) };
+        const mine = ((c ?? []) as { target: string; comment: string; key?: string; reactions?: Reactions }[]).filter((x) => x.target === player.display_name);
+        return { m, comments: mine.map((x): CommentItem => ({ key: x.key, text: x.comment, reactions: x.reactions })) };
       }),
     )
   ).filter((g) => g.comments.length);
@@ -58,7 +60,7 @@ export async function MyComments() {
             </div>
             <ul className="flex flex-col divide-y divide-line text-sm">
               {comments.map((c, i) => (
-                <li key={i} className="break-words py-2 first:pt-0 last:pb-0">“{c}”</li>
+                <li key={c.key ?? i} className="break-words py-2 first:pt-0 last:pb-0"><ReactableComment item={c} quote="“”" /></li>
               ))}
             </ul>
           </div>

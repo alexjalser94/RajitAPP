@@ -116,7 +116,7 @@ select ok((select ok from public.trophy_status('b4000000-0000-0000-0000-00000000
   'impecable con un 10 en fila visible (k>=3)');
 
 -- Columnas de ratings sin autor ni fecha.
-select columns_are('public', 'ratings', array['id', 'match_id', 'target_id', 'kind', 'score', 'comment', 'pos_badge', 'neg_badge', 'badges'],
+select columns_are('public', 'ratings', array['id', 'match_id', 'target_id', 'kind', 'score', 'comment', 'pos_badge', 'neg_badge', 'badges', 'comment_key'],
   'ratings sin autor ni fecha');
 
 -- anon tampoco lee ten_counts.
