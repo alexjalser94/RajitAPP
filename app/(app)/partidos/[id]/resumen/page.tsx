@@ -8,6 +8,7 @@ import { PlayerBadges, type InfoChip } from "./info-chip";
 import { dataSignature } from "@/lib/live-signature";
 import { LivePoll } from "../../../live-poll";
 import { myOpenVotes } from "@/lib/live-votes";
+import { badgeTone } from "@/lib/badges";
 import { buildChronicle } from "@/lib/chronicle";
 
 type Ref = { player_id: string; name: string };
@@ -43,7 +44,7 @@ function chipsOf(p: Row): InfoChip[] {
     out.push({ key: "y", label: `🟨${p.yellow_cards > 1 ? `×${p.yellow_cards}` : ""}`, text: `🟨 ${p.yellow_cards > 1 ? `${p.yellow_cards} amarillas` : "Amarilla"}${why}` });
   }
   if (p.red_card) out.push({ key: "r", label: "🟥", text: "🟥 Roja" });
-  for (const b of p.badges) out.push({ key: `b-${b.key}`, label: `${b.emoji} ×${b.n}`, text: `${b.emoji} ${b.label} · la recibió ×${b.n}` });
+  for (const b of p.badges) out.push({ key: `b-${b.key}`, label: `${b.emoji} ×${b.n}`, text: `${b.emoji} ${b.label} · la recibió ×${b.n}`, tone: badgeTone(b.key) });
   return out;
 }
 

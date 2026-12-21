@@ -141,7 +141,7 @@ export default function MarketInfo({ label }: { label?: string }) {
             aria-label="Cómo se calcula el valor de mercado"
             className="card absolute right-0 top-full z-50 mt-2 flex max-h-[70dvh] w-[min(calc(100vw-2.5rem),22rem)] flex-col gap-2 overflow-y-auto text-sm shadow-lg"
           >
-            <p className="text-xs text-muted">Empiezas en 10 € · nunca baja de 0 € · solo cambia a quien juega el partido.</p>
+            <p className="text-xs text-muted">Empiezas en 100 € · nunca baja de 0 € · solo cambia a quien juega el partido.</p>
             <div role="tablist" aria-label="Criterios" className="flex gap-1 overflow-x-auto pb-1" onKeyDown={arrows}>
               {TABS.map((t, i) => (
                 <button

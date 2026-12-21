@@ -128,7 +128,7 @@ export async function MarketCard({ supabase, playerId, mv }: { supabase: Db; pla
     ? [{ label: "Inicio", value: Number(chrono[0].value_after) - Number(chrono[0].delta), delta: null },
        ...chrono.map((m) => ({ label: label(m), value: Number(m.value_after), delta: Number(m.delta) }))]
     : [];
-  const value = Number(mv?.value ?? moves[0]?.value_after ?? 10);
+  const value = Number(mv?.value ?? moves[0]?.value_after ?? 100);
   const status = mv?.status ?? marketStatus(value);
   const eq = marketEquivalence(value);
   return (

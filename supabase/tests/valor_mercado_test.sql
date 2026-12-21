@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(30);
 
 -- 5 jugadores; P5 es portero. 4 partidos: M1-M2 y M4 visibles, M3 por debajo de k (2 recibos).
 insert into auth.users (id, email)
@@ -83,33 +83,52 @@ create temp table h as select h.*, p.n from generate_series(1, 5) p(n)
 
 -- P1: M1 media 8 (+3) Dandy (+2) doblete (+3,50) asistencia (+0,20) = 18,70;
 --     M2 media 6 (0) hat-trick 3 (+6) chilena (+15) >3 encajados (-1) = 38,70. M3 (<k, 0073): sin notas, doblete (+3,50) = 42,20.
-select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000001'), 42.20, 'P1 doblete, hat-trick, chilena, Dandy');
-select is((select status from v where player_id = 'be400000-0000-0000-0000-000000000001'), 'Jugador franquicia', 'estatus de P1');
+-- 0077: todos parten de 100 € (+90 €), los movimientos no cambian.
+select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000001'), 132.20, 'P1 doblete, hat-trick, chilena, Dandy');
+select is((select status from v where player_id = 'be400000-0000-0000-0000-000000000001'), 'Patrimonio de la humanidad', 'estatus de P1');
 select is((select count(*) from h where n = 1), 3::bigint, 'partido por debajo de k cuenta sin notas');
--- P2: media 10 (+10) MVP (+4) penalti (+1) = 25; en M2 no jugó.
-select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000002'), 25.00, 'P2 media 10, MVP y penalti');
+-- P2: media 10 (+10) MVP (+4) penalti (+1) = 115; en M2 no jugó.
+select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000002'), 115.00, 'P2 media 10, MVP y penalti');
 select is((select delta_last from v where player_id = 'be400000-0000-0000-0000-000000000002'), 15.00, 'quien no juega no cambia');
--- P3: M1 media 0 (-5) ÑVP (-4) = 1; M2 media 1 (-3) roja por hablar (-10) -1 → suelo 0; M4 media 9,5 (+5) = 5.
-select is((select value_after from h where n = 3 and match_id = 'ce400000-0000-0000-0000-000000000002'), 0.00, 'suelo en 0');
-select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000003'), 5.00, 'orden cronológico tras el suelo');
+-- P3: M1 media 0 (-5) ÑVP (-4) = 91; M2 media 1 (-3) roja por hablar (-10) -1 = 77; M4 media 9,5 (+5) = 82.
+select is((select value_after from h where n = 3 and match_id = 'ce400000-0000-0000-0000-000000000002'), 77.00, 'P3 baja desde 100');
+select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000003'), 82.00, 'P3 orden cronológico');
 select is((select form_avg from v where player_id = 'be400000-0000-0000-0000-000000000003'), 9.50, 'forma = media del último partido');
--- P4: M1 sin media visible (0); M2 media 7 (+2) doble amarilla (-5) >3 encajados (-1) = 6.
-select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000004'), 6.00, 'P4 doble amarilla');
--- P5 portero: M1 media 5 (0) portería a cero (+2) penalti parado (+5) = 17;
---             M2 media 9 (+5) gol de portero (+3) >3 encajados (-2) = 23.
-select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000005'), 23.00, 'portero: cero, penalti parado, gol');
-select is((select value_after from h where n = 5 and match_id = 'ce400000-0000-0000-0000-000000000001'), 17.00, 'portero en M1');
--- Tendencia. P1: +8,70, +20 y +3,50 → up, 3 partidos, slow; pct = 3,50/38,70.
+-- P4: M1 sin media visible (0); M2 media 7 (+2) doble amarilla (-5) >3 encajados (-1) = 96.
+select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000004'), 96.00, 'P4 doble amarilla');
+-- P5 portero: M1 media 5 (0) portería a cero (+2) penalti parado (+5) = 107;
+--             M2 media 9 (+5) gol de portero (+3) >3 encajados (-2) = 113.
+select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000005'), 113.00, 'portero: cero, penalti parado, gol');
+select is((select value_after from h where n = 5 and match_id = 'ce400000-0000-0000-0000-000000000001'), 107.00, 'portero en M1');
+-- Tendencia. P1: +8,70, +20 y +3,50 → up, 3 partidos, slow; pct = 3,50/128,70.
 select is((select row(trend, trend_matches, accel)::text from v where player_id = 'be400000-0000-0000-0000-000000000001'), '(up,3,slow)', 'tendencia P1');
-select is((select pct_last from v where player_id = 'be400000-0000-0000-0000-000000000001'), 9.0, 'porcentaje P1');
-select is((select prev_value from v where player_id = 'be400000-0000-0000-0000-000000000001'), 38.70, 'valor anterior P1');
+select is((select pct_last from v where player_id = 'be400000-0000-0000-0000-000000000001'), 2.7, 'porcentaje P1');
+select is((select prev_value from v where player_id = 'be400000-0000-0000-0000-000000000001'), 128.70, 'valor anterior P1');
 -- P5: +7 y +6 → up, 2, slow (se frena).
 select is((select row(trend, trend_matches, accel)::text from v where player_id = 'be400000-0000-0000-0000-000000000005'), '(up,2,slow)', 'tendencia P5 se frena');
--- P3: -9, -1 (suelo), +5 → up, 1; pct null porque el valor anterior es 0.
+-- P3: -9, -14, +5 → up, 1.
 select is((select row(trend, trend_matches)::text from v where player_id = 'be400000-0000-0000-0000-000000000003'), '(up,1)', 'tendencia P3 cambia de signo');
-select ok((select pct_last is null from v where player_id = 'be400000-0000-0000-0000-000000000003'), 'sin porcentaje si el valor anterior es 0');
 reset role;
 select is((select count(*) from public.market_moves(1900)), 0::bigint, 'filtro de año');
+
+-- Suelo con base 100: P6 falta a 35 partidos (-3 × 35 = -105 → 0) y luego, de portero, deja la portería a cero (+2).
+insert into auth.users (id, email) values ('ae400000-0000-0000-0000-000000000006', 'mercado6@rajitapp.vercel.app');
+insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed, created_at)
+values ('be400000-0000-0000-0000-000000000006', 'ae400000-0000-0000-0000-000000000006', 'mercado6', 'Mercado 6', '{POR}', 'x/a.png', true, '1990-01-01');
+insert into public.matches (id, played_on, opponent, goals_for, goals_against, published, finished, voting_closes_at, created_by)
+select ('ce410000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid, date '2001-01-01' + n, 'S' || n, 0, 0, true, true,
+       now() - interval '1 day', 'be400000-0000-0000-0000-000000000001'
+  from generate_series(1, 36) n;
+insert into public.attendance (match_id, player_id, role, goalkeeper)
+select ('ce410000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid,
+       case when n = 36 then 'be400000-0000-0000-0000-000000000006' else 'be400000-0000-0000-0000-000000000001' end::uuid, 'played', n = 36
+  from generate_series(1, 36) n;
+select is((select value_after from public.market_ledger(2001) where player_id = 'be400000-0000-0000-0000-000000000006'
+            and match_id = 'ce410000-0000-0000-0000-000000000035'), 0.00, 'suelo en 0');
+select is((select value_after from public.market_ledger(2001) where player_id = 'be400000-0000-0000-0000-000000000006'
+            and match_id = 'ce410000-0000-0000-0000-000000000036'), 2.00, 'orden cronológico tras el suelo');
+select ok((select pct_last is null from public.market_values(2001) where player_id = 'be400000-0000-0000-0000-000000000006'),
+  'sin porcentaje si el valor anterior es 0');
 
 select * from finish();
 rollback;

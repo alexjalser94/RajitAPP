@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AWARDS, fmtDate } from "@/lib/matches";
+import { badgeTone } from "@/lib/badges";
 import { fmtEur } from "@/lib/market";
 import { Avatar, ShareButton } from "../../../../ui";
 
@@ -45,10 +46,10 @@ export function MatchStories({ id, w, avatars }: { id: string; w: MatchWrapped; 
   const rated = players.filter((p) => p.avg_score != null).sort((a, b) => b.avg_score! - a.avg_score!);
   const best = rated[0];
   const worst = rated.length > 1 ? rated[rated.length - 1] : null;
-  const tally = new Map<string, { emoji: string; label: string; n: number }>();
+  const tally = new Map<string, { key: string; emoji: string; label: string; n: number }>();
   for (const p of players) for (const b of p.badges) {
     const t = tally.get(b.key);
-    tally.set(b.key, { emoji: b.emoji, label: b.label, n: (t?.n ?? 0) + b.n });
+    tally.set(b.key, { key: b.key, emoji: b.emoji, label: b.label, n: (t?.n ?? 0) + b.n });
   }
   const topBadges = [...tally.values()].sort((a, b) => b.n - a.n).slice(0, 3);
   const scorers = players.filter((p) => p.goals > 0).sort((a, b) => b.goals - a.goals);
@@ -101,7 +102,7 @@ export function MatchStories({ id, w, avatars }: { id: string; w: MatchWrapped; 
           <p className="text-accent font-mono text-5xl font-bold">{n2(best.avg_score!)}</p>
           {who(best)}
           {worst && <><p className="mt-6 text-sm text-muted">Peor nota media</p><p className="font-mono text-3xl font-bold text-danger">{n2(worst.avg_score!)}</p>{who(worst, 40)}</>}
-          {topBadges.length > 0 && <><p className="mt-6 text-sm text-muted">Chapas más repetidas</p>{topBadges.map((b) => <p key={b.label} className="text-xl"><span aria-hidden>{b.emoji}</span> {b.label} ×{b.n}</p>)}</>}
+          {topBadges.length > 0 && <><p className="mt-6 text-sm text-muted">Chapas más repetidas</p>{topBadges.map((b) => <p key={b.label} className={`text-xl ${badgeTone(b.key)}`}><span aria-hidden>{b.emoji}</span> {b.label} ×{b.n}</p>)}</>}
         </>
       ),
     }] : []),

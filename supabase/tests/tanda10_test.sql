@@ -80,16 +80,16 @@ select is((select count(*) from public.market_ledger() where match_id = 'c670000
             and player_id between 'b6700000-0000-0000-0000-000000000001' and 'b6700000-0000-0000-0000-000000000004'), 0::bigint, 'quien jugó no pierde 3 €');
 select is((select count(*) from public.market_ledger() where match_id = 'c6700000-0000-0000-0000-000000000002'), 0::bigint, 'sin alineación: sin efecto');
 
--- Suelo 0: tres partidos más sin p5 (10 - 3*4 = -2 -> 0).
+-- Suelo 0 (base 100, 0077): 33 partidos más sin p5 (100 - 3*34 = -2 -> 0).
 insert into public.matches (id, played_on, opponent, published, finished, voting_closes_at, created_by)
-select ('c6700000-0000-0000-0000-00000000001' || n)::uuid, current_date - 2 - n, 'S' || n, true, true, now() - interval '1 day', 'b6700000-0000-0000-0000-000000000001'
-  from generate_series(1, 3) n;
+select ('c6700000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid, current_date - 2 - n % 20, 'S' || n, true, true, now() - interval '1 day', 'b6700000-0000-0000-0000-000000000001'
+  from generate_series(1, 33) n;
 insert into public.attendance (match_id, player_id, role)
-select ('c6700000-0000-0000-0000-00000000001' || n)::uuid, ('b6700000-0000-0000-0000-00000000000' || p)::uuid, 'played'
-  from generate_series(1, 3) n, generate_series(1, 3) p;
+select ('c6700000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid, ('b6700000-0000-0000-0000-00000000000' || p)::uuid, 'played'
+  from generate_series(1, 33) n, generate_series(1, 3) p;
 insert into public.ballots (match_id, voter_id)
-select ('c6700000-0000-0000-0000-00000000001' || n)::uuid, ('b6700000-0000-0000-0000-00000000000' || p)::uuid
-  from generate_series(1, 3) n, generate_series(1, 3) p;
+select ('c6700000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid, ('b6700000-0000-0000-0000-00000000000' || p)::uuid
+  from generate_series(1, 33) n, generate_series(1, 3) p;
 select set_config('request.jwt.claims', '{"sub":"a6700000-0000-0000-0000-000000000005","role":"authenticated"}', true);
 select is((select value_after from public.market_ledger() where player_id = 'b6700000-0000-0000-0000-000000000005'
             order by played_on desc limit 1), 0.00, 'suelo 0');

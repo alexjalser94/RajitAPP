@@ -22,7 +22,7 @@ insert into public.match_signups (match_id, player_id, status, signup_role) valu
   ('c7400000-0000-0000-0000-000000000001', 'd7400000-0000-0000-0000-000000000002', 'approved', 'spectator');
 
 select is((select delta from public.market_moves() where player_id = 'd7400000-0000-0000-0000-000000000001'), -3.00::numeric, 'pendiente que no vino: -3');
-select is((select value_after from public.market_ledger(null) where player_id = 'd7400000-0000-0000-0000-000000000001' and match_id = 'c7400000-0000-0000-0000-000000000001'), 7.00::numeric, 'pendiente: 10 → 7 en el histórico');
+select is((select value_after from public.market_ledger(null) where player_id = 'd7400000-0000-0000-0000-000000000001' and match_id = 'c7400000-0000-0000-0000-000000000001'), 97.00::numeric, 'pendiente: 100 → 97 en el histórico');
 select ok(not exists (select 1 from public.market_moves() where player_id = 'd7400000-0000-0000-0000-000000000002'), 'pendiente espectador: sin -3');
 select ok(not exists (select 1 from public.market_moves() where player_id = 'd7400000-0000-0000-0000-000000000003'), 'pendiente creado después: sin -3');
 select is((select delta from public.market_moves() where player_id = 'b7400000-0000-0000-0000-000000000002'), -3.00::numeric, 'cuenta que no vino: -3 como antes');

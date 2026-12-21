@@ -4,8 +4,8 @@ import { todayMadrid } from "@/lib/matches";
 type Db = Awaited<ReturnType<typeof createClient>>;
 
 /**
- * Wrapped del año disponible cuando la temporada está cerrada: season_closed(p_year) (0023) exige
- * partidos ese año, todos terminados, jugados y con la votación cerrada. Si la RPC falla se usa el
+ * Wrapped del año disponible cuando la temporada está cerrada: season_closed(p_year) (0076) exige
+ * partidos ese año y TODA la temporada (cualquier año) terminada, jugada y con la votación cerrada. Si la RPC falla se usa el
  * criterio anterior (todo el calendario cargado terminado y votaciones cerradas).
  */
 export async function wrappedAvailable(supabase: Db, year = new Date().getFullYear()): Promise<boolean> {

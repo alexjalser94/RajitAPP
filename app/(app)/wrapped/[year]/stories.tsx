@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { badgeTone } from "@/lib/badges";
 import { AWARDS, fmtDate } from "@/lib/matches";
 import { ShareButton } from "../../../ui";
 
@@ -49,7 +50,7 @@ export function Stories({ w }: { w: Wrapped }) {
     { bg: "bg-sunken", body: <><p className="text-lg">{w.display_name}</p><p className="text-4xl font-bold">Tu {w.year}</p><p className="text-muted">en RajitAPP</p></> },
     { bg: "bg-surface", body: <><p className="text-5xl font-bold">{w.played}</p><p>partidos jugados</p><p className="mt-4 text-4xl font-bold text-accent">{n2(w.avg_score)}</p><p>nota media ({w.rated} puntuados)</p></> },
     ...(w.best ? [{ bg: "bg-sunken", body: <><p>Tu mejor partido</p><p className="text-5xl font-bold">{n2(w.best.score)}</p><p>vs {w.best.opponent} · {fmtDate(w.best.played_on)}</p>{w.worst && <p className="mt-6 text-sm text-muted">Y el peor: {n2(w.worst.score)} vs {w.worst.opponent}</p>}</> }] : []),
-    ...(w.badges.length ? [{ bg: "bg-surface", body: <><p>Tus chapas más repetidas</p>{w.badges.map((b) => <p key={b.key} className="text-2xl"><span aria-hidden>{b.emoji}</span> {b.label} ×{b.n}</p>)}</> }] : []),
+    ...(w.badges.length ? [{ bg: "bg-surface", body: <><p>Tus chapas más repetidas</p>{w.badges.map((b) => <p key={b.key} className={`text-2xl ${badgeTone(b.key)}`}><span aria-hidden>{b.emoji}</span> {b.label} ×{b.n}</p>)}</> }] : []),
     { bg: "bg-sunken", body: <><p>Premios</p>{awards.length ? awards.map((k) => <p key={k} className="text-3xl font-bold">{AWARDS[k]} ×{w.awards[k]}</p>) : <p className="text-2xl">Ninguno. El año que viene, a por ellos.</p>}</> },
     { bg: "bg-surface", body: <><p>Posición en el ranking de medias</p><p className="text-5xl font-bold">{w.rank ? `#${w.rank}` : "—"}</p><p>de {w.ranked}</p></> },
     ...slides2(w),

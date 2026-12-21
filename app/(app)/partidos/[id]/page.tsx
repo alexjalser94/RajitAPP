@@ -38,7 +38,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
     supabase.rpc("match_comments", { p_match: id }),
-    supabase.from("badges").select("key,emoji,label"),
+    supabase.from("badges").select("key,emoji,label,kind"),
     supabase.from("match_signups").select("status,signup_role,absence_reason").eq("match_id", id).eq("player_id", player.id).maybeSingle<Signup>(),
     supabase.rpc("match_signup_roster", { p_match: id }),
     supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
@@ -88,7 +88,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   // Resultados en vivo (provisionales): solo con la votación abierta; null si no aplica.
   type Live = { state: "needs_vote" | "final" | "waiting" | "live"; results?: Result[] };
   const liveData = status === "open" ? (live as Live | null) : null;
-  const badgeMap = Object.fromEntries((badges ?? []).map((b) => [b.key, { emoji: b.emoji, label: b.label }]));
+  const badgeMap = Object.fromEntries((badges ?? []).map((b) => [b.key, { emoji: b.emoji, label: b.label, kind: b.kind }]));
   const applicants = ((roster ?? []) as SignupEntry[]).filter((entry) => !listed.has(entry.player_id));
 
   // Fotos de los inscritos sin alineación: el RPC solo devuelve id y nombre; el avatar sale de players.

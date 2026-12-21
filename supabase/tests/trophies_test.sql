@@ -3,6 +3,8 @@ create extension if not exists pgtap with schema extensions;
 select plan(35);
 
 -- Fixtures (año 2001, aislado): p1 admin. Liga L1..L6 terminada y con votación cerrada.
+-- 0076: la temporada es el calendario entero; se quitan los partidos de la semilla (rollback).
+delete from public.matches;
 insert into auth.users (id, email)
 select ('a2000000-0000-0000-0000-00000000000' || n)::uuid, 'tr' || n || '@rajitapp.vercel.app'
   from generate_series(1, 5) n;

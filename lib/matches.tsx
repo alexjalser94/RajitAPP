@@ -201,7 +201,7 @@ export type Result = {
   badges: Record<string, number>;
 };
 
-type BadgeInfo = { emoji: string; label: string };
+type BadgeInfo = { emoji: string; label: string; kind: string };
 
 // Resumen del partido: una tarjeta por jugador con nota, premios, chapas, goles/tarjetas y comentarios.
 export function ResultsList({
@@ -256,7 +256,7 @@ export function ResultsList({
             {!!chapas.length && (
               <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
                 {chapas.map(([k, n]) => (
-                  <span key={k} className="chip">
+                  <span key={k} className={`chip ${badges[k]?.kind === "negative" ? "text-danger" : "text-success"}`}>
                     <span aria-hidden>{badges[k]?.emoji}</span> {badges[k]?.label ?? k}{!live && ` ×${n}`}
                   </span>
                 ))}
