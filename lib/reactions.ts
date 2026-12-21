@@ -1,4 +1,6 @@
 // Reacciones con emoji a los comentarios anónimos (migración 0083).
+// OJO: esta lista vive en TRES sitios que deben cambiar a la vez: aquí, el CHECK de comment_reactions.emoji (0083)
+// y la lista de set_comment_reaction (0083). Añadir o renombrar un emoji = migración nueva + este fichero.
 export const REACTIONS = [
   { key: "like", emoji: "👍", label: "Me gusta" },
   { key: "haha", emoji: "😂", label: "Me parto" },
