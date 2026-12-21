@@ -6,15 +6,17 @@ import { BigTrophy } from "@/app/(app)/perfil/trophy-card";
 
 // Tarjeta de estatus de mercado (public/market/<key>.webp, 512×768). En pequeño se ve recortada la ilustración;
 // al pulsarla se amplía la tarjeta entera con el estatus escrito en su panel inferior, como los trofeos.
-export function StatusCard({ k, status, tier, ring, size }: { k: string; status: string; tier: string; ring: string; size: number }) {
+export function StatusCard({ k, legacy, status, tier, ring, size }: { k: string; legacy: string; status: string; tier: string; ring: string; size: number }) {
   const [open, setOpen] = useState(false);
+  const [missing, setMissing] = useState(false); // sin imagen propia: tarjeta antigua del tramo
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
-  const src = `/market/${k}.webp`;
+  const src = `/market/${missing ? legacy : k}.webp`;
+  const onError = () => setMissing(true);
   return (
     <>
       <button type="button" aria-label={`Ver la tarjeta ${status}`} className="inline-flex shrink-0" onClick={(e) => { stop(e); setOpen(true); }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt="" title={tier} className={`rounded-md object-cover object-top ring-2 ${ring}`} style={{ width: size, height: size }} />
+        <img src={src} onError={onError} alt="" title={tier} className={`rounded-md object-cover object-top ring-2 ${ring}`} style={{ width: size, height: size }} />
       </button>
       {open && createPortal(
         <div
