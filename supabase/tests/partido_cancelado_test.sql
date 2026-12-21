@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 -- 0088: partido cancelado. p1 admin; p2 juega M1 (terminado); p3 no viene a M1 (-3).
 -- M2 cancelado con alineación; M3 con un recibo; M4 normal por cancelar.
@@ -65,6 +65,16 @@ select throws_ok($$select public.set_match_cancelled('c8800000-0000-0000-0000-00
   'No se puede cancelar un partido terminado o con votos emitidos.', 'con recibos no se cancela');
 select lives_ok($$select public.set_match_cancelled('c8800000-0000-0000-0000-000000000002', false)$$, 'el admin reactiva');
 select ok(not (select cancelled from public.matches where id = 'c8800000-0000-0000-0000-000000000002'), 'M2 reactivado');
+
+-- Un año posterior solo con partidos cancelados no impide los trofeos de temporada del año anterior.
+reset role;
+delete from public.ballots where match_id in ('c8800000-0000-0000-0000-000000000003', 'c8800000-0000-0000-0000-000000000004');
+delete from public.matches where id in ('c8800000-0000-0000-0000-000000000003', 'c8800000-0000-0000-0000-000000000004');
+insert into public.matches (id, played_on, opponent, published, finished, cancelled, goals_for, goals_against, voting_closes_at)
+values ('c8800000-0000-0000-0000-000000000020', current_date + 400, 'Z', true, false, true, 0, 0, now() + interval '1 day');
+select ok((select ok from public.trophy_status('b8800000-0000-0000-0000-000000000002',
+                                               extract(year from current_date - 3)::int) where key = 'omnipresente'),
+  'año posterior solo cancelado no bloquea los trofeos de temporada');
 
 select * from finish();
 rollback;

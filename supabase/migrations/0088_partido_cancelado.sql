@@ -135,8 +135,9 @@ begin
   if p_signup_role is null or p_signup_role not in ('player', 'coach', 'spectator') then
     raise exception 'Elige Jugador, DT o Espectador.';
   end if;
-  if not exists (select 1 from public.matches
-                 where id = p_match and played_on >= current_date and not finished and not cancelled) then
+  perform 1 from public.matches
+   where id = p_match and played_on >= current_date and not finished and not cancelled for update;
+  if not found then
     raise exception 'El partido no admite inscripciones (cancelado, terminado o pasado).';
   end if;
   if exists (select 1 from public.attendance where match_id = p_match and player_id = v_me) then
@@ -353,7 +354,7 @@ language sql stable security definer set search_path = '' as $$
            (select count(*) from ym where ym.finished and ym.coach_player_id = p_player
                                       and ym.goals_for < ym.goals_against) dt_l,
            public.season_closed(p_year)
-             and p_year = (select max(extract(year from m.played_on))::int from public.matches m) closed,
+             and p_year = (select max(extract(year from m.played_on))::int from public.matches m where not m.cancelled) closed,
            exists (select 1 from agg_all where target_id = p_player and rated >= 5
                      and a = (select max(a) from agg_all where rated >= 5)) goat,
            exists (select 1 from agg_all g where g.target_id = p_player and g.mvps > 0
@@ -435,6 +436,7 @@ declare
   v_conc int := coalesce(p_conceded, 0);
   v_sv int;
   v_yt int;
+  v_cancelled boolean;
 begin
   if v_me is null or not public.is_member() then
     raise exception 'sin permiso' using errcode = '42501';
@@ -444,13 +446,13 @@ begin
     raise exception 'sin permiso' using errcode = '42501';
   end if;
   -- Bloquea el partido: dos informes simultáneos no pueden saltarse los topes.
-  if exists (select 1 from public.matches where id = p_match and cancelled) then
-    raise exception 'El partido está cancelado: no admite informes.';
-  end if;
-  select goals_for, goals_against into v_for, v_against from public.matches
+  select goals_for, goals_against, cancelled into v_for, v_against, v_cancelled from public.matches
    where id = p_match and published
      and (finished or (voting_opens_at is not null and now() >= voting_opens_at)) for update;
   if not found then raise exception 'partido no disponible'; end if;
+  if v_cancelled then
+    raise exception 'El partido está cancelado: no admite informes.';
+  end if;
   if not public.is_admin() and public.report_edit_closed(p_match) then
     raise exception 'La temporada ha terminado: ya no se pueden editar los informes. Pide a un administrador que lo corrija.';
   end if;
