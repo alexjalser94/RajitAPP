@@ -9,6 +9,7 @@ import { ShareButton } from "../../../ui";
 type Game = { played_on: string; opponent: string; score: number } | null;
 export type Wrapped = {
   year: number;
+  season?: string; // 0078: "2026/27" (toda la temporada)
   display_name: string;
   played: number;
   rated: number;
@@ -47,7 +48,7 @@ export function Stories({ w }: { w: Wrapped }) {
   const x0 = useRef<number | null>(null);
   const awards = (Object.keys(AWARDS) as (keyof typeof AWARDS)[]).filter((k) => w.awards[k] > 0);
   const cards: { bg: string; body: React.ReactNode }[] = [
-    { bg: "bg-sunken", body: <><p className="text-lg">{w.display_name}</p><p className="text-4xl font-bold">Tu {w.year}</p><p className="text-muted">en RajitAPP</p></> },
+    { bg: "bg-sunken", body: <><p className="text-lg">{w.display_name}</p><p className="text-4xl font-bold">Tu temporada</p><p className="text-muted">en RajitAPP</p></> },
     { bg: "bg-surface", body: <><p className="text-5xl font-bold">{w.played}</p><p>partidos jugados</p><p className="mt-4 text-4xl font-bold text-accent">{n2(w.avg_score)}</p><p>nota media ({w.rated} puntuados)</p></> },
     ...(w.best ? [{ bg: "bg-sunken", body: <><p>Tu mejor partido</p><p className="text-5xl font-bold">{n2(w.best.score)}</p><p>vs {w.best.opponent} · {fmtDate(w.best.played_on)}</p>{w.worst && <p className="mt-6 text-sm text-muted">Y el peor: {n2(w.worst.score)} vs {w.worst.opponent}</p>}</> }] : []),
     ...(w.badges.length ? [{ bg: "bg-surface", body: <><p>Tus chapas más repetidas</p>{w.badges.map((b) => <p key={b.key} className={`text-2xl ${badgeTone(b.key)}`}><span aria-hidden>{b.emoji}</span> {b.label} ×{b.n}</p>)}</> }] : []),
@@ -89,8 +90,8 @@ export function Stories({ w }: { w: Wrapped }) {
       </div>
       {last && (
         <ShareButton
-          title={`Mi ${w.year} en RajitAPP`}
-          text={`Mi ${w.year} en RajitAPP: ${w.played} partidos, media ${n2(w.avg_score)}${w.rank ? `, #${w.rank} del ranking` : ""}.`}
+          title={`Mi temporada ${w.season ?? w.year} en RajitAPP`}
+          text={`Mi temporada ${w.season ?? w.year} en RajitAPP: ${w.played} partidos, media ${n2(w.avg_score)}${w.rank ? `, #${w.rank} del ranking` : ""}.`}
           className="btn relative z-10 mb-[env(safe-area-inset-bottom)] w-full"
         />
       )}
@@ -118,13 +119,13 @@ function slides2(w: Wrapped): { bg: string; body: React.ReactNode }[] {
   }
   if (w.coach?.pj) add(<><p>Desde el banquillo</p><p className={big}>{w.coach.pj}</p><p>partidos como DT</p><p className="text-xl">{rec(w.coach)}</p></>);
   if (w.spectator) add(<><p>Desde la grada</p><p className={big}>{w.spectator}</p><p>partidos como espectador</p></>);
-  if (w.team_record?.pj) add(<><p>El equipo en {w.year}</p><p className={big}>{w.team_record.pj}</p><p>partidos</p><p className="text-xl">{rec(w.team_record)}</p><p className="text-xl">{w.team_record.gf} a favor · {w.team_record.gc} en contra</p></>);
+  if (w.team_record?.pj) add(<><p>El equipo en {w.season ?? w.year}</p><p className={big}>{w.team_record.pj}</p><p>partidos</p><p className="text-xl">{rec(w.team_record)}</p><p className="text-xl">{w.team_record.gf} a favor · {w.team_record.gc} en contra</p></>);
   const st = w.best_streak;
   if (st && (st.attendance || st.wins)) add(<><p>Rachas</p>{!!st.attendance && <><p className={big}>{st.attendance}</p><p>partidos seguidos jugando</p></>}{!!st.wins && <><p className="mt-4 text-4xl font-bold text-accent">{st.wins}</p><p>victorias seguidas del equipo</p></>}</>);
   const tr = w.toughest_rival;
   if (tr) add(<><p>El rival más duro</p><p className="text-3xl font-bold">{tr.worst.opponent}</p><p>{tr.worst.gf}-{tr.worst.gc} en {tr.worst.pj} partidos</p>{tr.best.opponent !== tr.worst.opponent && <><p className="mt-6">Y el favorito</p><p className="text-3xl font-bold">{tr.best.opponent}</p><p>{tr.best.gf}-{tr.best.gc} en {tr.best.pj} partidos</p></>}</>);
   if (w.comments) add(<><p className={big}>{w.comments}</p><p>comentarios recibidos</p></>);
-  if (w.trophies?.length) add(<><p>Trofeos de {w.year}</p><div className="flex flex-wrap justify-center gap-3">{w.trophies.map((t) => <p key={t.key} className="text-lg"><span aria-hidden>{t.emoji}</span> {t.label}</p>)}</div></>);
+  if (w.trophies?.length) add(<><p>Trofeos de {w.season ?? w.year}</p><div className="flex flex-wrap justify-center gap-3">{w.trophies.map((t) => <p key={t.key} className="text-lg"><span aria-hidden>{t.emoji}</span> {t.label}</p>)}</div></>);
   const sa = w.season_awards;
   const award = (t: string, a: SeasonAward) => a && <><p className="mt-4">{t}</p><p className="text-2xl font-bold">{a.me ? "¡Tú!" : a.names.join(", ")}</p></>;
   if (sa?.goat || sa?.elegido) add(<><p>Premios de temporada</p>{award("🐐 GOAT (mejor media)", sa.goat)}{award("🏆 El elegido (más MVP)", sa.elegido)}</>);

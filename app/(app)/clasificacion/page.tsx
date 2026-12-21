@@ -35,7 +35,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
   const order = sp.o === "sube" || sp.o === "baja" ? sp.o : "valor";
   const { supabase, player } = await requireMember();
   const year = new Date().getFullYear();
-  // Incluye los partidos abiertos con >= 3 votos en los que ya voté (0069).
+  // Toda la temporada (0078: p_year se ignora). Incluye los partidos abiertos con >= 3 votos en los que ya voté (0069).
   const [{ data }, market, { data: players }, live] = await Promise.all([
     supabase.rpc("season_rankings_live", { p_year: year }),
     marketValues(supabase),
@@ -64,7 +64,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
 
   return (
     <>
-      <h1>Clasificación {year}</h1>
+      <h1>Clasificación de la temporada</h1>
       <Link href="/mes" className="card flex min-h-14 items-center gap-3 !py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--me-brand)]">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] text-xl" aria-hidden>🏅</span>
         <span className="flex min-w-0 flex-1 flex-col">

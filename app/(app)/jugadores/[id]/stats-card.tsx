@@ -3,7 +3,7 @@ import { TeamCrest } from "../../../ui";
 export type StatsWrapped = {
   played: number; rated: number; avg_score: number | null; rank: number | null; ranked: number;
   awards: { mvp: number; dandy: number; vaya_dia: number };
-  best: { opponent: string; score: number } | null; worst: { opponent: string; score: number } | null;
+  season?: string; best: { opponent: string; score: number } | null; worst: { opponent: string; score: number } | null;
 };
 export type StatsActions = {
   goals: number; assists: number; yellow: number; reds: number; penScored: number; penMissed: number; own: number;
@@ -61,11 +61,11 @@ function Match({ kind, m }: { kind: "best" | "worst"; m: { opponent: string; sco
   );
 }
 
-export function StatsCard({ year, w, acts }: { year: number; w: StatsWrapped; acts: StatsActions | null }) {
+export function StatsCard({ w, acts }: { w: StatsWrapped; acts: StatsActions | null }) {
   const top = w.rank && w.rank <= 3 ? MEDAL[w.rank - 1] : "";
   return (
     <section className="card flex flex-col gap-3">
-      <h2>Estadísticas {year}</h2>
+      <h2>Estadísticas {w.season ? `temporada ${w.season}` : "de la temporada"}</h2>
       <div className="grid grid-cols-3 gap-2">
         <Hero value={n(w.avg_score)} label="Nota media" cls={level(w.avg_score)} />
         <Hero value={w.rank ? `${top}${w.rank}º` : "—"} label="Puesto en medias" sub={w.rank ? `de ${w.ranked}` : undefined} />

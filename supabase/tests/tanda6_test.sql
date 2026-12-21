@@ -91,7 +91,7 @@ select is((select j->'toughest_rival'->'best'->>'opponent' from w), 'Beta', 'mej
 select is((select j->'coach' from w), '{"pj":1,"g":0,"e":0,"p":1}'::jsonb, 'coach');
 select is((select j->>'spectator' from w), '0', 'spectator');
 select is((select j->>'comments' from w), '1', 'comments: solo el número');
-select is((select jsonb_path_query_array(j->'trophies', '$[*].key') from w), '["debutante"]'::jsonb, 'trophies: solo los del año');
+select is((select jsonb_path_query_array(j->'trophies', '$[*].key') from w), '["debutante"]'::jsonb, 'trophies: solo los de la temporada');
 select ok((select not (j->'trophies'->0 ? 'descripcion') from w), 'trophies: sin descripción');
 select is((select j->'season_awards'->'elegido' from w), '{"names":["T6 1"],"me":true}'::jsonb, 'El elegido: umbral respetado');
 select is((select j->'season_awards'->'goat' from w), 'null'::jsonb, 'GOAT vacío (menos de 5 puntuados)');

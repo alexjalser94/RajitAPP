@@ -20,9 +20,8 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase, player: me } = await requireMember();
   const year = new Date().getFullYear();
-  // Informe público del partido (match_reports: sin autor de voto), solo partidos publicados y terminados del año.
-  const { data: ms } = await supabase.from("matches").select("id").eq("published", true).eq("finished", true)
-    .gte("played_on", `${year}-01-01`).lte("played_on", `${year}-12-31`);
+  // Informe público del partido (match_reports: sin autor de voto), solo partidos publicados y terminados de la temporada (0078).
+  const { data: ms } = await supabase.from("matches").select("id").eq("published", true).eq("finished", true);
   const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live] = await Promise.all([
     supabase.from("players").select("id,display_name,positions,avatar_path,pending").eq("id", id).maybeSingle<Pick<Player, "id" | "display_name" | "positions" | "avatar_path" | "pending">>(),
     supabase.rpc("player_feedback", { p_player: id }),
@@ -63,7 +62,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
         </div>
       </header>
       <MarketCard supabase={supabase} playerId={p.id} mv={market[p.id]} />
-      {!!w && <StatsCard year={year} w={w} acts={acts} />}
+      {!!w && <StatsCard w={w} acts={acts} />}
       <PlayerFeedback data={fb as Feedback | null} self={p.id === me.id} name={p.display_name} />
       {/* Comentarios en vivo (0069): solo de partidos abiertos con 3 o más comentarios que ya votaste. */}
       {live.pending.length > 0 && <p className="card text-sm text-muted">Vota para ver los comentarios en directo.</p>}
