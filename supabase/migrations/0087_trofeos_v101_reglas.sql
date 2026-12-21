@@ -1,0 +1,126 @@
+-- Trofeos v1.0.1: cuerpo real de la interna trophy_status_v2 (misma firma que el stub de 0086).
+-- Temporada completa (0078), sin año. Interna: sin grant, solo la llama my_trophies.
+-- Anonimato: no lee ballots, award_votes, private.* ni ratings; los premios salen de stat_rows()
+-- (k >= 3, votación cerrada). Nada de en vivo.
+--
+-- Orden canónico de "consecutivos": played_on, jornada nulls last, id, sobre partidos publicados y
+-- terminados. Rachas: run = posición - última posición sin la condición (una pasada de ventana).
+-- Informe que falta = 0.
+--
+-- Patrón para las siguientes tandas: añadir un CTE de familia (que lea de sr/pm/rep/led) y sus
+-- pares ('key', bool) al bloque values. Las keys que no estén en values salen ok = false.
+create or replace function public.trophy_status_v2(p_player uuid)
+returns table (key text, ok boolean)
+language sql stable security definer set search_path = '' as $$
+  with sr as materialized (
+    select * from public.stat_rows()
+  ), led as materialized (
+    -- Mercado (tanda 5). Sin referencias no se evalúa.
+    select * from public.market_ledger(null) l where l.player_id = p_player
+  ), gm as (
+    -- Partidos de la temporada en orden canónico; lineup = hay alguien que jugó.
+    select m.id, m.goals_for, m.goals_against,
+           row_number() over (order by m.played_on, m.jornada nulls last, m.id) rn,
+           exists (select 1 from public.attendance a where a.match_id = m.id and a.role = 'played') lineup,
+           exists (select 1 from public.attendance a where a.match_id = m.id and a.starter) has_starters
+      from public.matches m where m.published and m.finished
+  ), rep as (
+    -- Informes propios en partidos publicados y terminados.
+    select r.* from public.match_reports r join gm on gm.id = r.match_id where r.player_id = p_player
+  ), pm as (
+    -- Partidos jugados por el jugador, en orden, con informe (0 si falta) y premios de stat_rows.
+    select gm.id match_id, gm.rn, gm.goals_against, gm.has_starters, a.goalkeeper, a.starter,
+           row_number() over (order by gm.rn) prn,
+           coalesce(rep.goals, 0) goals, coalesce(rep.assists, 0) assists, coalesce(rep.own_goals, 0) own_goals,
+           coalesce(rep.yellow_cards, 0) yellows, coalesce(rep.red_card, false) red,
+           coalesce(rep.goals_conceded, 0) conceded,
+           coalesce(s.mvp, false) mvp, coalesce(s.vaya_dia, false) vaya_dia
+      from gm join public.attendance a on a.match_id = gm.id and a.player_id = p_player and a.role = 'played'
+      left join rep on rep.match_id = gm.id
+      left join sr s on s.match_id = gm.id and s.target_id = p_player
+  ), pm_run as (
+    -- Racha que acaba en cada partido jugado para cada condición.
+    select pm.*,
+           pm.prn - coalesce(max(pm.prn) filter (where pm.goals = 0) over w, 0) run_goal,
+           pm.prn - coalesce(max(pm.prn) filter (where pm.assists = 0) over w, 0) run_assist,
+           pm.prn - coalesce(max(pm.prn) filter (where pm.goals = 0 or pm.assists = 0) over w, 0) run_both,
+           pm.prn - coalesce(max(pm.prn) filter (where pm.goals > 0) over w, 0) run_dry,
+           pm.prn - coalesce(max(pm.prn) filter (where pm.yellows > 0 or pm.red) over w, 0) run_clean,
+           pm.prn - coalesce(max(pm.prn) filter (where not (pm.goalkeeper and pm.goals_against = 0)) over w, 0) run_gk0
+      from pm window w as (order by pm.prn rows unbounded preceding)
+  ), bench as (
+    -- Eterno suplente: solo partidos jugados con alineación de titulares.
+    select q.n - coalesce(max(q.n) filter (where q.starter) over (order by q.n rows unbounded preceding), 0) run
+      from (select pm.starter, row_number() over (order by pm.prn) n from pm where pm.has_starters) q
+  ), seq as (
+    -- Asistencia: partidos con alineación desde el primero que jugó; faltar = no jugar.
+    select q.*, q.n - coalesce(max(q.n) filter (where not q.played) over w, 0) run_play,
+           q.n - coalesce(max(q.n) filter (where q.played) over w, 0) run_miss
+      from (select gm.rn, pm.match_id is not null played, row_number() over (order by gm.rn) n
+              from gm left join pm on pm.match_id = gm.id
+             where gm.lineup and gm.rn >= (select min(pm.rn) from pm)) q
+    window w as (order by q.n rows unbounded preceding)
+  ), spec as (
+    -- Espectador (attended) en partidos de la temporada.
+    select gm.rn from gm join public.match_signups ms on ms.match_id = gm.id and ms.player_id = p_player
+     where ms.signup_role = 'spectator' and ms.status = 'attended'
+  ), grada as (
+    -- Racha como espectador que acaba en cada partido global.
+    select gm.rn, gm.rn - coalesce(max(gm.rn) filter (where spec.rn is null) over (order by gm.rn rows unbounded preceding), 0) run
+      from gm left join spec on spec.rn = gm.rn
+  ), tot as (
+    select coalesce(sum(goals), 0) goals, coalesce(sum(assists), 0) assists,
+           coalesce(sum(yellow_cards), 0) yellows, coalesce(sum(yellow_talk), 0) talk
+      from rep
+  ), perf as (
+    select coalesce(bool_or(goals >= 3), false) hat, coalesce(bool_or(goals >= 5), false) manita,
+           coalesce(bool_or(assists >= 3), false) cartero,
+           coalesce(max(run_goal), 0) run_goal, coalesce(max(run_assist), 0) run_assist,
+           coalesce(max(run_both), 0) run_both, coalesce(max(run_dry), 0) run_dry,
+           coalesce(max(run_clean), 0) run_clean, coalesce(max(run_gk0), 0) run_gk0,
+           coalesce(bool_or(goals >= 1 and vaya_dia), false) paquete,
+           coalesce(bool_or(goals >= 1 and own_goals >= 1), false) doble,
+           coalesce(bool_or(goals >= 3 and mvp), false) mesias,
+           coalesce(bool_or(goalkeeper and conceded >= 10), false) cajero,
+           coalesce(bool_or(goalkeeper and conceded >= 7), false) siete,
+           coalesce(bool_or(goalkeeper and goals >= 1 and conceded >= 5), false) neuer,
+           coalesce(bool_or(goalkeeper and goals_against = 0 and mvp), false) iker,
+           coalesce(bool_or(red and vaya_dia), false) servicio,
+           count(*) played
+      from pm_run
+  ), att as (
+    select coalesce(max(run_play), 0) run_play, coalesce(max(run_miss), 0) run_miss,
+           coalesce(bool_or(prev_miss >= 5 and played), false) prodigo,
+           (select count(*) from gm where gm.lineup) lineups,
+           (select count(*) from spec) spectator,
+           (select coalesce(max(run), 0) from bench) run_bench,
+           exists (select 1 from pm join grada g on g.rn = pm.rn - 1 where pm.vaya_dia and g.run >= 3) grada
+      from (select seq.*, lag(seq.run_miss) over (order by seq.n) prev_miss from seq) s
+  )
+  select t.key, coalesce(v.ok, false)
+    from public.trophies t
+    left join (select v.k, v.ok from perf, tot, att, lateral (values
+      -- Rendimiento
+      ('hat_trick', perf.hat), ('la_manita', perf.manita), ('el_cartero', perf.cartero),
+      ('cristiano_ronaldo', perf.run_goal >= 5), ('mesut_ozil', perf.run_assist >= 5),
+      ('hombre_orquesta', perf.run_both >= 3), ('paquete_con_suerte', perf.paquete),
+      ('doble_personalidad', perf.doble), ('el_mesias', perf.mesias),
+      ('se_busca_delantero', perf.run_dry >= 10),
+      ('el_balon_es_mio', tot.goals >= 10 and tot.assists = 0),
+      ('ong_futbolistica', tot.assists >= 10 and tot.goals = 0),
+      -- Asistencia
+      ('funcionario_futbol', att.run_play >= 10), ('socio_fundador', att.run_play >= 20),
+      ('matrimonio_perfecto', public.season_over() and att.lineups > 0 and perf.played = att.lineups),
+      ('jugador_de_temporada', att.run_miss >= 3), ('hijo_prodigo', att.prodigo),
+      ('turista_deportivo', att.spectator >= 5 and att.spectator > perf.played),
+      ('mejor_desde_grada', att.grada), ('eterno_suplente', att.run_bench >= 5),
+      -- Porteros y disciplina
+      ('casillas', perf.run_gk0 >= 3), ('cajero_automatico', perf.cajero), ('el_7_1', perf.siete),
+      ('neuer_mercadillo', perf.neuer), ('san_iker', perf.iker),
+      ('pepe', tot.yellows >= 5), ('coleccionista_cromos', tot.yellows >= 10),
+      ('el_abogado', tot.talk >= 3), ('ciudadano_ejemplar', perf.run_clean >= 15),
+      ('servicio_comunitario', perf.servicio)
+    ) v(k, ok)) v on v.k = t.key
+   where t.sort between 71 and 155
+$$;
+revoke all on function public.trophy_status_v2(uuid) from public, anon, authenticated;
