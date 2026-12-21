@@ -1,3 +1,5 @@
+import { BadgeIcon } from "@/lib/badge-icon";
+
 // "Lo que dicen de ti": datos anónimos de la RPC player_feedback; resumen por plantillas (sin IA).
 export type BadgeCount = { label: string; emoji: string; n: number };
 export type Feedback = {
@@ -54,7 +56,7 @@ export function PlayerFeedback({ data, self, name }: { data: Feedback | null; se
         <ul className="card flex flex-wrap gap-2" aria-label="Chapas recibidas">
           {data.badges.map((b) => (
             <li key={b.key} className={`chip ${b.kind === "positive" ? "text-success" : "text-danger"}`} title={b.label}>
-              <span aria-hidden>{b.emoji}</span>
+              <BadgeIcon k={b.key} emoji={b.emoji} label={b.label} className="h-7 w-7" />
               <span className="text-ink">{b.label}</span>
               <span className="font-mono font-bold">×{b.n}</span>
             </li>

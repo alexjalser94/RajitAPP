@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { BadgeImg } from "@/lib/badge-icon";
 
-export type InfoChip = { key: string; label: string; text: string; tone?: string };
+// icon: chapa con imagen 3D (label lleva solo el recuento).
+export type InfoChip = { key: string; label: string; text: string; tone?: string; icon?: { k: string; emoji: string } };
 
 // Enlace (children) + iconos pulsables en la misma línea; el significado del icono elegido sale debajo.
 export function PlayerBadges({ chips, children }: { chips: InfoChip[]; children: ReactNode }) {
@@ -38,12 +40,12 @@ export function PlayerBadges({ chips, children }: { chips: InfoChip[]; children:
             onClick={() => setOpen(open === c.key ? null : c.key)}
             className={`inline-flex min-h-8 min-w-8 items-center justify-center rounded-full px-1.5 text-sm ${c.tone ?? ""} ${open === c.key ? "bg-sunken ring-1 ring-line" : ""}`}
           >
-            {c.label}
+            {c.icon && <BadgeImg k={c.icon.k} emoji={c.icon.emoji} className="h-7 w-7" />}{c.label}
           </button>
         ))}
       </div>
       {sel && (
-        <p role="status" className="mt-1 rounded-lg border border-line px-2 py-1 text-sm">{sel.text}</p>
+        <p role="status" className="mt-1 flex items-center gap-2 rounded-lg border border-line px-2 py-1 text-sm">{sel.icon && <BadgeImg k={sel.icon.k} emoji={sel.icon.emoji} className="h-16 w-16" />}{sel.text}</p>
       )}
     </div>
   );

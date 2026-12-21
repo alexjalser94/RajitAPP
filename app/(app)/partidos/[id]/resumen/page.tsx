@@ -44,7 +44,7 @@ function chipsOf(p: Row): InfoChip[] {
     out.push({ key: "y", label: `🟨${p.yellow_cards > 1 ? `×${p.yellow_cards}` : ""}`, text: `🟨 ${p.yellow_cards > 1 ? `${p.yellow_cards} amarillas` : "Amarilla"}${why}` });
   }
   if (p.red_card) out.push({ key: "r", label: "🟥", text: "🟥 Roja" });
-  for (const b of p.badges) out.push({ key: `b-${b.key}`, label: `${b.emoji} ×${b.n}`, text: `${b.emoji} ${b.label} · la recibió ×${b.n}`, tone: badgeTone(b.key) });
+  for (const b of p.badges) out.push({ key: `b-${b.key}`, label: `×${b.n}`, icon: { k: b.key, emoji: b.emoji }, text: `${b.emoji} ${b.label} · la recibió ×${b.n}`, tone: badgeTone(b.key) });
   return out;
 }
 

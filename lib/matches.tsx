@@ -1,4 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
+import { BadgeIcon } from "@/lib/badge-icon";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -270,7 +271,7 @@ export function ResultsList({
               <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
                 {chapas.map(([k, n]) => (
                   <span key={k} className={`chip ${badges[k]?.kind === "negative" ? "text-danger" : "text-success"}`}>
-                    <span aria-hidden>{badges[k]?.emoji}</span> {badges[k]?.label ?? k}{!live && ` ×${n}`}
+                    <BadgeIcon k={k} emoji={badges[k]?.emoji} label={badges[k]?.label ?? k} className="h-7 w-7" /> {badges[k]?.label ?? k}{!live && ` ×${n}`}
                   </span>
                 ))}
               </p>

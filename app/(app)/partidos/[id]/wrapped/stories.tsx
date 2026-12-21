@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AWARDS, fmtDate } from "@/lib/matches";
 import { badgeTone } from "@/lib/badges";
+import { BadgeIcon } from "@/lib/badge-icon";
 import { fmtEur } from "@/lib/market";
 import { Avatar, ShareButton } from "../../../../ui";
 
@@ -102,7 +103,7 @@ export function MatchStories({ id, w, avatars }: { id: string; w: MatchWrapped; 
           <p className="text-accent font-mono text-5xl font-bold">{n2(best.avg_score!)}</p>
           {who(best)}
           {worst && <><p className="mt-6 text-sm text-muted">Peor nota media</p><p className="font-mono text-3xl font-bold text-danger">{n2(worst.avg_score!)}</p>{who(worst, 40)}</>}
-          {topBadges.length > 0 && <><p className="mt-6 text-sm text-muted">Chapas más repetidas</p>{topBadges.map((b) => <p key={b.label} className={`text-xl ${badgeTone(b.key)}`}><span aria-hidden>{b.emoji}</span> {b.label} ×{b.n}</p>)}</>}
+          {topBadges.length > 0 && <><p className="mt-6 text-sm text-muted">Chapas más repetidas</p>{topBadges.map((b) => <p key={b.label} className={`text-xl ${badgeTone(b.key)}`}><BadgeIcon k={b.key} emoji={b.emoji} label={b.label} className="h-9 w-9" /> {b.label} ×{b.n}</p>)}</>}
         </>
       ),
     }] : []),

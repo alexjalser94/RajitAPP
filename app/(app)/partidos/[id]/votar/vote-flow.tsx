@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { AWARDS } from "@/lib/matches";
+import { BadgeImg } from "@/lib/badge-icon";
 import { positionsText } from "@/lib/positions";
 import { rivalTier } from "@/lib/rival";
 import { Avatar, TeamCrest } from "../../../../ui";
@@ -128,7 +129,7 @@ function RatingStep({
                       disabled={!sel.includes(b.key) && sel.length >= 3}
                       onClick={() => toggle(b.key)}
                     >
-                      <span aria-hidden>{b.emoji}</span>
+                      <BadgeImg k={b.key} emoji={b.emoji} className="h-8 w-8" />
                       <span className="min-w-0 flex-1 text-left leading-tight">{b.label}</span>
                       {sel.includes(b.key) && <span aria-hidden className="text-accent">✓</span>}
                     </button>
@@ -515,7 +516,7 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
             <li key={t.id + isCoach}>
               <button type="button" onClick={() => edit(i)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
                 <span>
-                  {t.name} {isCoach && "(DT)"} {r.badges.map(badge).join(" ")}
+                  {t.name} {isCoach && "(DT)"} {r.badges.map((k) => <BadgeImg key={k} k={k} emoji={badge(k)} className="h-5 w-5 align-middle" />)}
                 </span>
                 <span className="font-mono font-bold text-accent">{r.score.toFixed(1)}</span>
               </button>
