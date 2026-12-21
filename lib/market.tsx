@@ -108,9 +108,10 @@ export function Delta({ d }: { d: number | null }) {
   );
 }
 
-export function StatusIcon({ status, size = 36 }: { status: string; size?: number }) {
-  const [, tier, ring] = statusTier(status);
-  return <StatusCard key={statusKey(status)} k={statusKey(status)} status={status} tier={tier} ring={ring} size={size} />;
+// size = alto de la tarjeta en px (el ancho es 2/3).
+export function StatusIcon({ status, size = 54 }: { status: string; size?: number }) {
+  const [, tier] = statusTier(status);
+  return <StatusCard key={statusKey(status)} k={statusKey(status)} status={status} tier={tier} size={size} />;
 }
 
 // Tendencia (estilo Futbolfantasy): "▲ 3 part." + aceleración (raya = se mantiene, ▼ = se frena).
@@ -171,7 +172,7 @@ export async function MarketCard({ supabase, playerId, mv }: { supabase: Db; pla
         <MarketInfo />
       </div>
       <div className="flex items-center gap-3">
-        <StatusIcon status={status} size={72} />
+        <StatusIcon status={status} size={120} />
         <div className="min-w-0">
           <p className="font-mono text-2xl font-extrabold">{fmtEur(value)}</p>
           {mv && (

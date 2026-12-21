@@ -129,7 +129,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
                 {tab === "valor" && (
                   <details className="mt-1 break-words pl-9 text-xs text-muted">
                     <summary className="flex min-h-11 cursor-pointer items-center gap-2">
-                      <StatusIcon status={mv.status} size={24} /> {mv.status}
+                      <StatusIcon status={mv.status} size={36} /> {mv.status}
                     </summary>
                     {marketEquivalence(Number(mv.value)) && <p className="italic">Vale lo mismo que… {marketEquivalence(Number(mv.value))}</p>}
                   </details>

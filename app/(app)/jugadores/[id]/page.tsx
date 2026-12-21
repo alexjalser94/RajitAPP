@@ -57,7 +57,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
             </p>
           )}
           {market[p.id] && (
-            <p className="mt-1 flex items-center gap-1.5 text-sm"><StatusIcon status={market[p.id].status} size={20} /><span className="truncate">{market[p.id].status}</span></p>
+            <p className="mt-1 flex items-center gap-1.5 text-sm"><StatusIcon status={market[p.id].status} size={32} /><span className="truncate">{market[p.id].status}</span></p>
           )}
         </div>
       </header>
