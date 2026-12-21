@@ -27,7 +27,7 @@ const STATUS: [min: number, name: string, key: string][] = [
 export const statusKey = (name: string) => STATUS.find((s) => s[1] === name)?.[2] ?? "exfutbolista";
 export const marketStatus = (v: number) => (STATUS.find((s) => v >= s[0]) ?? STATUS[STATUS.length - 1])[1];
 
-// "Vales lo mismo que…": umbral más alto <= valor (en euros enteros). Más de 100 €: sin equivalencia.
+// "Vales lo mismo que…": umbral más alto <= valor sin la base de 90 € de la inyección de capital (0077), en euros enteros. Más de 190 €: sin equivalencia.
 const EQUIV: [number, string][] = [
   [100, "Una televisión para ver fútbol de verdad."],
   [60, "Un mando de PS5."],
@@ -58,8 +58,8 @@ const EQUIV: [number, string][] = [
   [0, "Un abrazo de tu madre después de decepcionarla."],
 ];
 export function marketEquivalence(v: number) {
-  if (v > 100) return null;
-  const e = Math.floor(v);
+  if (v > 190) return null;
+  const e = Math.floor(v - 90);
   return EQUIV.find(([min]) => e >= min)?.[1] ?? EQUIV[EQUIV.length - 1][1];
 }
 

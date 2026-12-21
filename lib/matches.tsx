@@ -211,6 +211,7 @@ export function ResultsList({
   reports = {},
   assistTo = {},
   live = false,
+  mine,
 }: {
   res: Result[];
   badges: Record<string, BadgeInfo>;
@@ -219,6 +220,8 @@ export function ResultsList({
   assistTo?: Record<string, string>;
   /** En vivo: media en pasos de 0,5 y sin recuentos (solo presencia). */
   live?: boolean;
+  /** Notas individuales del propio jugador (my_match_ratings), ya ordenadas de mayor a menor. */
+  mine?: { id: string; scores: number[] };
 }) {
   if (!res.length) return <p className="text-sm text-muted">Aparece en directo cuando hayan votado al menos 3 (si ya has votado) o al cerrar la votación.</p>;
   const sorted = [...res].sort((x, y) => (x.kind === y.kind ? Number(y.avg_score) - Number(x.avg_score) : x.kind === "coach" ? 1 : -1));
@@ -242,7 +245,17 @@ export function ResultsList({
                 )}
               </span>
               <span className="text-right">
-                <span className="block font-mono text-2xl font-extrabold text-accent">{Number(r.avg_score).toFixed(live ? 1 : 2)}</span>
+                {mine?.id === r.target_id && mine.scores.length ? (
+                  <details className="text-right">
+                    <summary aria-label="Ver mis valoraciones de este partido" className="block cursor-pointer list-none font-mono text-2xl font-extrabold text-accent underline decoration-dotted">{Number(r.avg_score).toFixed(live ? 1 : 2)}</summary>
+                    <p className="mt-1 text-[10px] text-muted">Valoraciones anónimas, de mayor a menor</p>
+                    <span className="mt-1 flex flex-wrap justify-end gap-1">
+                      {mine.scores.map((s, i) => <span key={i} className="chip">{Number(s).toLocaleString("es-ES")}</span>)}
+                    </span>
+                  </details>
+                ) : (
+                  <span className="block font-mono text-2xl font-extrabold text-accent">{Number(r.avg_score).toFixed(live ? 1 : 2)}</span>
+                )}
                 {!live && <span className="text-[10px] text-muted">{r.n_ratings} votos</span>}
               </span>
             </div>
