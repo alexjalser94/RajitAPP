@@ -1,7 +1,9 @@
 -- Trofeos v1.0.1: cuerpo real de la interna trophy_status_v2 (misma firma que el stub de 0086).
 -- Temporada completa (0078), sin año. Interna: sin grant, solo la llama my_trophies.
--- Anonimato: no lee ballots, award_votes, private.* ni ratings; los premios salen de stat_rows()
--- (k >= 3, votación cerrada). Nada de en vivo.
+-- Anonimato: no lee ballots, award_votes ni private.*; los premios salen de stat_rows()
+-- (k >= 3, votación cerrada). Nada de en vivo. ratings solo se lee en el CTE rt: notas y chapas
+-- recibidas por p_player (kind player) en partidos de sr (k >= 3, votación cerrada), sin autor,
+-- id, comment_key ni orden, y a la lógica solo salen agregados por partido.
 --
 -- Orden canónico de "consecutivos": played_on, jornada nulls last, id, sobre partidos publicados y
 -- terminados. Rachas: run = posición - última posición sin la condición (una pasada de ventana).
@@ -132,10 +134,54 @@ language sql stable security definer set search_path = '' as $$
               select array_agg(a.player_id order by a.player_id) s
                 from dtm join public.attendance a on a.match_id = dtm.id and a.starter
                group by dtm.id having count(*) = 7) x group by x.s) y
+  ), sp as (
+    -- Filas de stat_rows del jugador (k >= 3, votación cerrada) en orden canónico.
+    select s.match_id, s.avg_score, s.mvp, s.vaya_dia, s.pos_badges, s.neg_badges, row_number() over (order by gm.rn) n
+      from sr s join gm on gm.id = s.match_id where s.target_id = p_player
+  ), rt as materialized (
+    -- Única lectura de ratings: notas crudas (sin filtro 0084) y chapas recibidas en partidos de sp.
+    select r.match_id, r.score, r.badges
+      from sp join public.ratings r on r.match_id = sp.match_id and r.target_id = p_player and r.kind = 'player'
+  ), rm as (
+    select match_id, min(score) lo, max(score) hi, bool_or(score < 0) neg from rt group by match_id
+  ), bc as (
+    -- Recuento por partido y chapa.
+    select rt.match_id, b.key, b.kind, count(*) n
+      from rt cross join unnest(rt.badges) k join public.badges b on b.key = k group by rt.match_id, b.key, b.kind
+  ), spw as (
+    select sp.*, lead(sp.mvp) over w nmvp, lead(sp.vaya_dia) over w nvd, lead(sp.avg_score) over w navg,
+           count(*) filter (where sp.avg_score < 5) over (order by sp.n rows between 3 preceding and 1 preceding) low3,
+           coalesce(sp.avg_score < lag(sp.avg_score) over w, false) drop_
+      from sp window w as (order by sp.n)
+  ), vot as (
+    select coalesce(bool_or(rm.lo = 10), false) pueblo, coalesce(bool_or(rm.hi < 5), false) non_grata,
+           coalesce(bool_or(rm.hi = 10 and rm.neg), false) incomprendido,
+           (select coalesce(bool_or((mvp and nvd) or (vaya_dia and nmvp)), false) from spw) montana,
+           (select coalesce(bool_or(mvp and low3 = 3), false) from spw) flor,
+           (select coalesce(max(n - mx), 0) >= 4 from (select n, coalesce(max(n) filter (where not drop_) over (order by n rows unbounded preceding), 0) mx from spw) d) guatemala,
+           (select coalesce(bool_or(avg_score < 3 and navg > 8), false) from spw) resucitado
+      from rm
+  ), chp as (
+    select (select coalesce(max(c), 0) from (select count(*) c from bc group by match_id) x) >= 5 arbol,
+           (select coalesce(bool_or(pos_badges >= 3 and neg_badges >= 3), false) from sp) jekyll,
+           coalesce(bool_or(key = 'desaparecido' and n >= 5), false) expediente,
+           coalesce(sum(n) filter (where key = 'pulmon'), 0) pulmon, coalesce(sum(n) filter (where key = 'turra'), 0) turra,
+           coalesce(sum(n) filter (where key = 'inofensivo'), 0) inofensivo, coalesce(sum(n) filter (where key = 'dos_zurdos'), 0) zurdos,
+           coalesce(sum(n) filter (where key = 'muro'), 0) muro, coalesce(sum(n) filter (where key = 'animador'), 0) animador,
+           count(distinct key) = (select count(*) from public.badges) panini,
+           count(distinct key) filter (where kind = 'negative') = (select count(*) from public.badges where kind = 'negative') calvario,
+           count(distinct key) filter (where kind = 'positive') = (select count(*) from public.badges where kind = 'positive') perfecto,
+           (select coalesce(sum(neg_badges), 0) from sp) >= 100 desgracias,
+           (select coalesce(sum(pos_badges), 0) from sp) >= 100 mimado,
+           -- Misma chapa negativa en 5 filas consecutivas de sp (islas por chapa).
+           (select coalesce(max(c), 0) >= 5 from (select count(*) c from (
+              select bc.key, sp.n - row_number() over (partition by bc.key order by sp.n) g
+                from bc join sp on sp.match_id = bc.match_id where bc.kind = 'negative') i group by i.key, i.g) y) sospechoso
+      from bc
   )
   select t.key, coalesce(v.ok, false)
     from public.trophies t
-    left join (select v.k, v.ok from perf, tot, att, dt, dtp, xi, lateral (values
+    left join (select v.k, v.ok from perf, tot, att, dt, dtp, xi, vot, chp, lateral (values
       -- Rendimiento
       ('hat_trick', perf.hat), ('la_manita', perf.manita), ('el_cartero', perf.cartero),
       ('cristiano_ronaldo', perf.run_goal >= 5), ('mesut_ozil', perf.run_assist >= 5),
@@ -161,7 +207,19 @@ language sql stable security definer set search_path = '' as $$
       ('el_experimento', dt.experimento), ('mano_de_dios', dt.mano),
       ('vestuario_contigo', dt.vestuario), ('haz_las_maletas', dt.maletas),
       ('el_enchufado', dtp.enchufado), ('veto_presidencial', dtp.veto),
-      ('amiguismo_institucional', xi.amiguismo)
+      ('amiguismo_institucional', xi.amiguismo),
+      -- Votaciones
+      ('el_pueblo_ha_hablado', vot.pueblo), ('persona_non_grata', vot.non_grata),
+      ('el_incomprendido', vot.incomprendido), ('montana_rusa', vot.montana),
+      ('flor_de_un_dia', vot.flor), ('guatemala_guatepeor', vot.guatemala), ('el_resucitado', vot.resucitado),
+      -- Chapas
+      ('arbol_de_navidad', chp.arbol), ('jekyll_hyde', chp.jekyll), ('expediente_x', chp.expediente),
+      ('forrest_gump', chp.pulmon >= 30), ('el_encantador_de_serpientes', chp.turra >= 30),
+      ('el_espantapajaros', chp.inofensivo >= 30), ('pinocho', chp.zurdos >= 30),
+      ('muralla_china', chp.muro >= 30), ('payaso_de_la_clase', chp.animador >= 30),
+      ('album_panini', chp.panini), ('el_calvario', chp.calvario), ('el_nino_perfecto', chp.perfecto),
+      ('sospechoso_habitual', chp.sospechoso), ('coleccionista_desgracias', chp.desgracias),
+      ('nino_mimado', chp.mimado)
     ) v(k, ok)) v on v.k = t.key
    where t.sort between 71 and 155
 $$;

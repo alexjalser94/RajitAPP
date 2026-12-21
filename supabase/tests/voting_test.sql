@@ -1,7 +1,7 @@
 begin;
 set local time zone 'UTC';
 create extension if not exists pgtap with schema extensions;
-select plan(240);
+select plan(242);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -841,6 +841,11 @@ select is((select array_agg(distinct proname::text order by proname::text)
 select ok(not exists (select 1 from pg_views where definition ilike '%rajador_counts%')
     and not exists (select 1 from pg_matviews where definition ilike '%rajador_counts%'),
   'ninguna vista expone los acumulados de Rajador');
+select ok(not has_function_privilege('authenticated', 'public.trophy_status_v2(uuid)', 'execute')
+    and not has_function_privilege('anon', 'public.trophy_status_v2(uuid)', 'execute'),
+  'trophy_status_v2 es interna: sin ejecución para anon/authenticated');
+select is((select proargnames::text from pg_proc where oid = 'public.trophy_status_v2(uuid)'::regprocedure),
+  '{p_player,key,ok}', 'trophy_status_v2 solo devuelve key y ok (sin votante)');
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 select throws_ok($$select * from private.rajador_counts$$, '42501', null, 'el admin en la app no ve los acumulados');
