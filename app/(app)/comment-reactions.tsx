@@ -111,6 +111,19 @@ export function ReactableComment({ item, className = "", quote = "«»" }: { ite
         >
           {text}
         </div>
+        {shown.map((r) => (
+          <button
+            key={r.key}
+            type="button"
+            aria-label={r.label}
+            aria-pressed={mine === r.key}
+            disabled={pending}
+            onClick={() => react(r.key)}
+            className={`inline-flex min-h-8 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-xs ${mine === r.key ? "bg-sunken ring-1 ring-line" : ""}`}
+          >
+            {r.emoji}{counts ? <span className="font-semibold">{r.n}</span> : null}
+          </button>
+        ))}
         <button
           type="button"
           aria-label="Reaccionar"
@@ -134,23 +147,6 @@ export function ReactableComment({ item, className = "", quote = "«»" }: { ite
               className={`inline-flex min-h-9 min-w-9 items-center justify-center rounded-full text-xl ${mine === r.key ? "bg-sunken ring-1 ring-line" : ""}`}
             >
               {r.emoji}
-            </button>
-          ))}
-        </div>
-      )}
-      {!!shown.length && (
-        <div className="mt-1 flex flex-wrap gap-1">
-          {shown.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              aria-label={r.label}
-              aria-pressed={mine === r.key}
-              disabled={pending}
-              onClick={() => react(r.key)}
-              className={`chip ${mine === r.key ? "bg-sunken ring-1 ring-line" : ""}`}
-            >
-              {r.emoji}{counts ? ` ${r.n}` : ""}
             </button>
           ))}
         </div>
