@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+
+// La escena animada del login (bucle de 10 s) se descarga solo al abrir el reproductor.
+const LoginScene = dynamic(() => import("../login-scene").then((m) => m.LoginScene), { ssr: false });
 
 const KEY = "rajit-music"; // "1" = estaba sonando; "t" = segundo por el que iba
 
@@ -109,6 +113,7 @@ export function MusicToggle() {
       {open && (
         <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-line bg-surface p-3 shadow-lg">
           <p className="mb-2 text-xs font-medium">La Samba del Rajador</p>
+          <div className="mb-2 overflow-hidden rounded-lg"><LoginScene /></div>
           <div className="relative h-6">
             <input
               type="range"

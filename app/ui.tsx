@@ -179,11 +179,16 @@ export function ShareButton({ title, text, className = "btn w-full", copiedMessa
   async function share() {
     const url = location.href;
     if (navigator.share) {
-      await navigator.share({ title, text, url }).catch(() => {});
-    } else {
-      await navigator.clipboard?.writeText(`${text}\n${url}`).catch(() => {});
-      setToast(true);
+      try {
+        await navigator.share({ title, text, url });
+        return;
+      } catch (e) {
+        if ((e as DOMException).name === "AbortError") return; // el usuario cerró el menú
+      }
     }
+    // Sin compartir nativo o si falla: se copia el texto.
+    await navigator.clipboard?.writeText(`${text}\n${url}`).catch(() => {});
+    setToast(true);
   }
   return (
     <>

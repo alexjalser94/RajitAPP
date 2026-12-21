@@ -8,6 +8,7 @@ import { PlayerBadges, type InfoChip } from "./info-chip";
 import { dataSignature } from "@/lib/live-signature";
 import { LivePoll } from "../../../live-poll";
 import { myOpenVotes } from "@/lib/live-votes";
+import { buildChronicle } from "@/lib/chronicle";
 
 type Ref = { player_id: string; name: string };
 type Row = {
@@ -80,35 +81,7 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
   const urls = await signAvatars(supabase, players.map((p) => p.avatar_path));
   const avatarOf = Object.fromEntries(players.map((p) => [p.player_id, urls[p.avatar_path ?? ""]]));
 
-  const sign = m.goals_for > m.goals_against ? "✅" : m.goals_for < m.goals_against ? "❌" : "🤝";
-  const names = (k: keyof typeof AWARDS) => awards[k].map((x) => x.name).join(", ");
-  const rated = players.filter((p) => p.avg_score != null).slice(0, 10);
-  const mk = players.filter((p) => p.market);
-  const up = mk.reduce<Row | null>((r, p) => (p.market!.delta > 0 && (!r || p.market!.delta > r.market!.delta) ? p : r), null);
-  const down = mk.reduce<Row | null>((r, p) => (p.market!.delta < 0 && (!r || p.market!.delta < r.market!.delta) ? p : r), null);
-  const sc = (n: number) => Number(n).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const lines = [
-    `⚽ *${m.jornada ? `J${m.jornada} · ` : ""}vs ${m.opponent}*`,
-    `*RajitAPP ${m.goals_for} – ${m.goals_against} ${m.opponent}* ${sign} · ${fmtDate(m.played_on)}`,
-    "",
-    ...(["mvp", "dandy", "vaya_dia"] as const).filter((k) => awards[k].length).map((k) => `${AWARDS[k].replace(/^(\S+) (.*)$/, "$1 *$2:*")} ${names(k)}`),
-    ...(rated.length ? [
-      "",
-      "📊 *Notas medias*",
-      ...rated.map((p, i) => {
-        const bs = [...p.badges].sort((x, y) => y.n - x.n).slice(0, 3).map((b) => `${b.emoji}×${b.n}`);
-        const st = [p.goals > 0 && `⚽${p.goals}`, p.assists > 0 && `🅰️${p.assists}`, p.yellow_cards > 0 && "🟨", p.red_card && "🟥"].filter(Boolean) as string[];
-        const extra = [...bs, ...st].join(" ");
-        return `${i + 1}. ${p.name} · ${sc(p.avg_score!)}${extra ? `  ${extra}` : ""}`;
-      }),
-    ] : []),
-    ...(up || down ? [
-      "",
-      `💶 *Valor de mercado*: ${[up && `▲ mayor subida: ${up.name} +${fmtEur(up.market!.delta)}`, down && `▼ mayor bajada: ${down.name} −${fmtEur(Math.abs(down.market!.delta))}`].filter(Boolean).join(" · ")}`,
-    ] : []),
-    "",
-    "Mira el resumen completo en RajitAPP 👇",
-  ];
+  const text = buildChronicle(w, fmtDate(m.played_on));
 
   return (
     <>
@@ -173,7 +146,7 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
         </ul>
       </section>
 
-      <ShareButton title={`vs ${m.opponent}`} text={lines.join("\n")} copiedMessage="Resumen copiado, pégalo en WhatsApp" />
+      <ShareButton title={`vs ${m.opponent}`} text={text} copiedMessage="Resumen copiado, pégalo en WhatsApp" />
     </>
   );
 }
