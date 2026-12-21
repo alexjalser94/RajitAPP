@@ -132,7 +132,7 @@ export function TrophyPages({ trophies }: { trophies: ProfileTrophy[] }) {
                         setSelected(t);
                       } : undefined}
                     >
-                      {t.unlocked_at ? <TrophyIcon k={t.key} emoji={t.emoji} /> : "🔒"}
+                      {t.unlocked_at ? <TrophyIcon k={t.key} emoji={t.emoji} /> : t.key.startsWith("secreto_") ? "❓" : "🔒"}
                     </TrophyCard>
                     <span className="break-words font-bold">{t.label}</span>
                     {t.unlocked_at && (

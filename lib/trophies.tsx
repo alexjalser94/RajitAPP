@@ -1,4 +1,4 @@
-// Los 70 trofeos tienen icono 3D en /public/trophies/<key>.webp.
+// Los 156 trofeos tienen icono 3D en /public/trophies/<key>.webp.
 
 // Animación al pulsar el trofeo (keyframes en globals.css); por defecto "boing".
 export const TROPHY_ANIM: Record<string, string> = {
@@ -12,6 +12,11 @@ export const TROPHY_ANIM: Record<string, string> = {
   rompepiernas: "kick", pablo_alfaro: "kick", vaya_dia_1: "wobble", vaya_dia_3: "wobble",
   mejor_amigo: "boing", hermanos_otra_madre: "boing", juan_palomo: "kick", impecable: "zoom",
   chupapollas: "wobble", caza_tesoros: "spin", cristobal_colon: "spin", francesco: "shake",
+  el_bitcoin: "fly", lehman_brothers: "fall", gary_neville: "sad", mano_de_dios: "spin", el_7_1: "wobble",
+  hat_trick: "zoom", la_manita: "punch", cristiano_ronaldo: "kick", el_cartero: "fly", casillas: "freeze",
+  cajero_automatico: "shake", persona_non_grata: "shake", activo_toxico: "fall", wallapop: "fall",
+  black_friday: "fall", nuevo_messi: "spin", fichaje_del_siglo: "fly", el_mesias: "spin", san_iker: "freeze",
+  pepe: "punch", el_experimento: "sad", haz_las_maletas: "sad", montana_rusa: "wobble", neo: "flip",
 };
 
 export function TrophyIcon({ k, className }: { k: string; emoji?: string; className?: string }) {
