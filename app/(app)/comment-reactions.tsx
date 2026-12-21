@@ -17,13 +17,20 @@ export function ReactableComment({ item, className = "", quote = "«»" }: { ite
   const ref = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const origin = useRef<{ x: number; y: number } | null>(null);
+  const bubble = useRef<HTMLDivElement>(null);
+  const byKey = useRef(false); // la barra se abrió con teclado: el foco entra en ella y vuelve al comentario
 
   useEffect(() => {
     if (!open) return;
+    if (byKey.current) ref.current?.querySelector<HTMLButtonElement>("[role=toolbar] button")?.focus();
     const away = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (ref.current?.contains(document.activeElement)) bubble.current?.focus();
+      setOpen(false);
+    };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
     return () => {
@@ -45,7 +52,9 @@ export function ReactableComment({ item, className = "", quote = "«»" }: { ite
     origin.current = null;
   };
   const begin = (e: React.PointerEvent) => {
+    if (e.button !== 0) return; // solo botón principal o toque: el clic derecho no abre la barra
     cancel();
+    byKey.current = false;
     origin.current = { x: e.clientX, y: e.clientY };
     timer.current = setTimeout(() => {
       timer.current = null;
@@ -61,6 +70,7 @@ export function ReactableComment({ item, className = "", quote = "«»" }: { ite
   // Pulsar la que ya tengo la quita (null).
   const react = (k: ReactionKey) => {
     const next = mine === k ? null : k;
+    if (ref.current?.contains(document.activeElement)) bubble.current?.focus();
     setOpen(false);
     setError(null);
     start(async () => {
@@ -81,6 +91,7 @@ export function ReactableComment({ item, className = "", quote = "«»" }: { ite
     <div ref={ref} className={`relative ${className}`}>
       <div className="flex items-start gap-1">
         <div
+          ref={bubble}
           tabIndex={0}
           onPointerDown={begin}
           onPointerMove={move}
@@ -91,6 +102,7 @@ export function ReactableComment({ item, className = "", quote = "«»" }: { ite
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " " || e.key === "ContextMenu") {
               e.preventDefault();
+              byKey.current = true;
               setOpen(true);
             }
           }}
@@ -104,7 +116,7 @@ export function ReactableComment({ item, className = "", quote = "«»" }: { ite
           aria-label="Reaccionar"
           aria-haspopup="true"
           aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
+          onClick={(e) => { byKey.current = e.detail === 0; setOpen((o) => !o); }}
           className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-full text-xs text-muted hover:text-ink"
         >
           😊+

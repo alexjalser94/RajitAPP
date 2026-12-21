@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(41);
 
 -- 0083: reacciones con emoji a comentarios. p1..p5 juegan M1 (abierta) y M2 (abierta).
 -- M1: votan p1, p2, p3 (p3 no comenta a p5 -> p5: 3 notas, 2 comentarios; p1: 2 notas). M2: votan p1, p2.
@@ -143,6 +143,17 @@ insert into res values ('mc', (select jsonb_agg(to_jsonb(x)) from public.match_c
                        ('pf', public.player_feedback('b8300000-0000-0000-0000-000000000004'));
 select is((select array_agg(comment) from public.match_comments('c8300000-0000-0000-0000-000000000001')),
           (select array_agg(comment) from public.match_comments('c8300000-0000-0000-0000-000000000001')), 'orden estable cerrada');
+
+-- 8b. cerrada: cambiar y quitar una reacción actualiza los recuentos (sin contar dos veces la propia)
+select set_config('request.jwt.claims', '{"sub":"a8300000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select public.set_comment_reaction((select k from keys where c = 'dice2_5' and m = 'c8300000-0000-0000-0000-000000000001'), 'like');
+select is((select reactions from public.match_comments('c8300000-0000-0000-0000-000000000001') where comment = 'dice2_5'), '{"counts":{"like":1},"mine":"like"}'::jsonb, 'cerrada: cambiar reacción, recuento sin duplicar y mine propio');
+select set_config('request.jwt.claims', '{"sub":"a8300000-0000-0000-0000-000000000005","role":"authenticated"}', true);
+select is((select reactions from public.match_comments('c8300000-0000-0000-0000-000000000001') where comment = 'dice2_5'), '{"counts":{"like":1},"mine":null}'::jsonb, 'cerrada: otro jugador ve el recuento cambiado');
+select set_config('request.jwt.claims', '{"sub":"a8300000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select public.set_comment_reaction((select k from keys where c = 'dice2_5' and m = 'c8300000-0000-0000-0000-000000000001'), null);
+select set_config('request.jwt.claims', '{"sub":"a8300000-0000-0000-0000-000000000005","role":"authenticated"}', true);
+select is((select reactions from public.match_comments('c8300000-0000-0000-0000-000000000001') where comment = 'dice2_5'), '{"counts":{},"mine":null}'::jsonb, 'cerrada: quitar la reacción vacía el recuento');
 
 -- 7. sin autores ni ids
 reset role;
