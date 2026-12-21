@@ -1,4 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
+import { StatusCard } from "@/lib/market-card";
 import MarketInfo from "@/app/(app)/clasificacion/market-info";
 import ValueChart, { type ChartPoint } from "@/app/(app)/jugadores/[id]/value-chart";
 
@@ -11,7 +12,7 @@ export type MarketValue = {
 };
 export type MarketMove = { match_id: string; jornada: number | null; played_on: string; delta: number; value_after: number };
 
-// Estatus (mismo orden y límites que market_status en SQL, 0082) → icono en public/market/<key>.svg.
+// Estatus (mismo orden y límites que market_status en SQL, 0082) → tarjeta en public/market/<key>.webp (componente StatusCard).
 // Solo hay 10 iconos: cada estado usa el del estado antiguo más cercano en concepto y rango.
 const STATUS: [min: number, name: string, key: string][] = [
   [1000, "Jeque de los Zarrapas", "patrimonio_humanidad"],
@@ -110,8 +111,7 @@ export function Delta({ d }: { d: number | null }) {
 
 export function StatusIcon({ status, size = 36 }: { status: string; size?: number }) {
   const [, tier, ring] = statusTier(status);
-  // eslint-disable-next-line @next/next/no-img-element -- SVG estático propio
-  return <img src={`/market/${statusKey(status)}.svg`} alt="" title={tier} width={size} height={size} className={`shrink-0 rounded-full ring-2 ${ring}`} style={{ width: size, height: size }} />;
+  return <StatusCard k={statusKey(status)} status={status} tier={tier} ring={ring} size={size} />;
 }
 
 // Tendencia (estilo Futbolfantasy): "▲ 3 part." + aceleración (raya = se mantiene, ▼ = se frena).
@@ -172,7 +172,7 @@ export async function MarketCard({ supabase, playerId, mv }: { supabase: Db; pla
         <MarketInfo />
       </div>
       <div className="flex items-center gap-3">
-        <StatusIcon status={status} size={48} />
+        <StatusIcon status={status} size={72} />
         <div className="min-w-0">
           <p className="font-mono text-2xl font-extrabold">{fmtEur(value)}</p>
           {mv && (
