@@ -11,17 +11,17 @@ export type MarketValue = {
 };
 export type MarketMove = { match_id: string; jornada: number | null; played_on: string; delta: number; value_after: number };
 
-// Estatus (mismo orden y límites que market_status en SQL) → icono en public/market/<key>.svg.
+// Estatus (mismo orden y límites que market_status en SQL, base 100 desde 0079) → icono en public/market/<key>.svg.
 const STATUS: [min: number, name: string, key: string][] = [
-  [100.01, "Patrimonio de la humanidad", "patrimonio_humanidad"],
-  [80, "Candidato al Balón de Oro", "candidato_balon_oro"],
-  [60, "Galáctico municipal", "galactico_municipal"],
-  [40, "Jugador franquicia", "jugador_franquicia"],
-  [25, "Titular indiscutible", "titular_indiscutible"],
-  [15, "Futbolista de barrio", "futbolista_barrio"],
-  [10, "Cono con ficha federativa", "cono_federativo"],
-  [5, "Paquete certificado", "paquete_certificado"],
-  [2, "Transferible", "transferible"],
+  [190.01, "Patrimonio de la humanidad", "patrimonio_humanidad"],
+  [170, "Candidato al Balón de Oro", "candidato_balon_oro"],
+  [150, "Galáctico municipal", "galactico_municipal"],
+  [130, "Jugador franquicia", "jugador_franquicia"],
+  [115, "Titular indiscutible", "titular_indiscutible"],
+  [105, "Futbolista de barrio", "futbolista_barrio"],
+  [100, "Cono con ficha federativa", "cono_federativo"],
+  [95, "Paquete certificado", "paquete_certificado"],
+  [92, "Transferible", "transferible"],
   [0, "Exfutbolista", "exfutbolista"],
 ];
 export const statusKey = (name: string) => STATUS.find((s) => s[1] === name)?.[2] ?? "exfutbolista";
