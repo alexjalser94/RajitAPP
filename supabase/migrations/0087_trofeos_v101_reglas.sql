@@ -96,10 +96,46 @@ language sql stable security definer set search_path = '' as $$
            (select coalesce(max(run), 0) from bench) run_bench,
            exists (select 1 from pm join grada g on g.rn = pm.rn - 1 where pm.vaya_dia and g.run >= 3) grada
       from (select seq.*, lag(seq.run_miss) over (order by seq.n) prev_miss from seq) s
+  ), dtm as (
+    -- Entrenador: partidos de la temporada dirigidos por p_player (matches.coach_player_id), en orden.
+    -- grp = derrotas acumuladas: un "tramo" de Ancelotti es la racha de partidos dirigidos entre dos
+    -- derrotas (los empates no la cortan).
+    select q.*, q.n - coalesce(max(q.n) filter (where not q.loss) over w, 0) run_loss,
+           count(*) filter (where q.loss) over w grp
+      from (select gm.id, gm.goals_for - gm.goals_against diff, gm.goals_against > gm.goals_for loss,
+                   row_number() over (order by gm.rn) n
+              from gm join public.matches m on m.id = gm.id where m.coach_player_id = p_player) q
+    window w as (order by q.n rows unbounded preceding)
+  ), dt as (
+    -- Medias de stat_rows (solo jugadores, k >= 3, votación cerrada); vestuario/maletas exigen >= 3 filas
+    -- y TODAS las medias del partido > 7 (< 5).
+    select count(*) filter (where diff = 1) >= 3 cholo,
+           coalesce((select max(w) from (select count(*) filter (where d.diff > 0) w from dtm d where not d.loss group by d.grp) g), 0) >= 5 ancelotti,
+           coalesce(max(run_loss), 0) >= 5 neville,
+           coalesce(bool_or(diff <= -5), false) experimento,
+           coalesce(bool_or(diff >= 5), false) mano,
+           coalesce(bool_or(diff > 0 and s.n >= 3 and s.all_hi), false) vestuario,
+           coalesce(bool_or(diff < 0 and s.n >= 3 and s.all_lo), false) maletas
+      from dtm left join lateral (select count(*) n, bool_and(sr.avg_score > 7) all_hi, bool_and(sr.avg_score < 5) all_lo
+                                    from sr where sr.match_id = dtm.id) s on true
+  ), dtp as (
+    -- Como jugador, agrupado por el DT del partido (sin DT no cuenta). Suplente = jugó y no fue titular,
+    -- solo en partidos con alineación de titulares.
+    select coalesce(bool_or(c.starts >= 5), false) enchufado, coalesce(bool_or(c.bench >= 3), false) veto
+      from (select count(*) filter (where pm.starter) starts, count(*) filter (where pm.has_starters and not pm.starter) bench
+              from pm join public.matches m on m.id = pm.match_id
+             where m.coach_player_id is not null group by m.coach_player_id) c
+  ), xi as (
+    -- Amiguismo: mismo conjunto exacto de 7 titulares (ordenado por player_id) en >= 3 partidos de p_player como DT.
+    select coalesce(max(c), 0) >= 3 amiguismo
+      from (select count(*) c from (
+              select array_agg(a.player_id order by a.player_id) s
+                from dtm join public.attendance a on a.match_id = dtm.id and a.starter
+               group by dtm.id having count(*) = 7) x group by x.s) y
   )
   select t.key, coalesce(v.ok, false)
     from public.trophies t
-    left join (select v.k, v.ok from perf, tot, att, lateral (values
+    left join (select v.k, v.ok from perf, tot, att, dt, dtp, xi, lateral (values
       -- Rendimiento
       ('hat_trick', perf.hat), ('la_manita', perf.manita), ('el_cartero', perf.cartero),
       ('cristiano_ronaldo', perf.run_goal >= 5), ('mesut_ozil', perf.run_assist >= 5),
@@ -119,7 +155,13 @@ language sql stable security definer set search_path = '' as $$
       ('neuer_mercadillo', perf.neuer), ('san_iker', perf.iker),
       ('pepe', tot.yellows >= 5), ('coleccionista_cromos', tot.yellows >= 10),
       ('el_abogado', tot.talk >= 3), ('ciudadano_ejemplar', perf.run_clean >= 15),
-      ('servicio_comunitario', perf.servicio)
+      ('servicio_comunitario', perf.servicio),
+      -- Entrenador
+      ('el_cholo', dt.cholo), ('ancelotti', dt.ancelotti), ('gary_neville', dt.neville),
+      ('el_experimento', dt.experimento), ('mano_de_dios', dt.mano),
+      ('vestuario_contigo', dt.vestuario), ('haz_las_maletas', dt.maletas),
+      ('el_enchufado', dtp.enchufado), ('veto_presidencial', dtp.veto),
+      ('amiguismo_institucional', xi.amiguismo)
     ) v(k, ok)) v on v.k = t.key
    where t.sort between 71 and 155
 $$;
