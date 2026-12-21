@@ -58,8 +58,8 @@ select throws_ok($$select public.set_match_lineup('c5900000-0000-0000-0000-00000
   jsonb_build_array(pg_temp.slot(2, 101, 50)))$$, 'P0001', 'Posición fuera del campo.', 'x fuera');
 select throws_ok($$select public.set_match_lineup('c5900000-0000-0000-0000-000000000001',
   jsonb_build_array(pg_temp.slot(2, 5, -1)))$$, 'P0001', 'Posición fuera del campo.', 'y fuera');
-select throws_ok($$select public.set_match_lineup('c5900000-0000-0000-0000-000000000002', '[]')$$,
-  'P0001', 'El partido ya está terminado.', 'terminado');
+select lives_ok($$select public.set_match_lineup('c5900000-0000-0000-0000-000000000002', '[]')$$,
+  'terminado: el admin puede corregir (0085)');
 select throws_ok($$select public.set_match_lineup('c5900000-0000-0000-0000-000000000003', '[]')$$,
   'P0001', 'Partido no encontrado o sin publicar.', 'sin publicar');
 select throws_ok($$select public.set_match_lineup('c5900000-0000-0000-0000-000000000001', '{"a":1}')$$,

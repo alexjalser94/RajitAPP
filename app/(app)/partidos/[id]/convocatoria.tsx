@@ -111,7 +111,7 @@ export function Convocatoria({ rows, applicants, empty, error, children, matchId
   rows: ConvRow[]; applicants: ConvApplicant[]; empty: boolean; error: boolean; children?: ReactNode;
   matchId: string;
   saved?: Record<string, XY>; // posiciones guardadas (match_lineup_positions)
-  canEdit?: boolean; // admin y partido sin terminar
+  canEdit?: boolean; // admin y partido publicado (también terminado, 0085)
   out?: ConvPerson[]; // "No juegan" extra (ausentes confirmados); nunca con motivo
   tools?: ReactNode; // acciones de admin (importar WhatsApp)
 }) {
@@ -155,8 +155,26 @@ export function Convocatoria({ rows, applicants, empty, error, children, matchId
     const r = pitchRef.current?.getBoundingClientRect();
     return r ? { x: clamp(((cx - r.left) / r.width) * 100), y: clamp(((cy - r.top) / r.height) * 100) } : null;
   };
+  // Intercambio: `a` ocupa el sitio del titular `b`; si `a` era titular, `b` pasa al suyo, si no, `b` al banquillo.
+  function swap(a: string, b: string) {
+    if (!edit || !(b in edit)) return;
+    const next = { ...edit, [a]: edit[b] };
+    if (a in edit) next[b] = edit[a];
+    else delete next[b];
+    setEdit(next);
+    setSelected(null);
+    setMsg(null);
+  }
+  // Toque: con otro seleccionado y uno de los dos en el campo, intercambia; si no, (de)selecciona.
+  function tap(id: string) {
+    if (edit && selected && selected !== id && (id in edit || selected in edit)) return id in edit ? swap(selected, id) : swap(id, selected);
+    setSelected(selected === id ? null : id);
+  }
   function place(id: string, xy: XY) {
     if (!edit) return;
+    // Soltar encima de otro titular (radio ~8 %) = intercambio.
+    const hit = Object.entries(edit).find(([o, p]) => o !== id && Math.hypot(p.x - xy.x, p.y - xy.y) < 8);
+    if (hit) return swap(id, hit[0]);
     if (!(id in edit) && Object.keys(edit).length >= MAX) {
       setMsg({ error: `Máximo ${MAX} en el campo: pasa antes a alguien al banquillo.` });
       return;
@@ -192,7 +210,7 @@ export function Convocatoria({ rows, applicants, empty, error, children, matchId
       press.current = null;
       setDrag(null);
       if (!p || p.id !== id) return;
-      if (!p.moved) return setSelected(selected === id ? null : id);
+      if (!p.moved) return tap(id);
       if (inside(benchRef.current, e.clientX, e.clientY)) toBench(id);
       else if (inside(pitchRef.current, e.clientX, e.clientY)) place(id, pct(e.clientX, e.clientY)!);
     },
@@ -203,7 +221,7 @@ export function Convocatoria({ rows, applicants, empty, error, children, matchId
     // El toque ya se gestiona en pointerup; aquí solo teclado (detail 0) y evitar que el campo reciba el clic.
     onClick: (e: React.MouseEvent) => {
       e.stopPropagation();
-      if (e.detail === 0) setSelected(selected === id ? null : id);
+      if (e.detail === 0) tap(id);
     },
     onKeyDown: (e: KeyboardEvent) => {
       const d = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] }[e.key];
@@ -252,7 +270,7 @@ export function Convocatoria({ rows, applicants, empty, error, children, matchId
         <>
           {canEdit && (edit ? (
             <div className="mb-2 flex flex-col gap-2">
-              <p className="text-xs text-muted">Arrastra a los jugadores, o toca uno y luego un punto del campo o el banquillo. Con el teclado, las flechas mueven al seleccionado. Máximo {MAX} en el campo.</p>
+              <p className="text-xs text-muted">Arrastra a los jugadores (encima de un titular para cambiarlos), o toca uno y luego otro, un punto del campo o el banquillo. Con el teclado, las flechas mueven al seleccionado. Máximo {MAX} en el campo.</p>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" className="btn min-h-11" disabled={pending} onClick={save}>{pending ? "Guardando…" : "Guardar"}</button>
                 <button type="button" className="btn-ghost min-h-11" disabled={pending} onClick={() => { setEdit(null); setSelected(null); setMsg(null); }}>Cancelar</button>

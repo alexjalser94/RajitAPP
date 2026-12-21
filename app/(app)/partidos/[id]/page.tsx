@@ -34,7 +34,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
   if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }, { data: rivalRows }, { data: posRows }, { data: teamRows }, { data: voteRows }, { data: myScores }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }, { data: rivalRows }, { data: posRows }, { data: teamRows }, { data: voteRows }, { data: allScores }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,starter,goalkeeper,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
@@ -51,8 +51,8 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.rpc("match_team", { p_match: id }),
     // Solo admin (42501 si no): recuento sin nombres.
     player.is_admin && m.published ? supabase.rpc("match_vote_status", { p_match: id }) : Promise.resolve({ data: null }),
-    // Notas que recibió el propio jugador (0081: solo final, k >= 3, sin autor ni orden de llegada).
-    supabase.rpc("my_match_ratings", { p_match: id }),
+    // Notas de cada objetivo (0085: solo final, k >= 3, sin autor ni orden de llegada).
+    supabase.rpc("match_all_ratings", { p_match: id }),
   ]);
   // Posiciones guardadas en el campo (0059). Si la tabla aún no existe, error → sin posiciones (1-2-3-1 por defecto).
   const saved = Object.fromEntries(((posRows ?? []) as { player_id: string; x: number; y: number }[]).map((p) => [p.player_id, { x: p.x, y: p.y }]));
@@ -184,7 +184,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
       <Convocatoria
         matchId={id}
         saved={saved}
-        canEdit={player.is_admin && !m.finished}
+        canEdit={player.is_admin && m.published}
         out={absent.map((p) => ({ id: p.id, name: p.display_name, avatar: absUrls[p.avatar_path ?? ""] }))}
         tools={player.is_admin && (
           <WhatsappDialog action={applyWhatsapp.bind(null, id)} players={ps} aliases={aliases ?? []}
@@ -262,7 +262,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
             <Link href={`/partidos/${id}/resumen`} className="btn mt-3 w-full">Ver el resumen en directo</Link>
           </>
         ) : (
-          <ResultsList res={res} badges={badgeMap} comments={commentsByName} reports={reports} assistTo={assistTo} mine={{ id: player.id, scores: (myScores ?? []) as number[] }} />
+          <ResultsList res={res} badges={badgeMap} comments={commentsByName} reports={reports} assistTo={assistTo} scores={(allScores ?? {}) as Record<string, number[]>} />
         )}
         {res.some((r) => r.n_ratings >= 5) && <p className="mt-2 text-xs text-muted">Las notas muy alejadas del resto pesan menos en la media.</p>}
         {rival && (
