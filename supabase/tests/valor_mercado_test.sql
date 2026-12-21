@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(61);
 
 -- 5 jugadores; P5 es portero. 4 partidos: M1-M2 y M4 visibles, M3 por debajo de k (2 recibos).
 insert into auth.users (id, email)
@@ -62,21 +62,43 @@ insert into public.match_reports (match_id, player_id, goals, pen_scored, bicycl
 select ok(not has_function_privilege('anon', 'public.market_values(int)', 'execute'), 'anon no ejecuta market_values');
 select ok(not has_function_privilege('anon', 'public.market_value_history(uuid)', 'execute'), 'anon no ejecuta market_value_history');
 select ok(not has_function_privilege('authenticated', 'public.market_moves(int)', 'execute'), 'market_moves es interna');
--- 0079: umbrales en base 100 (+90 € sobre los de 0040).
-select is(public.market_status(91.99), 'Exfutbolista', 'estatus 91.99');
-select is(public.market_status(92), 'Transferible', 'estatus 92');
-select is(public.market_status(94.99), 'Transferible', 'estatus 94.99');
-select is(public.market_status(95), 'Paquete certificado', 'estatus 95');
-select is(public.market_status(99.99), 'Paquete certificado', 'estatus 99.99');
-select is(public.market_status(100), 'Cono con ficha federativa', 'estatus 100');
-select is(public.market_status(105), 'Futbolista de barrio', 'estatus 105');
-select is(public.market_status(115), 'Titular indiscutible', 'estatus 115');
-select is(public.market_status(130), 'Jugador franquicia', 'estatus 130');
-select is(public.market_status(150), 'Galáctico municipal', 'estatus 150');
-select is(public.market_status(169.99), 'Galáctico municipal', 'estatus 169.99');
-select is(public.market_status(170), 'Candidato al Balón de Oro', 'estatus 170');
-select is(public.market_status(190), 'Candidato al Balón de Oro', 'estatus 190');
-select is(public.market_status(190.01), 'Patrimonio de la humanidad', 'estatus 190.01');
+-- 0082: escala nueva (fronteras y cada tramo).
+select is(public.market_status(-0.01), 'Deuda para el club', 'estatus -0.01');
+select is(public.market_status(0), 'Exfutbolista', 'estatus 0');
+select is(public.market_status(9.99), 'Exfutbolista', 'estatus 9.99');
+select is(public.market_status(10), 'Estorbo municipal', 'estatus 10');
+select is(public.market_status(20), 'Cono con ficha federativa', 'estatus 20');
+select is(public.market_status(30), 'Paquete certificado', 'estatus 30');
+select is(public.market_status(40), 'Fichaje de Temu', 'estatus 40');
+select is(public.market_status(50), 'Transferible', 'estatus 50');
+select is(public.market_status(60), 'Amigo del entrenador', 'estatus 60');
+select is(public.market_status(70), 'Calientabanquillos', 'estatus 70');
+select is(public.market_status(80), 'Promesa estrellada', 'estatus 80');
+select is(public.market_status(90), 'Futbolista de dudosa calidad', 'estatus 90');
+select is(public.market_status(99.99), 'Futbolista de dudosa calidad', 'estatus 99.99');
+select is(public.market_status(100), 'Futbolista de barrio', 'estatus 100');
+select is(public.market_status(110), 'Cumplidor municipal', 'estatus 110');
+select is(public.market_status(120), 'Jugador aprovechable', 'estatus 120');
+select is(public.market_status(130), 'Titular por méritos propios', 'estatus 130');
+select is(public.market_status(140), 'Titular indiscutible', 'estatus 140');
+select is(public.market_status(149.99), 'Titular indiscutible', 'estatus 149.99');
+select is(public.market_status(150), 'Revelación de la temporada', 'estatus 150');
+select is(public.market_status(165), 'Jugón de barrio', 'estatus 165');
+select is(public.market_status(180), 'Jugador franquicia', 'estatus 180');
+select is(public.market_status(200), 'Estrella municipal', 'estatus 200');
+select is(public.market_status(225), 'Galáctico de Las Rozas', 'estatus 225');
+select is(public.market_status(250), 'Ídolo de masas', 'estatus 250');
+select is(public.market_status(275), 'Candidato al Balón de Oro', 'estatus 275');
+select is(public.market_status(299.99), 'Candidato al Balón de Oro', 'estatus 299.99');
+select is(public.market_status(300), 'Balón de Oro municipal', 'estatus 300');
+select is(public.market_status(350), 'Leyenda de los Zarrapas', 'estatus 350');
+select is(public.market_status(400), 'Patrimonio de Las Rozas', 'estatus 400');
+select is(public.market_status(450), 'Patrimonio de la humanidad', 'estatus 450');
+select is(public.market_status(500), 'Dios del fútbol municipal', 'estatus 500');
+select is(public.market_status(600), 'El elegido', 'estatus 600');
+select is(public.market_status(750), 'El fútbol le debe una Champions', 'estatus 750');
+select is(public.market_status(999.99), 'El fútbol le debe una Champions', 'estatus 999.99');
+select is(public.market_status(1000), 'Jeque de los Zarrapas', 'estatus 1000');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"ae400000-0000-0000-0000-000000000005","role":"authenticated"}', true);
@@ -95,7 +117,7 @@ create temp table h as select h.*, p.n from generate_series(1, 5) p(n)
 --     M2 media 6 (0) hat-trick 3 (+6) chilena (+15) >3 encajados (-1) = 38,70. M3 (<k, 0073): sin notas, doblete (+3,50) = 42,20.
 -- 0077: todos parten de 100 € (+90 €), los movimientos no cambian.
 select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000001'), 132.20, 'P1 doblete, hat-trick, chilena, Dandy');
-select is((select status from v where player_id = 'be400000-0000-0000-0000-000000000001'), 'Jugador franquicia', 'estatus de P1 (132,20: >= 130, 0079)');
+select is((select status from v where player_id = 'be400000-0000-0000-0000-000000000001'), 'Titular por méritos propios', 'estatus de P1 (132,20: 130-140, 0082)');
 select is((select count(*) from h where n = 1), 3::bigint, 'partido por debajo de k cuenta sin notas');
 -- P2: media 10 (+10) MVP (+4) penalti (+1) = 115; en M2 no jugó.
 select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000002'), 115.00, 'P2 media 10, MVP y penalti');

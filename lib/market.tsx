@@ -11,21 +11,54 @@ export type MarketValue = {
 };
 export type MarketMove = { match_id: string; jornada: number | null; played_on: string; delta: number; value_after: number };
 
-// Estatus (mismo orden y límites que market_status en SQL, base 100 desde 0079) → icono en public/market/<key>.svg.
+// Estatus (mismo orden y límites que market_status en SQL, 0082) → icono en public/market/<key>.svg.
+// Solo hay 10 iconos: cada estado usa el del estado antiguo más cercano en concepto y rango.
 const STATUS: [min: number, name: string, key: string][] = [
-  [190.01, "Patrimonio de la humanidad", "patrimonio_humanidad"],
-  [170, "Candidato al Balón de Oro", "candidato_balon_oro"],
-  [150, "Galáctico municipal", "galactico_municipal"],
-  [130, "Jugador franquicia", "jugador_franquicia"],
-  [115, "Titular indiscutible", "titular_indiscutible"],
-  [105, "Futbolista de barrio", "futbolista_barrio"],
-  [100, "Cono con ficha federativa", "cono_federativo"],
-  [95, "Paquete certificado", "paquete_certificado"],
-  [92, "Transferible", "transferible"],
+  [1000, "Jeque de los Zarrapas", "patrimonio_humanidad"],
+  [750, "El fútbol le debe una Champions", "patrimonio_humanidad"],
+  [600, "El elegido", "patrimonio_humanidad"],
+  [500, "Dios del fútbol municipal", "patrimonio_humanidad"],
+  [450, "Patrimonio de la humanidad", "patrimonio_humanidad"],
+  [400, "Patrimonio de Las Rozas", "patrimonio_humanidad"],
+  [350, "Leyenda de los Zarrapas", "candidato_balon_oro"],
+  [300, "Balón de Oro municipal", "candidato_balon_oro"],
+  [275, "Candidato al Balón de Oro", "candidato_balon_oro"],
+  [250, "Ídolo de masas", "galactico_municipal"],
+  [225, "Galáctico de Las Rozas", "galactico_municipal"],
+  [200, "Estrella municipal", "jugador_franquicia"],
+  [180, "Jugador franquicia", "jugador_franquicia"],
+  [165, "Jugón de barrio", "jugador_franquicia"],
+  [150, "Revelación de la temporada", "titular_indiscutible"],
+  [140, "Titular indiscutible", "titular_indiscutible"],
+  [130, "Titular por méritos propios", "titular_indiscutible"],
+  [120, "Jugador aprovechable", "futbolista_barrio"],
+  [110, "Cumplidor municipal", "futbolista_barrio"],
+  [100, "Futbolista de barrio", "futbolista_barrio"],
+  [90, "Futbolista de dudosa calidad", "transferible"],
+  [80, "Promesa estrellada", "transferible"],
+  [70, "Calientabanquillos", "transferible"],
+  [60, "Amigo del entrenador", "transferible"],
+  [50, "Transferible", "transferible"],
+  [40, "Fichaje de Temu", "paquete_certificado"],
+  [30, "Paquete certificado", "paquete_certificado"],
+  [20, "Cono con ficha federativa", "cono_federativo"],
+  [10, "Estorbo municipal", "exfutbolista"],
   [0, "Exfutbolista", "exfutbolista"],
+  [-Infinity, "Deuda para el club", "exfutbolista"],
 ];
 export const statusKey = (name: string) => STATUS.find((s) => s[1] === name)?.[2] ?? "exfutbolista";
 export const marketStatus = (v: number) => (STATUS.find((s) => v >= s[0]) ?? STATUS[STATUS.length - 1])[1];
+// Color de carta FIFA por rango de valor (mínimo del estado): anillo del icono de estado.
+const TIERS: [min: number, label: string, ring: string][] = [
+  [1000, "Estatus exclusivo", "ring-fuchsia-500"], [500, "Divinidad futbolística", "ring-violet-500"],
+  [300, "Leyenda", "ring-sky-400"], [200, "Estrella municipal", "ring-amber-400"],
+  [150, "Jugador destacado", "ring-emerald-500"], [100, "Futbolista consolidado", "ring-zinc-400"],
+  [50, "En decadencia", "ring-orange-700"], [-Infinity, "Desastre deportivo", "ring-red-600"],
+];
+export const statusTier = (name: string) => {
+  const min = STATUS.find((s) => s[1] === name)?.[0] ?? 0;
+  return TIERS.find((t) => min >= t[0]) ?? TIERS[TIERS.length - 1];
+};
 
 // "Vales lo mismo que…": umbral más alto <= valor sin la base de 90 € de la inyección de capital (0077), en euros enteros. Más de 190 €: sin equivalencia.
 const EQUIV: [number, string][] = [
@@ -76,8 +109,9 @@ export function Delta({ d }: { d: number | null }) {
 }
 
 export function StatusIcon({ status, size = 36 }: { status: string; size?: number }) {
+  const [, tier, ring] = statusTier(status);
   // eslint-disable-next-line @next/next/no-img-element -- SVG estático propio
-  return <img src={`/market/${statusKey(status)}.svg`} alt="" width={size} height={size} className="shrink-0" style={{ width: size, height: size }} />;
+  return <img src={`/market/${statusKey(status)}.svg`} alt="" title={tier} width={size} height={size} className={`shrink-0 rounded-full ring-2 ${ring}`} style={{ width: size, height: size }} />;
 }
 
 // Tendencia (estilo Futbolfantasy): "▲ 3 part." + aceleración (raya = se mantiene, ▼ = se frena).
