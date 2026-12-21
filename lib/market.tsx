@@ -13,42 +13,40 @@ export type MarketValue = {
 export type MarketMove = { match_id: string; jornada: number | null; played_on: string; delta: number; value_after: number };
 
 // Estatus (mismo orden y límites que market_status en SQL, 0082) → tarjeta en public/market/<key>.webp (componente StatusCard).
-// key = tarjeta propia del estatus; legacy = tarjeta de las 10 antiguas, que se usa mientras falte la imagen de key.
-const STATUS: [min: number, name: string, key: string, legacy: string][] = [
-  [1000, "Jeque de los Zarrapas", "jeque_zarrapas", "patrimonio_humanidad"],
-  [750, "El fútbol le debe una Champions", "debe_champions", "patrimonio_humanidad"],
-  [600, "El elegido", "el_elegido", "patrimonio_humanidad"],
-  [500, "Dios del fútbol municipal", "dios_futbol_municipal", "patrimonio_humanidad"],
-  [450, "Patrimonio de la humanidad", "patrimonio_humanidad", "patrimonio_humanidad"],
-  [400, "Patrimonio de Las Rozas", "patrimonio_rozas", "patrimonio_humanidad"],
-  [350, "Leyenda de los Zarrapas", "leyenda_zarrapas", "candidato_balon_oro"],
-  [300, "Balón de Oro municipal", "balon_oro_municipal", "candidato_balon_oro"],
-  [275, "Candidato al Balón de Oro", "candidato_balon_oro", "candidato_balon_oro"],
-  [250, "Ídolo de masas", "idolo_masas", "galactico_municipal"],
-  [225, "Galáctico de Las Rozas", "galactico_municipal", "galactico_municipal"],
-  [200, "Estrella municipal", "estrella_municipal", "jugador_franquicia"],
-  [180, "Jugador franquicia", "jugador_franquicia", "jugador_franquicia"],
-  [165, "Jugón de barrio", "jugon_barrio", "jugador_franquicia"],
-  [150, "Revelación de la temporada", "revelacion_temporada", "titular_indiscutible"],
-  [140, "Titular indiscutible", "titular_indiscutible", "titular_indiscutible"],
-  [130, "Titular por méritos propios", "titular_meritos", "titular_indiscutible"],
-  [120, "Jugador aprovechable", "jugador_aprovechable", "futbolista_barrio"],
-  [110, "Cumplidor municipal", "cumplidor_municipal", "futbolista_barrio"],
-  [100, "Futbolista de barrio", "futbolista_barrio", "futbolista_barrio"],
-  [90, "Futbolista de dudosa calidad", "dudosa_calidad", "transferible"],
-  [80, "Promesa estrellada", "promesa_estrellada", "transferible"],
-  [70, "Calientabanquillos", "calientabanquillos", "transferible"],
-  [60, "Amigo del entrenador", "amigo_entrenador", "transferible"],
-  [50, "Transferible", "transferible", "transferible"],
-  [40, "Fichaje de Temu", "fichaje_temu", "paquete_certificado"],
-  [30, "Paquete certificado", "paquete_certificado", "paquete_certificado"],
-  [20, "Cono con ficha federativa", "cono_federativo", "cono_federativo"],
-  [10, "Estorbo municipal", "estorbo_municipal", "exfutbolista"],
-  [0, "Exfutbolista", "exfutbolista", "exfutbolista"],
-  [-Infinity, "Deuda para el club", "deuda_club", "exfutbolista"],
+const STATUS: [min: number, name: string, key: string][] = [
+  [1000, "Jeque de los Zarrapas", "jeque_zarrapas"],
+  [750, "El fútbol le debe una Champions", "debe_champions"],
+  [600, "El elegido", "el_elegido"],
+  [500, "Dios del fútbol municipal", "dios_futbol_municipal"],
+  [450, "Patrimonio de la humanidad", "patrimonio_humanidad"],
+  [400, "Patrimonio de Las Rozas", "patrimonio_rozas"],
+  [350, "Leyenda de los Zarrapas", "leyenda_zarrapas"],
+  [300, "Balón de Oro municipal", "balon_oro_municipal"],
+  [275, "Candidato al Balón de Oro", "candidato_balon_oro"],
+  [250, "Ídolo de masas", "idolo_masas"],
+  [225, "Galáctico de Las Rozas", "galactico_municipal"],
+  [200, "Estrella municipal", "estrella_municipal"],
+  [180, "Jugador franquicia", "jugador_franquicia"],
+  [165, "Jugón de barrio", "jugon_barrio"],
+  [150, "Revelación de la temporada", "revelacion_temporada"],
+  [140, "Titular indiscutible", "titular_indiscutible"],
+  [130, "Titular por méritos propios", "titular_meritos"],
+  [120, "Jugador aprovechable", "jugador_aprovechable"],
+  [110, "Cumplidor municipal", "cumplidor_municipal"],
+  [100, "Futbolista de barrio", "futbolista_barrio"],
+  [90, "Futbolista de dudosa calidad", "dudosa_calidad"],
+  [80, "Promesa estrellada", "promesa_estrellada"],
+  [70, "Calientabanquillos", "calientabanquillos"],
+  [60, "Amigo del entrenador", "amigo_entrenador"],
+  [50, "Transferible", "transferible"],
+  [40, "Fichaje de Temu", "fichaje_temu"],
+  [30, "Paquete certificado", "paquete_certificado"],
+  [20, "Cono con ficha federativa", "cono_federativo"],
+  [10, "Estorbo municipal", "estorbo_municipal"],
+  [0, "Exfutbolista", "exfutbolista"],
+  [-Infinity, "Deuda para el club", "deuda_club"],
 ];
 export const statusKey = (name: string) => STATUS.find((s) => s[1] === name)?.[2] ?? "exfutbolista";
-export const statusLegacyKey = (name: string) => STATUS.find((s) => s[1] === name)?.[3] ?? "exfutbolista";
 export const marketStatus = (v: number) => (STATUS.find((s) => v >= s[0]) ?? STATUS[STATUS.length - 1])[1];
 // Color de carta FIFA por rango de valor (mínimo del estado): anillo del icono de estado.
 const TIERS: [min: number, label: string, ring: string][] = [
@@ -112,7 +110,7 @@ export function Delta({ d }: { d: number | null }) {
 
 export function StatusIcon({ status, size = 36 }: { status: string; size?: number }) {
   const [, tier, ring] = statusTier(status);
-  return <StatusCard key={statusKey(status)} k={statusKey(status)} legacy={statusLegacyKey(status)} status={status} tier={tier} ring={ring} size={size} />;
+  return <StatusCard key={statusKey(status)} k={statusKey(status)} status={status} tier={tier} ring={ring} size={size} />;
 }
 
 // Tendencia (estilo Futbolfantasy): "▲ 3 part." + aceleración (raya = se mantiene, ▼ = se frena).
