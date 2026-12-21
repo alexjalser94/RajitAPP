@@ -82,10 +82,10 @@ create temp table h as select h.*, p.n from generate_series(1, 5) p(n)
   cross join lateral public.market_value_history(('be400000-0000-0000-0000-00000000000' || p.n)::uuid) h;
 
 -- P1: M1 media 8 (+3) Dandy (+2) doblete (+3,50) asistencia (+0,20) = 18,70;
---     M2 media 6 (0) hat-trick 3 (+6) chilena (+15) >3 encajados (-1) = 38,70. M3 (<k) no cuenta.
-select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000001'), 38.70, 'P1 doblete, hat-trick, chilena, Dandy');
-select is((select status from v where player_id = 'be400000-0000-0000-0000-000000000001'), 'Titular indiscutible', 'estatus de P1');
-select is((select count(*) from h where n = 1), 2::bigint, 'partido por debajo de k no cuenta');
+--     M2 media 6 (0) hat-trick 3 (+6) chilena (+15) >3 encajados (-1) = 38,70. M3 (<k, 0073): sin notas, doblete (+3,50) = 42,20.
+select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000001'), 42.20, 'P1 doblete, hat-trick, chilena, Dandy');
+select is((select status from v where player_id = 'be400000-0000-0000-0000-000000000001'), 'Jugador franquicia', 'estatus de P1');
+select is((select count(*) from h where n = 1), 3::bigint, 'partido por debajo de k cuenta sin notas');
 -- P2: media 10 (+10) MVP (+4) penalti (+1) = 25; en M2 no jugó.
 select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000002'), 25.00, 'P2 media 10, MVP y penalti');
 select is((select delta_last from v where player_id = 'be400000-0000-0000-0000-000000000002'), 15.00, 'quien no juega no cambia');
@@ -99,10 +99,10 @@ select is((select value from v where player_id = 'be400000-0000-0000-0000-000000
 --             M2 media 9 (+5) gol de portero (+3) >3 encajados (-2) = 23.
 select is((select value from v where player_id = 'be400000-0000-0000-0000-000000000005'), 23.00, 'portero: cero, penalti parado, gol');
 select is((select value_after from h where n = 5 and match_id = 'ce400000-0000-0000-0000-000000000001'), 17.00, 'portero en M1');
--- Tendencia. P1: +8,70 y +20 → up, 2 partidos, keep; pct = 20/18,70.
-select is((select row(trend, trend_matches, accel)::text from v where player_id = 'be400000-0000-0000-0000-000000000001'), '(up,2,keep)', 'tendencia P1');
-select is((select pct_last from v where player_id = 'be400000-0000-0000-0000-000000000001'), 107.0, 'porcentaje P1');
-select is((select prev_value from v where player_id = 'be400000-0000-0000-0000-000000000001'), 18.70, 'valor anterior P1');
+-- Tendencia. P1: +8,70, +20 y +3,50 → up, 3 partidos, slow; pct = 3,50/38,70.
+select is((select row(trend, trend_matches, accel)::text from v where player_id = 'be400000-0000-0000-0000-000000000001'), '(up,3,slow)', 'tendencia P1');
+select is((select pct_last from v where player_id = 'be400000-0000-0000-0000-000000000001'), 9.0, 'porcentaje P1');
+select is((select prev_value from v where player_id = 'be400000-0000-0000-0000-000000000001'), 38.70, 'valor anterior P1');
 -- P5: +7 y +6 → up, 2, slow (se frena).
 select is((select row(trend, trend_matches, accel)::text from v where player_id = 'be400000-0000-0000-0000-000000000005'), '(up,2,slow)', 'tendencia P5 se frena');
 -- P3: -9, -1 (suelo), +5 → up, 1; pct null porque el valor anterior es 0.

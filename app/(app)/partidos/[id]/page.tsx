@@ -127,7 +127,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         )}
         {ballot && <p className="mt-2 text-sm text-accent">Ya has votado ✓</p>}
         {ballot && myRole === "played" && !myReport && reportOpen(m) && (
-          <Link href="#informe" className="btn mt-3 w-full">Rellena tu informe para cerrar el partido</Link>
+          <Link href="#informe" className="btn mt-3 w-full">Rellena tu informe</Link>
         )}
         {votes && (
           <p className="mt-2 text-sm text-muted">

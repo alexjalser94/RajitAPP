@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(14);
 
--- 0068: informe con la votación abierta y cierre automático (votos + informes).
+-- 0068: informe con la votación abierta y cierre automático (0072: solo votos).
 -- p1 admin; p1, p2 juegan; p3 lesionado en el banquillo (vota, sin informe).
 insert into auth.users (id, email)
 select ('a6800000-0000-0000-0000-00000000000' || n)::uuid, 'te' || n || '@rajitapp.vercel.app' from generate_series(1, 3) n;
@@ -41,7 +41,7 @@ select set_config('request.jwt.claims', '{"sub":"a6800000-0000-0000-0000-0000000
 select is((select row(voted, total, reports_missing)::text from public.match_vote_status('c6800000-0000-0000-0000-000000000001')), '(2,3,1)', 'admin: votos e informes pendientes');
 select lives_ok($$select public.submit_ballot('c6800000-0000-0000-0000-000000000001', (select r from pap where n = 1), (select a from pap where n = 1))$$, 'vota p1');
 reset role;
-select ok(not (select finished from public.matches where id = 'c6800000-0000-0000-0000-000000000001'), 'falta un informe: sigue abierto');
+select ok((select finished from public.matches where id = 'c6800000-0000-0000-0000-000000000001'), 'todos votaron (falta un informe): terminado');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a6800000-0000-0000-0000-000000000001","role":"authenticated"}', true);
@@ -49,7 +49,7 @@ select throws_ok($$select public.set_match_report('c6800000-0000-0000-0000-00000
   'P0001', 'Los goles de los jugadores superan el marcador (1).', 'goles por encima del marcador');
 select lives_ok($$select public.set_match_report('c6800000-0000-0000-0000-000000000001', 0, 0, false)$$, 'informe p1');
 reset role;
-select ok((select finished from public.matches where id = 'c6800000-0000-0000-0000-000000000001'), 'todo completo: terminado');
+select ok((select finished from public.matches where id = 'c6800000-0000-0000-0000-000000000001'), 'informe tras el cierre: sigue terminado');
 select ok(not public.results_visible('c6800000-0000-0000-0000-000000000001'), 'terminado no abre resultados con la votación abierta');
 
 -- Ya terminado: sin efecto. Sin alineación: no se cierra.
