@@ -75,3 +75,15 @@ export function activeStreaks(streaks: Record<string, number> | null | undefined
     .filter(([k, s]) => (streaks?.[k] ?? 0) >= s.min)
     .map(([k, s]) => ({ key: k, label: s.label, good: s.good, length: streaks![k] }));
 }
+
+/** Fila de player_form (0091). */
+export type PlayerForm = {
+  player_id: string; form: number | null; form_raw: number | null; trend: number | null; n: number; rusty: boolean;
+  last_scores: number[] | null; habitual: number | null; recent: number | null; streaks: Record<string, number> | null;
+};
+export type FormPoint = { match_id: string; jornada: number | null; played_on: string; r: number; f: number | null };
+
+/** Color del nivel y flecha de tendencia para la UI. */
+export const levelTone = (f: number) => (f >= 65 ? "text-success" : f >= 45 ? "text-muted" : "text-danger");
+export const trendArrow = (t: number | null) => (t == null ? "" : t >= 3 ? "▲" : t <= -3 ? "▼" : "→");
+export const fmtTrend = (t: number | null) => (t == null ? "sin datos" : `${t > 0 ? "+" : ""}${t}`);

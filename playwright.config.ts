@@ -5,6 +5,6 @@ export default defineConfig({
   testDir: "e2e",
   workers: 1,
   timeout: 60_000,
-  use: { baseURL: "http://localhost:33033", locale: "es-ES", viewport: { width: 390, height: 844 } },
+  use: { baseURL: process.env.E2E_BASE_URL ?? "http://localhost:33033", locale: "es-ES", viewport: { width: 390, height: 844 } },
   reporter: "list",
 });

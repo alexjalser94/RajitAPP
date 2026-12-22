@@ -6,6 +6,8 @@ import { Avatar } from "../../ui";
 import { dataSignature } from "@/lib/live-signature";
 import { LivePoll } from "../live-poll";
 import { myOpenVotes } from "@/lib/live-votes";
+import type { PlayerForm } from "@/lib/form";
+import { Termometro } from "./termometro";
 
 type Row = {
   player_id: string;
@@ -26,6 +28,7 @@ const TABS = {
   mvp: { label: "MVP 🏆", value: (r: Row) => r.mvp, fmt: (r: Row) => `${r.mvp}` },
   nvp: { label: "ÑVP 🗑️", value: (r: Row) => r.vaya_dia, fmt: (r: Row) => `${r.vaya_dia}` },
   valor: { label: "Valor 💶", value: () => 0, fmt: () => "" },
+  forma: { label: "Forma 🌡️", value: () => 0, fmt: () => "" },
 } as const;
 
 export default async function ClasificacionPage({ searchParams }: PageProps<"/clasificacion">) {
@@ -36,11 +39,12 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
   const { supabase, player } = await requireMember();
   const year = new Date().getFullYear();
   // Toda la temporada (0078: p_year se ignora). Incluye los partidos abiertos con >= 3 votos en los que ya voté (0069).
-  const [{ data }, market, { data: players }, live] = await Promise.all([
+  const [{ data }, market, { data: players }, live, { data: forms }] = await Promise.all([
     supabase.rpc("season_rankings_live", { p_year: year }),
     marketValues(supabase),
     supabase.from("players").select("id,display_name,avatar_path").eq("active", true),
     myOpenVotes(supabase, player.id),
+    tab === "forma" ? supabase.rpc("player_form") : Promise.resolve({ data: [] }),
   ]);
   const { value, fmt } = TABS[tab];
   const all = (players ?? []) as { id: string; display_name: string; avatar_path: string | null }[];
@@ -60,7 +64,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
       return value(b) - value(a) || (tab === "mvp" ? (b.avg_score ?? -1) - (a.avg_score ?? -1) : 0) || a.display_name.localeCompare(b.display_name);
     });
   const top = Math.max(1, ...rows.map(value));
-  const urls = await signAvatars(supabase, rows.map((r) => r.avatar_path));
+  const urls = await signAvatars(supabase, (tab === "forma" ? all : rows).map((r) => r.avatar_path));
 
   return (
     <>
@@ -98,9 +102,10 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
         </nav>
       )}
       {tab === "valor" && <MarketInfo label="Valor de mercado" />}
-      {tab !== "valor" && live.pending.length > 0 && <p className="card text-sm text-muted">Vota para ver el ranking en directo.</p>}
-      {tab !== "valor" && live.voted.length > 0 && <LivePoll rpc="season_rankings_live" args={{ p_year: year }} signature={dataSignature(data)} />}
-      {!rows.length ? (
+      {tab === "forma" && <Termometro players={all} forms={(forms ?? []) as PlayerForm[]} urls={urls} meId={player.id} />}
+      {tab !== "valor" && tab !== "forma" && live.pending.length > 0 && <p className="card text-sm text-muted">Vota para ver el ranking en directo.</p>}
+      {tab !== "valor" && tab !== "forma" && live.voted.length > 0 && <LivePoll rpc="season_rankings_live" args={{ p_year: year }} signature={dataSignature(data)} />}
+      {tab === "forma" ? null : !rows.length ? (
         <p className="card text-sm text-muted">Aún no hay datos visibles esta temporada.</p>
       ) : (
         <ol className="card flex flex-col gap-1">

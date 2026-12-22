@@ -4,6 +4,8 @@ import { requireMember } from "@/lib/session";
 import { lazyResultSync } from "@/lib/lazy-sync";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import type { MatchChallenges } from "@/lib/challenges";
+import { formLevel, trendLabel, type PlayerForm } from "@/lib/form";
+import { FormBadge } from "@/lib/form-ui";
 import { TeamCrest } from "../ui";
 import { MatchWeather } from "./match-weather";
 import { InstallButton } from "./install-button";
@@ -13,11 +15,13 @@ import { ProfileTicker, ProfileTickerSkeleton } from "./profile-ticker";
 export default async function Home() {
   const { supabase, player } = await requireMember();
   // Sin filtro published: la RLS limita a miembros a lo publicado; el admin ve todo.
-  const [pending, reports, { data }] = await Promise.all([
+  const [pending, reports, { data }, { data: pf }] = await Promise.all([
     pendingVotes(supabase, player.id),
     pendingReports(supabase, player.id),
     supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
+    supabase.rpc("player_form", { p_player: player.id }),
   ]);
+  const myForm = ((pf ?? []) as PlayerForm[])[0] ?? null;
   const all = (data ?? []) as Match[];
   lazyResultSync(all);
   const today = todayMadrid();
@@ -66,6 +70,16 @@ export default async function Home() {
             {fmtDate(next.played_on)}{next.kickoff && <> · <strong className="text-2xl font-extrabold text-ink">{fmtTime(next.kickoff)}</strong></>}{next.venue ? ` · ${next.venue}` : ""}
           </p>
           <Suspense fallback={null}><MatchWeather playedOn={next.played_on} kickoff={next.kickoff} /></Suspense>
+        </Link>
+      )}
+      {myForm && (
+        <Link href={`/jugadores/${player.id}`} className="card flex items-center justify-between gap-3" data-testid="forma-home">
+          <span className="min-w-0">
+            <span className="block text-sm text-muted">Tu forma</span>
+            <span className="block font-semibold">{myForm.form == null ? "En evaluación" : `${formLevel(myForm.form)}${myForm.rusty ? " · oxidado" : ""}`}</span>
+            {myForm.form != null && <span className="text-xs text-muted">Tendencia: {trendLabel(myForm.trend) ?? "sin datos"}</span>}
+          </span>
+          <FormBadge f={myForm} />
         </Link>
       )}
       {incoming.map((c) => (
