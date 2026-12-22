@@ -1,0 +1,190 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(44);
+
+-- 0090: retos entre jugadores. p1..p5 convocados (player), p6 DT, p8 espectador, p9 sin inscripción.
+insert into auth.users (id, email)
+select ('a9000000-0000-0000-0000-00000000000' || n)::uuid, 'rt' || n || '@rajitapp.vercel.app' from generate_series(1, 9) n;
+insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed, created_at)
+select ('b9000000-0000-0000-0000-00000000000' || n)::uuid, ('a9000000-0000-0000-0000-00000000000' || n)::uuid,
+       'rt' || n, '@rt' || n, '{MC}'::public.player_position[], 'x/a.png', true, now() - interval '60 days'
+  from generate_series(1, 9) n;
+-- M1 futuro (abierto); M2 y M3 terminados, votación cerrada, >= 3 recibos.
+insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at) values
+  ('c9000000-0000-0000-0000-000000000001', current_date + 2, '20:00', 'Futuro', true, false, 0, 0, now() + interval '5 days'),
+  ('c9000000-0000-0000-0000-000000000002', current_date - 3, '20:00', 'Hecho', true, true, 4, 1, now() - interval '1 day'),
+  ('c9000000-0000-0000-0000-000000000003', current_date - 2, '20:00', 'Sin informe', true, true, 1, 0, now() - interval '1 day');
+insert into public.match_signups (match_id, player_id, status, signup_role)
+select 'c9000000-0000-0000-0000-000000000001', ('b9000000-0000-0000-0000-00000000000' || n)::uuid, 'approved',
+       case n when 6 then 'coach' when 8 then 'spectator' else 'player' end
+  from unnest(array[1, 2, 3, 4, 5, 6, 8]) n;
+
+-- Flujo como p1.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000001', 'paquetes', 5)$$,
+  'No puedes retarte a ti mismo.', 'no retarse a sí mismo');
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000006', 'paquetes', 5)$$,
+  'Ese jugador no está convocado para jugar este partido.', 'DT no elegible');
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000008', 'paquetes', 5)$$,
+  'Ese jugador no está convocado para jugar este partido.', 'espectador no elegible');
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000009', 'paquetes', 5)$$,
+  'Ese jugador no está convocado para jugar este partido.', 'sin inscripción no elegible');
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000002', 'paquetes', 2)$$,
+  'El importe debe ser 1, 3, 5 o 10 €.', 'importe no válido');
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000002', 'fantasy', 5)$$,
+  'Modalidad de reto no válida.', 'modalidad no válida');
+select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000002', 'paquetes', 5)$$,
+  'p1 reta a p2');
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000003', 'killers', 1)$$,
+  'Ya tienes una solicitud de reto pendiente en este partido.', 'una sola solicitud pendiente enviada');
+select is((public.match_challenges('c9000000-0000-0000-0000-000000000001')->'pending'->0->>'status'), 'pending', 'p1 ve su pendiente');
+
+-- p6 (DT) no puede retar; p3 y p4 retan a p2 y p1.
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000006","role":"authenticated"}', true);
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000001', 'paquetes', 5)$$,
+  'Solo pueden retar los jugadores convocados para jugar este partido.', 'DT no puede retar');
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000002', 'killers', 3)$$,
+  'p3 reta a p2 (varias entrantes)');
+select throws_ok($$select * from public.challenges$$, '42501', null, 'select directo denegado');
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000001', 'egos', 1)$$,
+  'p4 reta a p1 (p1 con saliente pendiente)');
+
+-- p2 acepta el de p1: se cancelan los pendientes de ambos.
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select lives_ok($$select public.challenge_respond((select (x->>'id')::uuid from jsonb_array_elements(
+    public.match_challenges('c9000000-0000-0000-0000-000000000001')->'pending') x
+   where x->>'sender_id' = 'b9000000-0000-0000-0000-000000000001'), true)$$, 'p2 acepta a p1');
+select is(jsonb_array_length(public.match_challenges('c9000000-0000-0000-0000-000000000001')->'pending'), 0,
+  'aceptar cancela el resto de pendientes de p2');
+select is(public.match_challenges('c9000000-0000-0000-0000-000000000001')->'accepted'->0->>'state', 'pending_result', 'aceptado pendiente de resultado');
+select is((public.match_challenges('c9000000-0000-0000-0000-000000000001')->>'can_challenge')::boolean, false, 'p2 ya no puede retar');
+
+reset role;
+select results_eq($$select sender_id, status from public.challenges where match_id = 'c9000000-0000-0000-0000-000000000001' order by created_at, sender_id$$,
+  $$values ('b9000000-0000-0000-0000-000000000001'::uuid, 'accepted'), ('b9000000-0000-0000-0000-000000000003'::uuid, 'cancelled'),
+           ('b9000000-0000-0000-0000-000000000004'::uuid, 'cancelled')$$, 'estados tras aceptar');
+-- Pendiente colado (sin RPC) hacia p5 desde p1: p5 no puede aceptarlo porque p1 ya tiene aceptado.
+insert into public.challenges (match_id, sender_id, receiver_id, modality, stake) values
+  ('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000005', 'paquetes', 1);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000005","role":"authenticated"}', true);
+select throws_ok($$select public.challenge_respond((select (x->>'id')::uuid from jsonb_array_elements(
+    public.match_challenges('c9000000-0000-0000-0000-000000000001')->'pending') x), true)$$,
+  'Alguno de los dos ya tiene un reto aceptado en este partido.', 'no aceptar si alguno ya tiene aceptado');
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000001', 'paquetes', 1)$$,
+  'Ese jugador ya tiene un reto aceptado en este partido.', 'no retar a quien tiene aceptado');
+select ok(not exists (select 1 from jsonb_array_elements(public.match_challenges('c9000000-0000-0000-0000-000000000001')->'rivals') x
+                       where x->>'id' in ('b9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000002',
+                                          'b9000000-0000-0000-0000-000000000006', 'b9000000-0000-0000-0000-000000000008')),
+  'rivales sin aceptados, DT ni espectador');
+-- p5 reta a p3; p3 rechaza; p5 no puede repetir ni p3 le aparece. p5 reta a p4 y retira.
+select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000003', 'conos', 10)$$, 'p5 reta a p3');
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select lives_ok($$select public.challenge_respond((select (x->>'id')::uuid from jsonb_array_elements(
+    public.match_challenges('c9000000-0000-0000-0000-000000000001')->'pending') x where (x->>'incoming')::boolean), false)$$, 'p3 rechaza');
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000005","role":"authenticated"}', true);
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000003', 'conos', 10)$$,
+  'Ese jugador ya rechazó tu reto en este partido.', 'no repetir tras rechazo');
+select ok(not exists (select 1 from jsonb_array_elements(public.match_challenges('c9000000-0000-0000-0000-000000000001')->'rivals') x
+                       where x->>'id' = 'b9000000-0000-0000-0000-000000000003'), 'quien rechazó no se ofrece');
+select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000004', 'lenadores', 3)$$, 'p5 reta a p4');
+select lives_ok($$select public.challenge_withdraw((select (x->>'id')::uuid from jsonb_array_elements(
+    public.match_challenges('c9000000-0000-0000-0000-000000000001')->'pending') x where not (x->>'incoming')::boolean))$$, 'p5 retira');
+select throws_ok($$select public.challenge_withdraw((select id from public.challenges limit 1))$$, '42501', null, 'retirar sin RPC: sin permiso');
+
+-- Permisos.
+select ok(not has_function_privilege('authenticated', 'public.challenge_results(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'public.challenge_eligible(uuid, uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'public.challenge_metric(uuid, uuid, text)', 'execute')
+          and not has_function_privilege('authenticated', 'public.challenge_value(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'public.challenge_open(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'public.challenge_player_rows()', 'execute')
+          and not has_function_privilege('authenticated', 'public.market_extras(int)', 'execute'), 'internas sin grant');
+select ok(not has_function_privilege('anon', 'public.challenge_send(uuid, uuid, text, numeric)', 'execute')
+          and not has_function_privilege('anon', 'public.challenge_respond(uuid, boolean)', 'execute')
+          and not has_function_privilege('anon', 'public.match_challenges(uuid)', 'execute')
+          and not has_function_privilege('anon', 'public.challenge_ranking()', 'execute')
+          and has_function_privilege('authenticated', 'public.challenge_send(uuid, uuid, text, numeric)', 'execute'), 'anon sin ejecución');
+
+-- Tras el inicio: nada nuevo y el pendiente se ve caducado.
+reset role;
+update public.challenges set status = 'pending' where sender_id = 'b9000000-0000-0000-0000-000000000005' and status = 'withdrawn';
+update public.matches set played_on = current_date - 1 where id = 'c9000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000003', 'paquetes', 1)$$,
+  'Los retos se cierran al empezar el partido.', 'nada tras el inicio');
+select is(public.match_challenges('c9000000-0000-0000-0000-000000000001')->'pending'->0->>'status', 'expired', 'pendiente caducado al leer');
+-- Cancelado: el aceptado queda anulado.
+reset role;
+update public.matches set played_on = current_date + 2, cancelled = true where id = 'c9000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select is(public.match_challenges('c9000000-0000-0000-0000-000000000001')->'accepted'->0->>'state', 'void', 'cancelado: aceptado void');
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000003', 'paquetes', 1)$$,
+  'El partido está cancelado.', 'no se puede retar en cancelado');
+
+-- Resultados (M2): p1..p7 jugaron, p8 no. 3 recibos; p1 8,8,8 y p2 6,6,6.
+reset role;
+insert into public.attendance (match_id, player_id, role, goalkeeper)
+select 'c9000000-0000-0000-0000-000000000002', ('b9000000-0000-0000-0000-00000000000' || n)::uuid, 'played', false from generate_series(1, 7) n;
+insert into public.attendance (match_id, player_id, role, goalkeeper)
+select 'c9000000-0000-0000-0000-000000000003', ('b9000000-0000-0000-0000-00000000000' || n)::uuid, 'played', false from generate_series(1, 2) n;
+insert into public.ballots (match_id, voter_id)
+select m, ('b9000000-0000-0000-0000-00000000000' || n)::uuid
+  from unnest(array['c9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-000000000003']::uuid[]) m, generate_series(1, 3) n;
+insert into public.ratings (match_id, target_id, kind, score)
+select 'c9000000-0000-0000-0000-000000000002', t::uuid, 'player', s
+  from (values ('b9000000-0000-0000-0000-000000000001', 8), ('b9000000-0000-0000-0000-000000000002', 6)) v(t, s), generate_series(1, 3);
+insert into public.match_reports (match_id, player_id, goals) values
+  ('c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000003', 2),
+  ('c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000004', 2),
+  ('c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000006', 1),
+  ('c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000007', 0),
+  ('c9000000-0000-0000-0000-000000000003', 'b9000000-0000-0000-0000-000000000001', 1);
+insert into public.challenges (id, match_id, sender_id, receiver_id, modality, stake, status) values
+  ('d9000000-0000-0000-0000-000000000001', 'c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000001', 'paquetes', 5, 'accepted'),
+  ('d9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000003', 'b9000000-0000-0000-0000-000000000004', 'killers', 3, 'accepted'),
+  ('d9000000-0000-0000-0000-000000000003', 'c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000008', 'camareros', 10, 'accepted'),
+  ('d9000000-0000-0000-0000-000000000004', 'c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000006', 'b9000000-0000-0000-0000-000000000007', 'millonarios', 1, 'accepted'),
+  ('d9000000-0000-0000-0000-000000000005', 'c9000000-0000-0000-0000-000000000003', 'b9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000002', 'killers', 3, 'accepted');
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+
+select results_eq($$select challenge_id, state, winner_id from public.challenge_results(null) where match_id <> 'c9000000-0000-0000-0000-000000000001' order by challenge_id$$,
+  $$values ('d9000000-0000-0000-0000-000000000001'::uuid, 'win', 'b9000000-0000-0000-0000-000000000001'::uuid),
+           ('d9000000-0000-0000-0000-000000000002'::uuid, 'draw', null::uuid),
+           ('d9000000-0000-0000-0000-000000000003'::uuid, 'void', null::uuid),
+           ('d9000000-0000-0000-0000-000000000004'::uuid, 'win', 'b9000000-0000-0000-0000-000000000006'::uuid),
+           ('d9000000-0000-0000-0000-000000000005'::uuid, 'pending_result', null::uuid)$$,
+  'resultados: gana nota, empate 2-2, ausente void, millonarios, informe pendiente');
+select results_eq($$select metric_a, metric_b from public.challenge_results('c9000000-0000-0000-0000-000000000002') where challenge_id = 'd9000000-0000-0000-0000-000000000001'$$,
+  $$values (6.00::numeric, 8.00::numeric)$$, 'métricas desde stat_rows');
+select is((select metric_a from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000004'),
+  (select delta from public.market_moves_sport(null) where match_id = 'c9000000-0000-0000-0000-000000000002' and player_id = 'b9000000-0000-0000-0000-000000000006'),
+  'millonarios usa market_moves_sport');
+select results_eq($$select * from public.challenge_results(null) order by 1$$, $$select * from public.challenge_results(null) order by 1$$, 'recalcular es idéntico');
+select results_eq($$select player_id, delta from public.market_extras(null) order by delta$$,
+  $$values ('b9000000-0000-0000-0000-000000000002'::uuid, -5::numeric), ('b9000000-0000-0000-0000-000000000007'::uuid, -1::numeric),
+           ('b9000000-0000-0000-0000-000000000006'::uuid, 1::numeric), ('b9000000-0000-0000-0000-000000000001'::uuid, 5::numeric)$$,
+  'extras: ganador suma, perdedor resta, empate y void sin movimiento');
+select is((select sum(delta) from public.market_extras(null)), 0::numeric, 'suma de valores conservada');
+select is((select m.delta - s.delta from public.market_moves() m join public.market_moves_sport(null) s using (player_id, match_id)
+            where player_id = 'b9000000-0000-0000-0000-000000000001' and match_id = 'c9000000-0000-0000-0000-000000000002'), 5::numeric,
+  'market_moves = deportivo + reto');
+select is((select (public.player_challenges('b9000000-0000-0000-0000-000000000001')->>'net')::numeric), 5::numeric, 'balance del jugador');
+select results_eq($$select player_id, played, wins, draws, losses, net from public.challenge_ranking()
+                    where player_id::text like 'b9000000-%' and player_id in ('b9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000003')$$,
+  $$values ('b9000000-0000-0000-0000-000000000001'::uuid, 1, 1, 0, 0, 5::numeric), ('b9000000-0000-0000-0000-000000000003'::uuid, 1, 0, 1, 0, 0::numeric)$$,
+  'clasificación de retos');
+
+-- Cierre de informes (temporada acabada + 14 días): el duelo sin informe pasa a void.
+reset role;
+update public.matches set cancelled = true where not finished and not cancelled
+   and not exists (select 1 from public.ballots b where b.match_id = matches.id);
+update public.matches set played_on = played_on - 30 where id in ('c9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-000000000003');
+select is((select state from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000005'), 'void',
+  'informe que falta al cerrar: void');
+
+select * from finish();
+rollback;
