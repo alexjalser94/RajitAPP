@@ -11,6 +11,8 @@ import { FormArrow, MarketCard, StatusIcon, marketValues } from "@/lib/market";
 
 import { RetosCard } from "./retos-card";
 import { FormCard } from "./form-card";
+import { RECORDS, type RecordRow } from "@/lib/records";
+import Link from "next/link";
 import type { FormPoint, PlayerForm } from "@/lib/form";
 import type { PlayerChallenges } from "@/lib/challenges";
 import { StatsCard, type StatsActions, type StatsWrapped as Wrapped } from "./stats-card";
@@ -26,7 +28,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
   const year = new Date().getFullYear();
   // Informe público del partido (match_reports: sin autor de voto), solo partidos publicados y terminados de la temporada (0078).
   const { data: ms } = await supabase.from("matches").select("id").eq("published", true).eq("finished", true);
-  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live, { data: retos }, { data: pf }, { data: fh }] = await Promise.all([
+  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live, { data: retos }, { data: pf }, { data: fh }, { data: rb }] = await Promise.all([
     supabase.from("players").select("id,display_name,positions,avatar_path,pending").eq("id", id).maybeSingle<Pick<Player, "id" | "display_name" | "positions" | "avatar_path" | "pending">>(),
     supabase.rpc("player_feedback", { p_player: id }),
     marketValues(supabase).catch(() => ({} as Awaited<ReturnType<typeof marketValues>>)),
@@ -36,6 +38,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
     supabase.rpc("player_challenges", { p_player: id }),
     supabase.rpc("player_form", { p_player: id }),
     supabase.rpc("form_history", { p_player: id }),
+    supabase.rpc("records_book"),
   ]);
   if (!p) notFound();
   const w = wrRes.error ? null : (wrRes.data as Wrapped | null);
@@ -71,6 +74,17 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
       <MarketCard supabase={supabase} playerId={p.id} mv={market[p.id]} />
       {!p.pending && <FormCard f={((pf ?? []) as PlayerForm[])[0] ?? null} hist={(fh ?? []) as FormPoint[]} />}
       {!!w && <StatsCard w={w} acts={acts} />}
+      {(() => {
+        const mine = new Set(((rb ?? []) as RecordRow[]).filter((r) => r.holders.some((h) => h.player_id === p.id)).map((r) => r.key));
+        const defs = RECORDS.filter((r) => mine.has(r.key));
+        return defs.length > 0 && (
+          <section className="card space-y-2" data-testid="records-jugador">
+            <h2 className="font-semibold">Récords que posee</h2>
+            <ul className="space-y-1 text-sm">{defs.map((d) => <li key={d.key}>{d.emoji} {d.label}</li>)}</ul>
+            <Link href="/records" className="inline-flex min-h-11 items-center text-sm text-accent underline">Ver el Libro de Récords</Link>
+          </section>
+        );
+      })()}
       {!!retos && <RetosCard c={retos as PlayerChallenges} />}
       <PlayerFeedback data={fb as Feedback | null} self={p.id === me.id} name={p.display_name} />
       {/* Comentarios en vivo (0069): solo de partidos abiertos con 3 o más comentarios que ya votaste. */}
