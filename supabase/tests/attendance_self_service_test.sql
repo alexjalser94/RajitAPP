@@ -59,7 +59,7 @@ select is(pg_temp.st(2), 'absent', 'ausente sin motivo');
 select throws_ok($$select public.set_my_attendance('c6400000-0000-0000-0000-000000000001', false, 'siesta')$$,
   'P0001', 'motivo de ausencia no válido', 'motivo inválido');
 select throws_ok($$select public.set_my_attendance('c6400000-0000-0000-0000-000000000002', true)$$,
-  'P0001', 'partido no disponible para inscripcion', 'partido terminado');
+  'P0001', 'El partido no admite asistencia (cancelado, terminado o pasado).', 'partido terminado');
 select set_config('request.jwt.claims', '{"sub":"a6400000-0000-0000-0000-000000000008","role":"authenticated"}', true);
 select throws_ok($$select public.set_my_attendance('c6400000-0000-0000-0000-000000000001', true)$$,
   '42501', 'sin permiso', 'no miembro');

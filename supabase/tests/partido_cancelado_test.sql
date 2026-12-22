@@ -1,6 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(25);
+delete from public.matches;  -- aísla el caso (rollback al final)
 
 -- 0088: partido cancelado. p1 admin; p2 juega M1 (terminado); p3 no viene a M1 (-3).
 -- M2 cancelado con alineación; M3 con un recibo; M4 normal por cancelar.
@@ -10,11 +11,11 @@ insert into public.players (id, user_id, username, display_name, positions, avat
 select ('b8800000-0000-0000-0000-00000000000' || n)::uuid, ('a8800000-0000-0000-0000-00000000000' || n)::uuid,
        'pc' || n, 'PC' || n, '{MC}'::public.player_position[], 'x/a.png', true, n = 1, now() - interval '60 days'
   from generate_series(1, 3) n;
-insert into public.matches (id, played_on, opponent, published, finished, cancelled, goals_for, goals_against, voting_closes_at) values
-  ('c8800000-0000-0000-0000-000000000001', current_date - 3, 'M1', true, true,  false, 2, 1, now() - interval '1 day'),
-  ('c8800000-0000-0000-0000-000000000002', current_date - 2, 'M2', true, false, true,  0, 0, now() + interval '1 day'),
-  ('c8800000-0000-0000-0000-000000000003', current_date + 5, 'M3', true, false, false, 0, 0, now() + interval '9 day'),
-  ('c8800000-0000-0000-0000-000000000004', current_date + 6, 'M4', true, false, false, 0, 0, now() + interval '9 day');
+insert into public.matches (id, played_on, opponent, published, finished, cancelled, goals_for, goals_against, voting_closes_at, kickoff) values
+  ('c8800000-0000-0000-0000-000000000001', current_date - 3, 'M1', true, true,  false, 2, 1, now() - interval '1 day', '10:00'),
+  ('c8800000-0000-0000-0000-000000000002', current_date - 2, 'M2', true, false, true,  0, 0, now() + interval '1 day', '10:00'),
+  ('c8800000-0000-0000-0000-000000000003', current_date + 5, 'M3', true, false, false, 0, 0, now() + interval '9 day', null),
+  ('c8800000-0000-0000-0000-000000000004', current_date + 6, 'M4', true, false, false, 0, 0, now() + interval '9 day', null);
 insert into public.attendance (match_id, player_id, role) values
   ('c8800000-0000-0000-0000-000000000001', 'b8800000-0000-0000-0000-000000000002', 'played'),
   ('c8800000-0000-0000-0000-000000000002', 'b8800000-0000-0000-0000-000000000002', 'played');
@@ -63,6 +64,8 @@ select throws_ok($$select public.set_match_lineup('c8800000-0000-0000-0000-00000
   'El partido está cancelado.', 'no se edita la alineación de un cancelado');
 select throws_ok($$select public.set_match_cancelled('c8800000-0000-0000-0000-000000000003', true)$$,
   'No se puede cancelar un partido terminado o con votos emitidos.', 'con recibos no se cancela');
+select throws_ok($$update public.matches set cancelled = true where id = 'c8800000-0000-0000-0000-000000000003'$$,
+  'No se puede cancelar un partido terminado o con votos emitidos.', 'UPDATE directo con recibos no cancela');
 -- Agregados por asistencia: p2 tiene alineación en M1 (terminado) y en M2 + X1-X4 (cancelados): solo cuenta M1.
 select is((select played from public.season_rankings(extract(year from current_date)::int)
             where player_id = 'b8800000-0000-0000-0000-000000000002'), 1::bigint, 'season_rankings: un cancelado no suma PJ');
@@ -70,6 +73,8 @@ select is((select played from public.season_rankings_live(extract(year from curr
             where player_id = 'b8800000-0000-0000-0000-000000000002'), 1::bigint, 'season_rankings_live: un cancelado no suma PJ');
 select is((public.season_wrapped(extract(year from current_date)::int, 'b8800000-0000-0000-0000-000000000002')->>'played')::int,
           1, 'season_wrapped.played: un cancelado no suma PJ');
+select lives_ok($$update public.matches set cancelled = false where id = 'c8800000-0000-0000-0000-000000000004'$$, 'UPDATE directo sin recibos funciona');
+select lives_ok($$update public.matches set cancelled = true where id = 'c8800000-0000-0000-0000-000000000004'$$, 'UPDATE directo sin recibos cancela');
 select lives_ok($$select public.set_match_cancelled('c8800000-0000-0000-0000-000000000002', false)$$, 'el admin reactiva');
 select ok(not (select cancelled from public.matches where id = 'c8800000-0000-0000-0000-000000000002'), 'M2 reactivado');
 
@@ -77,6 +82,7 @@ select ok(not (select cancelled from public.matches where id = 'c8800000-0000-00
 reset role;
 delete from public.ballots where match_id in ('c8800000-0000-0000-0000-000000000003', 'c8800000-0000-0000-0000-000000000004');
 delete from public.matches where id in ('c8800000-0000-0000-0000-000000000003', 'c8800000-0000-0000-0000-000000000004');
+update public.matches set cancelled = true where id = 'c8800000-0000-0000-0000-000000000002'; -- M2 reactivado dejaría la temporada abierta
 insert into public.matches (id, played_on, opponent, published, finished, cancelled, goals_for, goals_against, voting_closes_at)
 values ('c8800000-0000-0000-0000-000000000020', current_date + 400, 'Z', true, false, true, 0, 0, now() + interval '1 day');
 select ok((select ok from public.trophy_status('b8800000-0000-0000-0000-000000000002',

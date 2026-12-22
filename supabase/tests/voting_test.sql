@@ -522,7 +522,7 @@ select lives_ok($$select public.signup_match('c0000000-0000-0000-0000-0000000000
 select is((select signup_role from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000b'), 'coach',
   'reintento con firma anterior conserva el rol elegido');
 select is((select count(*) from public.match_signups where match_id = 'c0000000-0000-0000-0000-00000000000b'), 1::bigint, 'inscripcion idempotente');
-select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000c')$$, 'P0001', 'partido no disponible para inscripcion',
+select throws_ok($$select public.signup_match('c0000000-0000-0000-0000-00000000000c')$$, 'P0001', 'El partido no admite inscripciones (cancelado, terminado o pasado).',
   'no se apunta a partido jugado');
 select throws_ok($$insert into public.match_signups (match_id, player_id) values ('c0000000-0000-0000-0000-00000000000c', 'b0000000-0000-0000-0000-000000000002')$$,
   '42501', null, 'insert directo en match_signups denegado');

@@ -44,6 +44,20 @@ end $$;
 revoke execute on function public.set_match_cancelled(uuid, boolean) from public, anon, authenticated;
 grant execute on function public.set_match_cancelled(uuid, boolean) to authenticated;
 
+-- Un UPDATE directo (política matches_admin) no se salta la regla: sin recibos ni terminado, aunque no pase por la RPC.
+create function public.matches_block_cancel_with_ballots() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.cancelled and not old.cancelled
+     and (new.finished or exists (select 1 from public.ballots b where b.match_id = new.id)) then
+    raise exception 'No se puede cancelar un partido terminado o con votos emitidos.';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.matches_block_cancel_with_ballots() from public, anon, authenticated;
+create trigger matches_block_cancel_with_ballots before update of cancelled on public.matches
+  for each row execute function public.matches_block_cancel_with_ballots();
+
 create or replace function public.season_over()
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.matches where not cancelled)

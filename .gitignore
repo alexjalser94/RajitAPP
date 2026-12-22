@@ -47,3 +47,7 @@ next-env.d.ts
 !.env.example
 !.env.local.example
 
+
+# playwright
+/test-results/
+/playwright-report/
