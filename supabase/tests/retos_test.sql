@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(44);
+select plan(46);
 
 -- 0090: retos entre jugadores. p1..p5 convocados (player), p6 DT, p8 espectador, p9 sin inscripción.
 insert into auth.users (id, email)
@@ -13,7 +13,8 @@ select ('b9000000-0000-0000-0000-00000000000' || n)::uuid, ('a9000000-0000-0000-
 insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at) values
   ('c9000000-0000-0000-0000-000000000001', current_date + 2, '20:00', 'Futuro', true, false, 0, 0, now() + interval '5 days'),
   ('c9000000-0000-0000-0000-000000000002', current_date - 3, '20:00', 'Hecho', true, true, 4, 1, now() - interval '1 day'),
-  ('c9000000-0000-0000-0000-000000000003', current_date - 2, '20:00', 'Sin informe', true, true, 1, 0, now() - interval '1 day');
+  ('c9000000-0000-0000-0000-000000000003', current_date - 2, '20:00', 'Sin informe', true, true, 1, 0, now() - interval '1 day'),
+  ('c9000000-0000-0000-0000-000000000004', current_date - 1, '20:00', 'Sin k', true, true, 2, 0, now() - interval '1 day');
 insert into public.match_signups (match_id, player_id, status, signup_role)
 select 'c9000000-0000-0000-0000-000000000001', ('b9000000-0000-0000-0000-00000000000' || n)::uuid, 'approved',
        case n when 6 then 'coach' when 8 then 'spectator' else 'player' end
@@ -125,39 +126,61 @@ select is(public.match_challenges('c9000000-0000-0000-0000-000000000001')->'acce
 select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000003', 'paquetes', 1)$$,
   'El partido está cancelado.', 'no se puede retar en cancelado');
 
--- Resultados (M2): p1..p7 jugaron, p8 no. 3 recibos; p1 8,8,8 y p2 6,6,6.
+-- Resultados (M2): p1..p7 jugaron, p8 no. 3 recibos; p1 8,8,8, p2 6,6,6 y p3, p4, p6, p7 7,7,7 (k).
+-- M4: 3 recibos pero p4 y p7 con solo 2 valoraciones (< k): sus retos son void en cualquier modalidad.
 reset role;
 insert into public.attendance (match_id, player_id, role, goalkeeper)
 select 'c9000000-0000-0000-0000-000000000002', ('b9000000-0000-0000-0000-00000000000' || n)::uuid, 'played', false from generate_series(1, 7) n;
 insert into public.attendance (match_id, player_id, role, goalkeeper)
 select 'c9000000-0000-0000-0000-000000000003', ('b9000000-0000-0000-0000-00000000000' || n)::uuid, 'played', false from generate_series(1, 2) n;
+insert into public.attendance (match_id, player_id, role, goalkeeper)
+select 'c9000000-0000-0000-0000-000000000004', ('b9000000-0000-0000-0000-00000000000' || n)::uuid, 'played', false from unnest(array[3, 4, 6, 7]) n;
 insert into public.ballots (match_id, voter_id)
 select m, ('b9000000-0000-0000-0000-00000000000' || n)::uuid
-  from unnest(array['c9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-000000000003']::uuid[]) m, generate_series(1, 3) n;
+  from unnest(array['c9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-000000000003',
+                    'c9000000-0000-0000-0000-000000000004']::uuid[]) m, generate_series(1, 3) n;
 insert into public.ratings (match_id, target_id, kind, score)
-select 'c9000000-0000-0000-0000-000000000002', t::uuid, 'player', s
-  from (values ('b9000000-0000-0000-0000-000000000001', 8), ('b9000000-0000-0000-0000-000000000002', 6)) v(t, s), generate_series(1, 3);
+select m::uuid, ('b9000000-0000-0000-0000-00000000000' || t)::uuid, 'player', s
+  from (values ('c9000000-0000-0000-0000-000000000002', 1, 8, 3), ('c9000000-0000-0000-0000-000000000002', 2, 6, 3),
+               ('c9000000-0000-0000-0000-000000000002', 3, 7, 3), ('c9000000-0000-0000-0000-000000000002', 4, 7, 3),
+               ('c9000000-0000-0000-0000-000000000002', 6, 7, 3), ('c9000000-0000-0000-0000-000000000002', 7, 7, 3),
+               ('c9000000-0000-0000-0000-000000000003', 1, 7, 3), ('c9000000-0000-0000-0000-000000000003', 2, 7, 3),
+               ('c9000000-0000-0000-0000-000000000004', 3, 7, 3), ('c9000000-0000-0000-0000-000000000004', 4, 7, 2),
+               ('c9000000-0000-0000-0000-000000000004', 6, 7, 3), ('c9000000-0000-0000-0000-000000000004', 7, 7, 2)) v(m, t, s, n),
+       lateral generate_series(1, v.n);
 insert into public.match_reports (match_id, player_id, goals) values
   ('c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000003', 2),
   ('c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000004', 2),
   ('c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000006', 1),
   ('c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000007', 0),
-  ('c9000000-0000-0000-0000-000000000003', 'b9000000-0000-0000-0000-000000000001', 1);
+  ('c9000000-0000-0000-0000-000000000003', 'b9000000-0000-0000-0000-000000000001', 1),
+  ('c9000000-0000-0000-0000-000000000004', 'b9000000-0000-0000-0000-000000000003', 2),
+  ('c9000000-0000-0000-0000-000000000004', 'b9000000-0000-0000-0000-000000000004', 0),
+  ('c9000000-0000-0000-0000-000000000004', 'b9000000-0000-0000-0000-000000000006', 0),
+  ('c9000000-0000-0000-0000-000000000004', 'b9000000-0000-0000-0000-000000000007', 0);
 insert into public.challenges (id, match_id, sender_id, receiver_id, modality, stake, status) values
   ('d9000000-0000-0000-0000-000000000001', 'c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000001', 'paquetes', 5, 'accepted'),
   ('d9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000003', 'b9000000-0000-0000-0000-000000000004', 'killers', 3, 'accepted'),
   ('d9000000-0000-0000-0000-000000000003', 'c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000008', 'camareros', 10, 'accepted'),
   ('d9000000-0000-0000-0000-000000000004', 'c9000000-0000-0000-0000-000000000002', 'b9000000-0000-0000-0000-000000000006', 'b9000000-0000-0000-0000-000000000007', 'millonarios', 1, 'accepted'),
-  ('d9000000-0000-0000-0000-000000000005', 'c9000000-0000-0000-0000-000000000003', 'b9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000002', 'killers', 3, 'accepted');
+  ('d9000000-0000-0000-0000-000000000005', 'c9000000-0000-0000-0000-000000000003', 'b9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000002', 'killers', 3, 'accepted'),
+  ('d9000000-0000-0000-0000-000000000006', 'c9000000-0000-0000-0000-000000000004', 'b9000000-0000-0000-0000-000000000003', 'b9000000-0000-0000-0000-000000000004', 'killers', 10, 'accepted'),
+  ('d9000000-0000-0000-0000-000000000007', 'c9000000-0000-0000-0000-000000000004', 'b9000000-0000-0000-0000-000000000006', 'b9000000-0000-0000-0000-000000000007', 'millonarios', 10, 'accepted');
 select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 
-select results_eq($$select challenge_id, state, winner_id from public.challenge_results(null) where match_id <> 'c9000000-0000-0000-0000-000000000001' order by challenge_id$$,
+select results_eq($$select challenge_id, state, winner_id from public.challenge_results(null)
+                    where match_id in ('c9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-000000000003') order by challenge_id$$,
   $$values ('d9000000-0000-0000-0000-000000000001'::uuid, 'win', 'b9000000-0000-0000-0000-000000000001'::uuid),
            ('d9000000-0000-0000-0000-000000000002'::uuid, 'draw', null::uuid),
            ('d9000000-0000-0000-0000-000000000003'::uuid, 'void', null::uuid),
            ('d9000000-0000-0000-0000-000000000004'::uuid, 'win', 'b9000000-0000-0000-0000-000000000006'::uuid),
            ('d9000000-0000-0000-0000-000000000005'::uuid, 'pending_result', null::uuid)$$,
   'resultados: gana nota, empate 2-2, ausente void, millonarios, informe pendiente');
+select results_eq($$select challenge_id, state, winner_id from public.challenge_results('c9000000-0000-0000-0000-000000000004') order by 1$$,
+  $$values ('d9000000-0000-0000-0000-000000000006'::uuid, 'void', null::uuid), ('d9000000-0000-0000-0000-000000000007'::uuid, 'void', null::uuid)$$,
+  '3 recibos pero un retador con < k valoraciones: killers y millonarios void');
+select is((select count(*) from public.market_extras(null) where match_id = 'c9000000-0000-0000-0000-000000000004'), 0::bigint,
+  'sin k de un retador: market_extras sin movimiento');
 select results_eq($$select metric_a, metric_b from public.challenge_results('c9000000-0000-0000-0000-000000000002') where challenge_id = 'd9000000-0000-0000-0000-000000000001'$$,
   $$values (6.00::numeric, 8.00::numeric)$$, 'métricas desde stat_rows');
 select is((select metric_a from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000004'),
@@ -182,7 +205,8 @@ select results_eq($$select player_id, played, wins, draws, losses, net from publ
 reset role;
 update public.matches set cancelled = true where not finished and not cancelled
    and not exists (select 1 from public.ballots b where b.match_id = matches.id);
-update public.matches set played_on = played_on - 30 where id in ('c9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-000000000003');
+update public.matches set played_on = played_on - 30 where id in ('c9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-000000000003',
+                                                                  'c9000000-0000-0000-0000-000000000004');
 select is((select state from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000005'), 'void',
   'informe que falta al cerrar: void');
 

@@ -98,14 +98,19 @@ language sql stable security definer set search_path = '' as $$
              exists (select 1 from public.attendance a where a.match_id = c.match_id and a.player_id = c.receiver_id and a.role = 'played') pb,
              m.finished and now() >= m.voting_closes_at closed,
              public.results_visible(m.id) vis) p
+    -- k por retador: sin fila en stat_rows de AMBOS (>= k valoraciones) el reto es nulo en toda modalidad.
+    left join lateral (
+      select (select count(distinct s.target_id) from public.stat_rows() s
+               where s.match_id = c.match_id and s.target_id in (c.sender_id, c.receiver_id)) = 2 ks
+       where p.closed and p.vis and p.pa and p.pb) k on true
     cross join lateral (
-      select case when p.closed and p.vis and p.pa and p.pb then public.challenge_metric(c.match_id, c.sender_id, c.modality) end ma,
-             case when p.closed and p.vis and p.pa and p.pb then public.challenge_metric(c.match_id, c.receiver_id, c.modality) end mb) x
+      select case when k.ks then public.challenge_metric(c.match_id, c.sender_id, c.modality) end ma,
+             case when k.ks then public.challenge_metric(c.match_id, c.receiver_id, c.modality) end mb) x
     cross join lateral (
       select case
         when m.cancelled or (m.finished and not (p.pa and p.pb)) then 'void'
         when not coalesce(p.closed, false) then 'pending_result'
-        when not p.vis then 'void'
+        when not p.vis or not k.ks then 'void'
         when x.ma is null or x.mb is null then
           case when c.modality in ('paquetes', 'egos', 'conos', 'popularidad', 'desgraciados')
                     or public.report_edit_closed(c.match_id) then 'void' else 'pending_result' end
