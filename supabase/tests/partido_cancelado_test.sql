@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(22);
 
 -- 0088: partido cancelado. p1 admin; p2 juega M1 (terminado); p3 no viene a M1 (-3).
 -- M2 cancelado con alineación; M3 con un recibo; M4 normal por cancelar.
@@ -63,6 +63,13 @@ select throws_ok($$select public.set_match_lineup('c8800000-0000-0000-0000-00000
   'El partido está cancelado.', 'no se edita la alineación de un cancelado');
 select throws_ok($$select public.set_match_cancelled('c8800000-0000-0000-0000-000000000003', true)$$,
   'No se puede cancelar un partido terminado o con votos emitidos.', 'con recibos no se cancela');
+-- Agregados por asistencia: p2 tiene alineación en M1 (terminado) y en M2 + X1-X4 (cancelados): solo cuenta M1.
+select is((select played from public.season_rankings(extract(year from current_date)::int)
+            where player_id = 'b8800000-0000-0000-0000-000000000002'), 1::bigint, 'season_rankings: un cancelado no suma PJ');
+select is((select played from public.season_rankings_live(extract(year from current_date)::int)
+            where player_id = 'b8800000-0000-0000-0000-000000000002'), 1::bigint, 'season_rankings_live: un cancelado no suma PJ');
+select is((public.season_wrapped(extract(year from current_date)::int, 'b8800000-0000-0000-0000-000000000002')->>'played')::int,
+          1, 'season_wrapped.played: un cancelado no suma PJ');
 select lives_ok($$select public.set_match_cancelled('c8800000-0000-0000-0000-000000000002', false)$$, 'el admin reactiva');
 select ok(not (select cancelled from public.matches where id = 'c8800000-0000-0000-0000-000000000002'), 'M2 reactivado');
 
@@ -75,6 +82,15 @@ values ('c8800000-0000-0000-0000-000000000020', current_date + 400, 'Z', true, f
 select ok((select ok from public.trophy_status('b8800000-0000-0000-0000-000000000002',
                                                extract(year from current_date - 3)::int) where key = 'omnipresente'),
   'año posterior solo cancelado no bloquea los trofeos de temporada');
+
+-- Mes: la asistencia a un cancelado no da derecho a votar (p3 solo figura en X1, cancelado).
+insert into public.month_polls (month, closes_at) values (date_trunc('month', current_date - 3)::date, now() + interval '1 day');
+insert into public.attendance (match_id, player_id, role)
+values ('c8800000-0000-0000-0000-000000000011', 'b8800000-0000-0000-0000-000000000003', 'played');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a8800000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date - 3)::date, 'b8800000-0000-0000-0000-000000000002')$$,
+  'no asististe a ningun partido del mes', 'submit_month_vote: un cancelado no da derecho a votar el mes');
 
 select * from finish();
 rollback;
