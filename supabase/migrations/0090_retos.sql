@@ -8,8 +8,17 @@
 -- * Resultado DERIVADO (no se guarda): challenge_results(p_match). Notas, chapas y premios (MVP/ÑVP sí/no,
 --   nunca recuentos de votos) desde stat_rows(); goles, asistencias y tarjetas desde match_reports;
 --   millonarios desde market_moves_sport (sin extras). Votos cruzados entre retadores aceptados (dueño).
---   pending_result hasta terminado + votación cerrada; void si cancelado, alguno no jugó, sin results_visible,
---   sin fila en stat_rows (k) o, en duelos con informe, falta informe y report_edit_closed.
+--   pending_result hasta terminado + votación cerrada; void si cancelado, alguno no jugó, sin results_visible o
+--   sin fila en stat_rows (k). Duelos con informe (killers, camareros, millonarios, protagonistas, lenadores):
+--   plazo corto propio = voting_closes_at + challenge_report_grace() (3 días); antes, pending_result; después se
+--   resuelven con los informes tal como estén y, si falta alguno, void. Invariante: pasado el plazo, con un duelo
+--   de informe aceptado en el partido, set_match_report (0088) rechaza a los no admin cualquier informe de ese
+--   partido (no solo el propio: asistencias y millonarios dependen de informes ajenos); el admin edita y recalcula.
+-- * Simetría: al enviar y al aceptar, valor - importes de sus retos aceptados pending_result en OTROS partidos
+--   >= importe (challenge_free_value). Límite aceptado: dentro del mismo partido el suelo 0 de market_ledger se
+--   aplica a deportivo + reto, así que un perdedor que acaba en 0 puede pagar menos que el importe.
+-- * Límites: una solicitud pendiente enviada por partido y máx. 2 solicitudes por pareja (emisor -> receptor) y
+--   partido, contando retiradas.
 -- * market_extras (misma firma que 0089): +stake al ganador y -stake al perdedor (source 'challenge').
 --   Ciclo evitado: extras -> challenge_results -> market_moves_sport, nunca market_moves.
 create table public.challenges (
@@ -57,68 +66,89 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function public.challenge_value(uuid) from public, anon, authenticated;
 
--- Métrica de un retador; null = no disponible (sin fila en stat_rows o sin informe).
-create function public.challenge_metric(p_match uuid, p_player uuid, p_modality text) returns numeric
-language sql stable security definer set search_path = '' as $$
-  select case
-    when p_modality in ('paquetes', 'egos', 'conos', 'popularidad', 'desgraciados') then
-      (select case p_modality when 'paquetes' then s.avg_score when 'egos' then s.pos_badges
-                              when 'conos' then s.neg_badges when 'popularidad' then s.mvp::int
-                              else s.vaya_dia::int end
-         from public.stat_rows() s where s.match_id = p_match and s.target_id = p_player)
-    when not exists (select 1 from public.match_reports r where r.match_id = p_match and r.player_id = p_player) then null
-    when p_modality = 'millonarios' then
-      (select sum(s.delta) from public.market_moves_sport(
-                (select extract(year from m.played_on)::int from public.matches m where m.id = p_match)) s
-        where s.match_id = p_match and s.player_id = p_player)
-    else
-      (select case p_modality when 'killers' then r.goals when 'camareros' then r.assists
-                              when 'protagonistas' then r.goals + r.assists
-                              else r.yellow_cards + r.red_card::int end
-         from public.match_reports r where r.match_id = p_match and r.player_id = p_player)
-  end
-$$;
-revoke execute on function public.challenge_metric(uuid, uuid, text) from public, anon, authenticated;
+-- Constante central: plazo de los duelos con informe tras el cierre de la votación.
+create function public.challenge_report_grace() returns interval
+language sql immutable set search_path = '' as $$ select interval '3 days' $$;
+revoke execute on function public.challenge_report_grace() from public, anon, authenticated;
 
--- ponytail: recalcula stat_rows por retador; materializar si algún día hay muchos retos.
+-- Resultado derivado. stat_rows, match_reports y market_moves_sport se calculan una sola vez por llamada
+-- (CTE materializadas; market_moves_sport solo se evalúa si hay algún duelo millonarios).
 create function public.challenge_results(p_match uuid default null)
 returns table (challenge_id uuid, match_id uuid, sender_id uuid, receiver_id uuid, modality text, stake numeric,
                state text, winner_id uuid, metric_a numeric, metric_b numeric)
 language sql stable security definer set search_path = '' as $$
-  select c.id, c.match_id, c.sender_id, c.receiver_id, c.modality, c.stake, st.state,
+  with c as materialized (
+    select c.id, c.match_id, c.sender_id, c.receiver_id, c.modality, c.stake, m.cancelled, m.finished,
+           m.finished and now() >= m.voting_closes_at closed,
+           now() >= m.voting_closes_at + public.challenge_report_grace() due,
+           c.modality in ('killers', 'camareros', 'millonarios', 'protagonistas', 'lenadores') rep,
+           public.results_visible(m.id) vis
+      from public.challenges c join public.matches m on m.id = c.match_id
+     where c.status = 'accepted' and (p_match is null or c.match_id = p_match)
+  ), sr as materialized (
+    select s.match_id, s.target_id, s.avg_score, s.pos_badges, s.neg_badges, s.mvp, s.vaya_dia
+      from public.stat_rows() s where s.match_id in (select c.match_id from c)
+  ), rp as materialized (
+    select r.match_id, r.player_id, r.goals, r.assists, r.yellow_cards, r.red_card
+      from public.match_reports r where r.match_id in (select c.match_id from c)
+  ), mil as materialized (
+    select s.match_id, s.player_id, sum(s.delta) d from public.market_moves_sport(null) s
+     where s.match_id in (select c.match_id from c where c.modality = 'millonarios') group by s.match_id, s.player_id
+  ), x as (
+    select c.*,
+           exists (select 1 from public.attendance a where a.match_id = c.match_id and a.player_id = c.sender_id and a.role = 'played') pa,
+           exists (select 1 from public.attendance a where a.match_id = c.match_id and a.player_id = c.receiver_id and a.role = 'played') pb,
+           v.ks, v.ma, v.mb
+      from c
+      -- k por retador: sin fila en stat_rows de AMBOS (>= k valoraciones) el reto es nulo en toda modalidad.
+      cross join lateral (
+        select count(s.target_id) = 2 ks, max(w.met) filter (where w.i = 1) ma, max(w.met) filter (where w.i = 2) mb
+          from (values (1, c.sender_id), (2, c.receiver_id)) w0(i, pid)
+          left join sr s on s.match_id = c.match_id and s.target_id = w0.pid
+          left join rp r on r.match_id = c.match_id and r.player_id = w0.pid
+          cross join lateral (select w0.i, case
+            when c.modality = 'paquetes' then s.avg_score
+            when c.modality = 'egos' then s.pos_badges
+            when c.modality = 'conos' then s.neg_badges
+            when c.modality = 'popularidad' then s.mvp::int
+            when c.modality = 'desgraciados' then s.vaya_dia::int
+            when r.player_id is null then null
+            when c.modality = 'millonarios' then
+              (select ml.d from mil ml where ml.match_id = c.match_id and ml.player_id = w0.pid)
+            when c.modality = 'killers' then r.goals
+            when c.modality = 'camareros' then r.assists
+            when c.modality = 'protagonistas' then r.goals + r.assists
+            else r.yellow_cards + r.red_card::int end::numeric met) w) v
+  )
+  select x.id, x.match_id, x.sender_id, x.receiver_id, x.modality, x.stake, st.state,
          case when st.state = 'win' then
-           case when (x.ma > x.mb) = (c.modality in ('conos', 'lenadores', 'desgraciados')) then c.receiver_id
-                else c.sender_id end end,
+           case when (x.ma > x.mb) = (x.modality in ('conos', 'lenadores', 'desgraciados')) then x.receiver_id
+                else x.sender_id end end,
          case when st.state in ('win', 'draw') then x.ma end,
          case when st.state in ('win', 'draw') then x.mb end
-    from public.challenges c
-    join public.matches m on m.id = c.match_id
-    cross join lateral (
-      select exists (select 1 from public.attendance a where a.match_id = c.match_id and a.player_id = c.sender_id and a.role = 'played') pa,
-             exists (select 1 from public.attendance a where a.match_id = c.match_id and a.player_id = c.receiver_id and a.role = 'played') pb,
-             m.finished and now() >= m.voting_closes_at closed,
-             public.results_visible(m.id) vis) p
-    -- k por retador: sin fila en stat_rows de AMBOS (>= k valoraciones) el reto es nulo en toda modalidad.
-    left join lateral (
-      select (select count(distinct s.target_id) from public.stat_rows() s
-               where s.match_id = c.match_id and s.target_id in (c.sender_id, c.receiver_id)) = 2 ks
-       where p.closed and p.vis and p.pa and p.pb) k on true
-    cross join lateral (
-      select case when k.ks then public.challenge_metric(c.match_id, c.sender_id, c.modality) end ma,
-             case when k.ks then public.challenge_metric(c.match_id, c.receiver_id, c.modality) end mb) x
+    from x
     cross join lateral (
       select case
-        when m.cancelled or (m.finished and not (p.pa and p.pb)) then 'void'
-        when not coalesce(p.closed, false) then 'pending_result'
-        when not p.vis or not k.ks then 'void'
-        when x.ma is null or x.mb is null then
-          case when c.modality in ('paquetes', 'egos', 'conos', 'popularidad', 'desgraciados')
-                    or public.report_edit_closed(c.match_id) then 'void' else 'pending_result' end
+        when x.cancelled or (x.finished and not (x.pa and x.pb)) then 'void'
+        when not x.closed then 'pending_result'
+        when not x.vis or not x.ks then 'void'
+        when x.rep and not x.due then 'pending_result'
+        when x.ma is null or x.mb is null then 'void'
         when x.ma = x.mb then 'draw'
         else 'win' end state) st
-   where c.status = 'accepted' and (p_match is null or c.match_id = p_match)
 $$;
 revoke execute on function public.challenge_results(uuid) from public, anon, authenticated;
+
+-- Valor libre para un reto nuevo: valor actual menos los importes de sus retos aceptados aún pending_result en otros partidos.
+create function public.challenge_free_value(p_player uuid, p_match uuid) returns numeric
+language sql stable security definer set search_path = '' as $$
+  select public.challenge_value(p_player)
+         - coalesce((select sum(r.stake) from public.challenges c
+                       cross join lateral public.challenge_results(c.match_id) r
+                      where c.status = 'accepted' and c.match_id <> p_match and p_player in (c.sender_id, c.receiver_id)
+                        and r.challenge_id = c.id and r.state = 'pending_result'), 0)
+$$;
+revoke execute on function public.challenge_free_value(uuid, uuid) from public, anon, authenticated;
 
 -- Una fila por retador y reto aceptado, desde su punto de vista.
 create function public.challenge_player_rows()
@@ -159,6 +189,7 @@ begin
   select * into v_m from public.matches where id = p_match for update;
   if not found then raise exception 'Partido no encontrado.'; end if;
   if v_m.cancelled then raise exception 'El partido está cancelado.'; end if;
+  if v_m.voting_opens_at is null then raise exception 'El partido aún no tiene hora de inicio.'; end if;
   if not public.challenge_open(p_match) then raise exception 'Los retos se cierran al empezar el partido.'; end if;
   if p_modality is null or p_modality not in ('paquetes', 'killers', 'camareros', 'egos', 'conos', 'millonarios',
                                               'protagonistas', 'lenadores', 'popularidad', 'desgraciados') then
@@ -187,7 +218,11 @@ begin
                and c.sender_id = v_me and c.receiver_id = p_receiver) then
     raise exception 'Ese jugador ya rechazó tu reto en este partido.';
   end if;
-  if public.challenge_value(v_me) < p_stake or public.challenge_value(p_receiver) < p_stake then
+  if (select count(*) from public.challenges c where c.match_id = p_match and c.sender_id = v_me
+        and c.receiver_id = p_receiver) >= 2 then
+    raise exception 'Ya has enviado dos solicitudes a ese jugador en este partido.';
+  end if;
+  if public.challenge_free_value(v_me, p_match) < p_stake or public.challenge_free_value(p_receiver, p_match) < p_stake then
     raise exception 'Alguno de los dos no tiene valor de mercado suficiente para ese importe.';
   end if;
   insert into public.challenges (match_id, sender_id, receiver_id, modality, stake)
@@ -223,7 +258,10 @@ begin
                and (c.sender_id in (v_c.sender_id, v_me) or c.receiver_id in (v_c.sender_id, v_me))) then
     raise exception 'Alguno de los dos ya tiene un reto aceptado en este partido.';
   end if;
-  if public.challenge_value(v_c.sender_id) < v_c.stake or public.challenge_value(v_me) < v_c.stake then
+  -- Serializa aceptaciones del mismo jugador en partidos distintos (el valor libre mira otros partidos).
+  -- Siempre partido -> jugadores en orden de id: sin ciclos de bloqueo.
+  perform 1 from public.players where id in (v_c.sender_id, v_me) order by id for no key update;
+  if public.challenge_free_value(v_c.sender_id, v_c.match_id) < v_c.stake or public.challenge_free_value(v_me, v_c.match_id) < v_c.stake then
     raise exception 'Alguno de los dos no tiene valor de mercado suficiente para ese importe.';
   end if;
   update public.challenges set status = 'accepted', decided_at = now() where id = p_id;
@@ -260,7 +298,9 @@ begin
   v_open := public.challenge_open(p_match);
   v_can := v_open and public.challenge_eligible(p_match, v_me)
            and not exists (select 1 from public.challenges c where c.match_id = p_match and c.status = 'accepted'
-                             and v_me in (c.sender_id, c.receiver_id));
+                             and v_me in (c.sender_id, c.receiver_id))
+           and not exists (select 1 from public.challenges c where c.match_id = p_match and c.status = 'pending'
+                             and c.sender_id = v_me);
   return jsonb_build_object(
     'open', v_open,
     'can_challenge', v_can,
@@ -301,10 +341,13 @@ declare
   v_n int := 0;
   v_best int := 0;
   v_run int := 0;
+  v_rows jsonb;
 begin
   if not public.is_member() then raise exception 'sin permiso' using errcode = '42501'; end if;
-  for v in select r.result from public.challenge_player_rows() r join public.matches m on m.id = r.match_id
-            where r.player_id = p_player and r.result in ('win', 'draw', 'loss')
+  -- challenge_player_rows() una sola vez por llamada.
+  v_rows := (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.challenge_player_rows() x where x.player_id = p_player);
+  for v in select r.result from jsonb_to_recordset(v_rows) r(result text, match_id uuid) join public.matches m on m.id = r.match_id
+            where r.result in ('win', 'draw', 'loss')
             order by m.played_on, m.jornada nulls last, m.id loop
     if v.result is distinct from v_cur then v_cur := v.result; v_n := 0; end if;
     v_n := v_n + 1;
@@ -312,7 +355,8 @@ begin
     v_best := greatest(v_best, v_run);
   end loop;
   return (
-    with r as (select * from public.challenge_player_rows() x where x.player_id = p_player)
+    with r as (select * from jsonb_to_recordset(v_rows) x(player_id uuid, rival_id uuid, challenge_id uuid, match_id uuid,
+                 modality text, stake numeric, state text, result text, delta numeric, metric_own numeric, metric_rival numeric))
     select jsonb_build_object(
       'played', count(*) filter (where r.result in ('win', 'draw', 'loss')),
       'wins', count(*) filter (where r.result = 'win'),

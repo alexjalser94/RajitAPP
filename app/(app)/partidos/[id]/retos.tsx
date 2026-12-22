@@ -5,11 +5,16 @@ import { ActionForm } from "../../../ui";
 import { challengeRespond, challengeSend, challengeWithdraw } from "./actions";
 import { RetoForm } from "./reto-form";
 
+// Popularidad y desgraciados miden sí/no (MVP, ÑVP); el resto, cifras.
+const metric = (modality: string, v: number) =>
+  modality === "popularidad" || modality === "desgraciados" ? (v ? "sí" : "no") : Number(v).toLocaleString("es-ES");
+
 // Retos del partido (0090). Solo agregados por reto: nunca papeletas, recuentos ni votantes.
 export async function Retos({ supabase, matchId, cancelled }: { supabase: SupabaseClient; matchId: string; cancelled: boolean }) {
   const { data, error } = await supabase.rpc("match_challenges", { p_match: matchId });
   const c = data as MatchChallenges | null;
-  if (error || !c) return null;
+  if (error) return <section id="retos" className="card text-sm text-muted">No se pudieron cargar los retos.</section>;
+  if (!c) return null;
   if (!c.accepted.length && !c.pending.length && (cancelled || !c.can_challenge)) return null;
   return (
     <section id="retos" className="card space-y-3">
@@ -42,7 +47,7 @@ export async function Retos({ supabase, matchId, cancelled }: { supabase: Supaba
               : STATE_LABEL[a.state]}
           </p>
           {a.state !== "pending_result" && a.metric_a != null && a.metric_b != null && (
-            <p className="text-xs text-muted">{a.sender_name} {a.metric_a} · {a.receiver_name} {a.metric_b}</p>
+            <p className="text-xs text-muted">{a.sender_name} {metric(a.modality, a.metric_a)} · {a.receiver_name} {metric(a.modality, a.metric_b)}</p>
           )}
         </div>
       ))}

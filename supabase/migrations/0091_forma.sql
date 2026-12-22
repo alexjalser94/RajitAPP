@@ -54,12 +54,15 @@ $$;
 revoke execute on function public.perf_rows() from public, anon, authenticated;
 
 -- F tras cada partido: ventana de los últimos 5 jugados, pesos 35/25/20/12/8 renormalizados con 3-4; < 3 = null.
+-- Devuelve también las columnas de perf_rows para que player_form no lo calcule dos veces.
 create function public.form_series()
-returns table (player_id uuid, match_id uuid, played_on date, jornada smallint, ord int, r numeric, f numeric)
+returns table (player_id uuid, match_id uuid, played_on date, jornada smallint, ord int, r numeric, f numeric,
+               score numeric, n int, mvp boolean, dandy boolean, vaya boolean, pos bigint, neg bigint)
 language sql stable security definer set search_path = '' as $$
   with prm as (select public.form_params() p), pr as materialized (select * from public.perf_rows())
   select x.player_id, x.match_id, x.played_on, x.jornada, x.ord, x.r,
-         case when w.cnt >= (prm.p->>'min_matches')::int then w.s / w.sw end
+         case when w.cnt >= (prm.p->>'min_matches')::int then w.s / w.sw end,
+         x.score, x.n, x.mvp, x.dandy, x.vaya, x.pos, x.neg
     from pr x cross join prm
     cross join lateral (
       select count(*) cnt, sum(q.r * (prm.p->'weights'->>(x.ord - q.ord))::numeric) s,
@@ -74,8 +77,8 @@ returns table (player_id uuid, form int, form_raw numeric, trend int, n int, rus
                last_scores numeric[], habitual numeric, recent numeric, streaks jsonb)
 language sql stable security definer set search_path = '' as $$
   with prm as (select public.form_params() p),
-  pr as materialized (select * from public.perf_rows()),
-  fs as materialized (select * from public.form_series()),
+  pr as materialized (select * from public.form_series()),
+  fs as (select * from pr),
   tm as (
     select m.id from public.matches m
      where m.published and m.finished and not m.cancelled

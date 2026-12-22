@@ -42,8 +42,8 @@ function cleanup() {
         delete from public.ballots where match_id = '${M3}';
         delete from public.ratings where match_id = '${M3}';
         delete from public.matches where id in ('${M1}', '${M2}', '${M3}') or opponent like 'e2e\\_Lastre%';
-        delete from public.players where username like 'e2e\\_%';
-        delete from auth.users where email like 'e2e\\_%@rajitapp.vercel.app';`);
+        delete from public.players where username like 'e2e\\_r%';
+        delete from auth.users where email like 'e2e\\_r%@rajitapp.vercel.app';`);
 }
 
 test.beforeAll(async () => {
@@ -60,7 +60,7 @@ test.beforeAll(async () => {
   }
   psql(`insert into public.matches (id, played_on, kickoff, opponent, published, cancelled, voting_closes_at) values
           ('${M1}', current_date + 5, '20:00', 'e2e_Retos', true, false, now() + interval '9 days'),
-          ('${M2}', current_date + 6, '20:00', 'e2e_Cancelado', true, true, now() + interval '9 days');
+          ('${M2}', current_date + 6, '20:00', 'e2e_Cancelado', true, false, now() + interval '9 days');
         insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
           values ('${M3}', current_date - 3, '20:00', 'e2e_Resuelto', true, true, 1, 0, now() - interval '1 day');
         insert into public.matches (played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
@@ -73,6 +73,8 @@ test.beforeAll(async () => {
           select '${M1}', p.id, 'approved', case p.username when '${U("dt")}' then 'coach' when '${U("esp")}' then 'spectator' else 'player' end
             from public.players p where p.username like 'e2e\\_r%';
         insert into public.match_signups (match_id, player_id, status, signup_role) values ('${M2}', ${pid("a")}, 'approved', 'player');
+        -- cancelado después de la convocatoria (0088 congela la de un cancelado)
+        update public.matches set cancelled = true where id = '${M2}';
         insert into public.attendance (match_id, player_id, role) values ('${M3}', ${pid("a")}, 'played'), ('${M3}', ${pid("b")}, 'played');
         insert into public.ballots (match_id, voter_id) values ('${M3}', ${pid("c")}), ('${M3}', ${pid("d")}), ('${M3}', ${pid("e")});
         insert into public.ratings (match_id, target_id, kind, score)
@@ -94,7 +96,7 @@ test("a) A reta a B y B ve el pendiente en el partido y en la home", async ({ pa
   await expect(page.getByTestId("reto-preview")).toContainText("+3");
   await page.screenshot({ path: "test-results/retos-a-formulario.png", fullPage: true });
   await page.getByRole("button", { name: "Enviar reto" }).click();
-  await expect(page.getByText("Reto enviado.")).toBeVisible();
+  // el formulario se oculta al quedar un pendiente (can_challenge = false): el aviso desaparece con él
   await expect(page.getByTestId("reto-pendiente")).toContainText(`Retas a @${U("b")}`);
   await login(page, U("b"));
   await expect(page.getByText(`@${U("a")} te ha retado`)).toBeVisible();

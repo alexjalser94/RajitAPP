@@ -22,6 +22,20 @@ revoke execute on function public.ballots_block_cancelled() from public, anon, a
 create trigger ballots_block_cancelled before insert on public.ballots
   for each row execute function public.ballots_block_cancelled();
 
+-- Convocatoria de un cancelado congelada: un único guard cubre confirm_attendance, admin_add_signup,
+-- apply_whatsapp_roster, review_signup (y signup_match/set_my_attendance) sin redefinirlas (mismas firmas y grants).
+create function public.signups_block_cancelled() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.matches m where m.id = new.match_id and m.cancelled) then
+    raise exception 'El partido está cancelado: no admite cambios en la convocatoria.';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.signups_block_cancelled() from public, anon, authenticated;
+create trigger signups_block_cancelled before insert or update on public.match_signups
+  for each row execute function public.signups_block_cancelled();
+
 create function public.set_match_cancelled(p_match uuid, p_cancelled boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v_match public.matches%rowtype;
@@ -471,6 +485,14 @@ begin
   end if;
   if not public.is_admin() and public.report_edit_closed(p_match) then
     raise exception 'La temporada ha terminado: ya no se pueden editar los informes. Pide a un administrador que lo corrija.';
+  end if;
+  -- Retos (0090): pasado el plazo de los duelos con informe, ningún no admin cambia informes de ese partido.
+  if not public.is_admin() and exists (
+       select 1 from public.challenges c join public.matches m on m.id = c.match_id
+        where c.match_id = p_match and c.status = 'accepted'
+          and c.modality in ('killers', 'camareros', 'millonarios', 'protagonistas', 'lenadores')
+          and now() >= m.voting_closes_at + public.challenge_report_grace()) then
+    raise exception 'El plazo de los retos de este partido ha terminado: los informes ya no se pueden cambiar. Pide a un administrador que lo corrija.';
   end if;
   select a.role, a.goalkeeper into v_role, v_gk from public.attendance a
    where a.match_id = p_match and a.player_id = v_target;

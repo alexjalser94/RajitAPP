@@ -14,5 +14,6 @@ export async function wrappedAvailable(supabase: Db, year = new Date().getFullYe
   const { data, error } = await supabase.from("matches").select("played_on,finished,cancelled,voting_closes_at").order("played_on", { ascending: false });
   if (error || !data?.length) return false;
   const today = todayMadrid();
-  return data.every((m) => m.cancelled || m.finished && m.played_on <= today && new Date(m.voting_closes_at).getTime() <= Date.now());
+  // Como season_over: al menos un partido no cancelado.
+  return data.some((m) => !m.cancelled) && data.every((m) => m.cancelled || m.finished && m.played_on <= today && new Date(m.voting_closes_at).getTime() <= Date.now());
 }

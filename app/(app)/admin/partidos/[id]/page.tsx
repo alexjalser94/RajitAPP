@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PLAYER_COLS, requireMember, type Player } from "@/lib/session";
 import { ASSIST_COLS, assistMates, GoalsBalance, type Assist, MATCH_COLS, REPORT_COLS, SIGNUP_ROLES, fmtDate, reportOpen, votingDeadlinePassed, votingMessage, votingStatus, type Match, type MatchReport } from "@/lib/matches";
-import { ActionForm } from "../../../../ui";
+import { ActionForm, ConfirmButton } from "../../../../ui";
 import { ReportFields } from "../../../partidos/[id]/report-fields";
 import { addSignup, applyWhatsapp, reviewBicycleGoals, saveReportAdmin, setAttendance, setCancelled, setVoting, updateMatch } from "../../actions";
 import { WhatsappImport } from "./whatsapp-import";
@@ -55,7 +55,9 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
       </div>
 
       <ActionForm action={setCancelled.bind(null, id, !m.cancelled)}>
-        <button className="btn-ghost w-full">{m.cancelled ? "Reabrir partido cancelado" : "Cancelar partido"}</button>
+        {m.cancelled
+          ? <button className="btn-ghost w-full">Reabrir partido cancelado</button>
+          : <ConfirmButton className="btn-ghost w-full" message="¿Cancelar este partido? No se podrá votar ni inscribirse.">Cancelar partido</ConfirmButton>}
       </ActionForm>
 
       <Section icon="calendar" title="Datos" desc="Rival, hora, marcador y DT">

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(50);
+select plan(67);
 
 -- 0090: retos entre jugadores. p1..p5 convocados (player), p6 DT, p8 espectador, p9 sin inscripción.
 insert into auth.users (id, email)
@@ -12,7 +12,7 @@ select ('b9000000-0000-0000-0000-00000000000' || n)::uuid, ('a9000000-0000-0000-
 -- M1 futuro (abierto); M2 y M3 terminados, votación cerrada, >= 3 recibos.
 insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at) values
   ('c9000000-0000-0000-0000-000000000001', current_date + 2, '20:00', 'Futuro', true, false, 0, 0, now() + interval '5 days'),
-  ('c9000000-0000-0000-0000-000000000002', current_date - 3, '20:00', 'Hecho', true, true, 4, 1, now() - interval '1 day'),
+  ('c9000000-0000-0000-0000-000000000002', current_date - 3, '20:00', 'Hecho', true, true, 4, 1, now() - interval '4 days'),
   ('c9000000-0000-0000-0000-000000000003', current_date - 2, '20:00', 'Sin informe', true, true, 1, 0, now() - interval '1 day'),
   ('c9000000-0000-0000-0000-000000000004', current_date - 1, '20:00', 'Sin k', true, true, 2, 0, now() - interval '1 day');
 insert into public.match_signups (match_id, player_id, status, signup_role)
@@ -99,7 +99,7 @@ select throws_ok($$select public.challenge_withdraw((select id from public.chall
 -- Permisos.
 select ok(not has_function_privilege('authenticated', 'public.challenge_results(uuid)', 'execute')
           and not has_function_privilege('authenticated', 'public.challenge_eligible(uuid, uuid)', 'execute')
-          and not has_function_privilege('authenticated', 'public.challenge_metric(uuid, uuid, text)', 'execute')
+          and not has_function_privilege('authenticated', 'public.challenge_free_value(uuid, uuid)', 'execute')
           and not has_function_privilege('authenticated', 'public.challenge_value(uuid)', 'execute')
           and not has_function_privilege('authenticated', 'public.challenge_open(uuid)', 'execute')
           and not has_function_privilege('authenticated', 'public.challenge_player_rows()', 'execute')
@@ -201,6 +201,33 @@ select results_eq($$select player_id, played, wins, draws, losses, net from publ
   $$values ('b9000000-0000-0000-0000-000000000001'::uuid, 1, 1, 0, 0, 5::numeric), ('b9000000-0000-0000-0000-000000000003'::uuid, 1, 0, 1, 0, 0::numeric)$$,
   'clasificación de retos');
 
+-- Plazo corto de duelos con informe (voting_closes_at + 3 días). M3: p1 1 gol con informe; p2 sin informe.
+reset role;
+insert into public.match_reports (match_id, player_id, goals) values ('c9000000-0000-0000-0000-000000000003', 'b9000000-0000-0000-0000-000000000002', 0);
+select is((select state from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000005'), 'pending_result',
+  'con informes pero antes del plazo: pendiente');
+update public.matches set voting_closes_at = now() - interval '4 days' where id = 'c9000000-0000-0000-0000-000000000003';
+select results_eq($$select state, winner_id from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000005'$$,
+  $$values ('win', 'b9000000-0000-0000-0000-000000000001'::uuid)$$, 'pasado el plazo: se resuelve con los informes');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select throws_ok($$select public.set_match_report('c9000000-0000-0000-0000-000000000003', 1, 0, false)$$,
+  'El plazo de los retos de este partido ha terminado: los informes ya no se pueden cambiar. Pide a un administrador que lo corrija.',
+  'tras el plazo un jugador no cambia su informe');
+reset role;
+update public.players set is_admin = true where id = 'b9000000-0000-0000-0000-000000000009';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000009","role":"authenticated"}', true);
+select lives_ok($$select public.set_match_report('c9000000-0000-0000-0000-000000000003', 0, 0, false, 'b9000000-0000-0000-0000-000000000001')$$,
+  'el admin edita tras el plazo');
+reset role;
+select is((select state from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000005'), 'draw',
+  'la edición del admin recalcula el reto');
+delete from public.match_reports where match_id = 'c9000000-0000-0000-0000-000000000003' and player_id = 'b9000000-0000-0000-0000-000000000002';
+select is((select state from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000005'), 'void',
+  'sin informe pasado el plazo: void');
+update public.players set is_admin = false where id = 'b9000000-0000-0000-0000-000000000009';
+
 -- Cierre de informes (temporada acabada + 14 días): el duelo sin informe pasa a void.
 reset role;
 update public.matches set cancelled = true where not finished and not cancelled
@@ -243,7 +270,60 @@ select throws_ok($$select public.challenge_respond('d9000000-0000-0000-0000-0000
   'Alguno de los dos no tiene valor de mercado suficiente para ese importe.', 'aceptar: importe mayor que el valor');
 select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000011', 'killers', 5)$$,
   'con importe <= valor sí se puede');
+select ok(not (public.match_challenges('c9000000-0000-0000-0000-000000000005')->>'can_challenge')::boolean,
+  'con una solicitud pendiente enviada no puede retar');
 reset role;
+select set_config('t.cid', (select id::text from public.challenges where match_id = 'c9000000-0000-0000-0000-000000000005'
+                             and sender_id = 'b9000000-0000-0000-0000-000000000010' and status = 'pending'), true);
+set local role authenticated;
+select lives_ok($$select public.challenge_withdraw(current_setting('t.cid')::uuid)$$, 'retira la primera');
+select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000011', 'killers', 1)$$,
+  'segunda solicitud a la misma pareja');
+reset role;
+update public.challenges set status = 'withdrawn' where match_id = 'c9000000-0000-0000-0000-000000000005' and status = 'pending';
+set local role authenticated;
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000011', 'killers', 1)$$,
+  'Ya has enviado dos solicitudes a ese jugador en este partido.', 'máximo dos solicitudes por pareja y partido');
+
+-- Simetría: p12 vale 10 € (30 partidos sin venir). Un reto de 10 € aceptado sin resolver bloquea otro en otro partido.
+reset role;
+insert into auth.users (id, email) values ('a9000000-0000-0000-0000-000000000012', 'rt12@rajitapp.vercel.app');
+insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed, created_at)
+values ('b9000000-0000-0000-0000-000000000012', 'a9000000-0000-0000-0000-000000000012', 'rt12', '@rt12', '{MC}', 'x/a.png', true,
+        (current_date - 127)::timestamptz);
+insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at) values
+  ('c9000000-0000-0000-0000-000000000006', current_date + 4, '20:00', 'Otro', true, false, 0, 0, now() + interval '6 days'),
+  ('c9000000-0000-0000-0000-000000000007', current_date + 5, null, 'Sin hora', true, false, 0, 0, now() + interval '7 days');
+insert into public.match_signups (match_id, player_id, status, signup_role)
+select m::uuid, ('b9000000-0000-0000-0000-0000000000' || n)::uuid, 'approved', 'player'
+  from unnest(array['c9000000-0000-0000-0000-000000000006', 'c9000000-0000-0000-0000-000000000007']) m, generate_series(11, 12) n;
+insert into public.match_signups (match_id, player_id, status, signup_role)
+values ('c9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000012', 'approved', 'player');
+select is(public.challenge_value('b9000000-0000-0000-0000-000000000012'), 10::numeric, 'p12 vale 10 €');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000012","role":"authenticated"}', true);
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000007', 'b9000000-0000-0000-0000-000000000011', 'paquetes', 1)$$,
+  'El partido aún no tiene hora de inicio.', 'sin hora de inicio: mensaje propio');
+select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000011', 'paquetes', 10)$$,
+  'primer reto de 10 €');
+reset role;
+select set_config('t.cid', (select id::text from public.challenges where match_id = 'c9000000-0000-0000-0000-000000000005'
+                             and sender_id = 'b9000000-0000-0000-0000-000000000012'), true);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000011","role":"authenticated"}', true);
+select lives_ok($$select public.challenge_respond(current_setting('t.cid')::uuid, true)$$, 'p11 acepta el primero');
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000012","role":"authenticated"}', true);
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000006', 'b9000000-0000-0000-0000-000000000011', 'paquetes', 10)$$,
+  'Alguno de los dos no tiene valor de mercado suficiente para ese importe.', 'segundo reto de 10 € con el primero sin resolver: falla');
+reset role;
+update public.matches set cancelled = true where id = 'c9000000-0000-0000-0000-000000000005';
+set local role authenticated;
+select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000006', 'b9000000-0000-0000-0000-000000000011', 'paquetes', 10)$$,
+  'resuelto (void) el primero, vuelve a ser posible');
+reset role;
+-- 0088: la convocatoria de un cancelado no cambia (confirm_attendance, admin_add_signup, apply_whatsapp_roster, review_signup).
+select throws_ok($$update public.match_signups set status = 'rejected' where match_id = 'c9000000-0000-0000-0000-000000000005'$$,
+  'El partido está cancelado: no admite cambios en la convocatoria.', 'convocatoria de un cancelado congelada');
 
 select * from finish();
 rollback;

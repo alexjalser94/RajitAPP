@@ -55,6 +55,7 @@ test.describe.configure({ mode: "serial" });
 test("a) el admin cancela el partido y ve el estado", async ({ page }) => {
   await login(page, USERS.admin);
   await page.goto(`/admin/partidos/${M1}`);
+  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Cancelar partido" }).click();
   await expect(page.getByText("Partido cancelado.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Reabrir partido cancelado" })).toBeVisible();
@@ -100,6 +101,7 @@ test("d) el admin reabre y el miembro vuelve a poder inscribirse", async ({ page
 test("e) cancelar con recibos muestra el error de la RPC", async ({ page }) => {
   await login(page, USERS.admin);
   await page.goto(`/admin/partidos/${M2}`);
+  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Cancelar partido" }).click();
   await expect(page.getByText("No se puede cancelar un partido terminado o con votos emitidos.")).toBeVisible();
   await page.screenshot({ path: "test-results/e-con-recibos.png", fullPage: true });

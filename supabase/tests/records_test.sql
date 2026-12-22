@@ -111,6 +111,8 @@ select is((pg_temp.rec('mercado_min')->>'dir'), 'min', 'valor mínimo: dir min')
 select is(pg_temp.rec('retos_ganados'), null::jsonb, 'sin retos no hay récord de retos');
 
 -- Retos: p2 gana a p1 un reto de killers en M4 (+5 / -5 en el mercado)
+-- 0090: los duelos con informe se resuelven pasado su plazo corto (voting_closes_at + 3 días).
+update public.matches set voting_closes_at = now() - interval '4 days' where id = 'c9200000-0000-0000-0000-000000000004';
 insert into public.challenges (match_id, sender_id, receiver_id, modality, stake, status)
 values ('c9200000-0000-0000-0000-000000000004', 'b9200000-0000-0000-0000-000000000001', 'b9200000-0000-0000-0000-000000000002', 'killers', 5, 'accepted');
 delete from rb;

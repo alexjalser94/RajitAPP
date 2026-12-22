@@ -9,6 +9,11 @@ import { teamCrest } from "@/lib/team-crests";
 
 export type ActionState = { error?: string; ok?: string } | null;
 
+// Botón de envío que pide confirmación nativa antes de lanzar la acción.
+export function ConfirmButton({ message, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { message: string }) {
+  return <button {...props} onClick={(e) => { if (!confirm(message)) e.preventDefault(); }} />;
+}
+
 export function ActionForm({
   action,
   children,
