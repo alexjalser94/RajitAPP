@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(67);
+select plan(76);
 
 -- 0090: retos entre jugadores. p1..p5 convocados (player), p6 DT, p8 espectador, p9 sin inscripción.
 insert into auth.users (id, email)
@@ -224,9 +224,49 @@ reset role;
 select is((select state from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000005'), 'draw',
   'la edición del admin recalcula el reto');
 delete from public.match_reports where match_id = 'c9000000-0000-0000-0000-000000000003' and player_id = 'b9000000-0000-0000-0000-000000000002';
+select results_eq($$select state, winner_id, metric_a, metric_b from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000005'$$,
+  $$values ('win', 'b9000000-0000-0000-0000-000000000001'::uuid, 0::numeric, null::numeric)$$,
+  'falta un solo informe pasado el plazo: gana quien lo entregó');
+select results_eq($$select player_id, delta from public.market_extras(null) where match_id = 'c9000000-0000-0000-0000-000000000003' order by delta$$,
+  $$values ('b9000000-0000-0000-0000-000000000002'::uuid, -3::numeric), ('b9000000-0000-0000-0000-000000000001'::uuid, 3::numeric)$$,
+  'un solo informe: market_extras mueve el importe');
+delete from public.match_reports where match_id = 'c9000000-0000-0000-0000-000000000003' and player_id = 'b9000000-0000-0000-0000-000000000001';
 select is((select state from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000005'), 'void',
-  'sin informe pasado el plazo: void');
+  'faltan los dos informes pasado el plazo: void');
 update public.players set is_admin = false where id = 'b9000000-0000-0000-0000-000000000009';
+
+-- Bloqueo acotado (M2, plazo vencido): sin el millonarios (d4), el killers d2 (p3-p4) solo bloquea a sus retadores.
+update public.challenges set status = 'cancelled' where id = 'd9000000-0000-0000-0000-000000000004';
+update public.matches set goals_for = 10 where id = 'c9000000-0000-0000-0000-000000000002';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000005","role":"authenticated"}', true);
+select lives_ok($$select public.set_match_report('c9000000-0000-0000-0000-000000000002', 0, 0, false)$$,
+  'killers: un tercero ajeno entrega su informe tras el plazo');
+select is(public.report_edit_open('c9000000-0000-0000-0000-000000000002'), true, 'report_edit_open: tercero ajeno abierto');
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select throws_ok($$select public.set_match_report('c9000000-0000-0000-0000-000000000002', 2, 0, false)$$,
+  'El plazo de los retos de este partido ha terminado: los informes ya no se pueden cambiar. Pide a un administrador que lo corrija.',
+  'killers: el retador no cambia su informe tras el plazo');
+select is(public.report_edit_open('c9000000-0000-0000-0000-000000000002'), false, 'report_edit_open: retador bloqueado');
+reset role;
+update public.challenges set modality = 'camareros' where id = 'd9000000-0000-0000-0000-000000000002';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000005","role":"authenticated"}', true);
+select throws_ok($$select public.set_match_report('c9000000-0000-0000-0000-000000000002', 0, 0, false)$$,
+  'El plazo de los retos de este partido ha terminado: los informes ya no se pueden cambiar. Pide a un administrador que lo corrija.',
+  'camareros: bloquea los informes de todo el partido');
+reset role;
+update public.challenges set modality = 'killers' where id = 'd9000000-0000-0000-0000-000000000002';
+update public.challenges set status = 'accepted' where id = 'd9000000-0000-0000-0000-000000000004';
+update public.matches set goals_for = 4 where id = 'c9000000-0000-0000-0000-000000000002';
+-- Duelo void (M4, p4 < k) pasado el plazo: no bloquea.
+update public.matches set voting_closes_at = now() - interval '4 days' where id = 'c9000000-0000-0000-0000-000000000004';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select lives_ok($$select public.set_match_report('c9000000-0000-0000-0000-000000000004', 2, 0, false)$$,
+  'duelo void: el retador edita tras el plazo');
+select is(public.report_edit_open('c9000000-0000-0000-0000-000000000004'), true, 'report_edit_open: duelo void abierto');
+reset role;
 
 -- Cierre de informes (temporada acabada + 14 días): el duelo sin informe pasa a void.
 reset role;

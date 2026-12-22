@@ -486,12 +486,9 @@ begin
   if not public.is_admin() and public.report_edit_closed(p_match) then
     raise exception 'La temporada ha terminado: ya no se pueden editar los informes. Pide a un administrador que lo corrija.';
   end if;
-  -- Retos (0090): pasado el plazo de los duelos con informe, ningún no admin cambia informes de ese partido.
-  if not public.is_admin() and exists (
-       select 1 from public.challenges c join public.matches m on m.id = c.match_id
-        where c.match_id = p_match and c.status = 'accepted'
-          and c.modality in ('killers', 'camareros', 'millonarios', 'protagonistas', 'lenadores')
-          and now() >= m.voting_closes_at + public.challenge_report_grace()) then
+  -- Retos (0090): pasado el plazo de un duelo con informe vivo, el no admin no cambia los informes que afectan
+  -- a su métrica (challenge_report_locked). Límite conocido: un admin retador puede editar su propio informe.
+  if not public.is_admin() and public.challenge_report_locked(p_match, v_target) then
     raise exception 'El plazo de los retos de este partido ha terminado: los informes ya no se pueden cambiar. Pide a un administrador que lo corrija.';
   end if;
   select a.role, a.goalkeeper into v_role, v_gk from public.attendance a

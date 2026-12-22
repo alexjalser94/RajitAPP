@@ -11,12 +11,16 @@
 --   pending_result hasta terminado + votación cerrada; void si cancelado, alguno no jugó, sin results_visible o
 --   sin fila en stat_rows (k). Duelos con informe (killers, camareros, millonarios, protagonistas, lenadores):
 --   plazo corto propio = voting_closes_at + challenge_report_grace() (3 días); antes, pending_result; después se
---   resuelven con los informes tal como estén y, si falta alguno, void. Invariante: pasado el plazo, con un duelo
---   de informe aceptado en el partido, set_match_report (0088) rechaza a los no admin cualquier informe de ese
---   partido (no solo el propio: asistencias y millonarios dependen de informes ajenos); el admin edita y recalcula.
+--   resuelven con los informes tal como estén: si falta el de UNO solo, gana el que lo entregó; si faltan los dos,
+--   void. Pasado el plazo, con el duelo vivo (challenge_report_locked), set_match_report (0088) y report_edit_open
+--   rechazan a los no admin solo lo que afecta a la métrica: killers/lenadores los informes de los dos retadores;
+--   camareros/protagonistas/millonarios todo el partido (dependen de informes ajenos). El admin edita y recalcula.
 -- * Simetría: al enviar y al aceptar, valor - importes de sus retos aceptados pending_result en OTROS partidos
---   >= importe (challenge_free_value). Límite aceptado: dentro del mismo partido el suelo 0 de market_ledger se
---   aplica a deportivo + reto, así que un perdedor que acaba en 0 puede pagar menos que el importe.
+--   >= importe (challenge_free_value). Límite aceptado: pérdidas deportivas posteriores a la aceptación, en el mismo
+--   o en otro partido, con valor cerca de 0 €: el suelo 0 de market_ledger hace que el perdedor pague menos.
+-- * Límites conocidos: un admin que participa en un reto puede editar su propio informe; el trigger de convocatorias
+--   lee matches sin bloqueo; borrar un jugador borra sus retos en cascada; las métricas de informe son declaradas
+--   por el propio jugador.
 -- * Límites: una solicitud pendiente enviada por partido y máx. 2 solicitudes por pareja (emisor -> receptor) y
 --   partido, contando retiradas.
 -- * market_extras (misma firma que 0089): +stake al ganador y -stake al perdedor (source 'challenge').
@@ -98,11 +102,12 @@ language sql stable security definer set search_path = '' as $$
     select c.*,
            exists (select 1 from public.attendance a where a.match_id = c.match_id and a.player_id = c.sender_id and a.role = 'played') pa,
            exists (select 1 from public.attendance a where a.match_id = c.match_id and a.player_id = c.receiver_id and a.role = 'played') pb,
-           v.ks, v.ma, v.mb
+           v.ks, v.ma, v.mb, v.ra, v.rb
       from c
       -- k por retador: sin fila en stat_rows de AMBOS (>= k valoraciones) el reto es nulo en toda modalidad.
       cross join lateral (
-        select count(s.target_id) = 2 ks, max(w.met) filter (where w.i = 1) ma, max(w.met) filter (where w.i = 2) mb
+        select count(s.target_id) = 2 ks, max(w.met) filter (where w.i = 1) ma, max(w.met) filter (where w.i = 2) mb,
+               bool_or(r.player_id is not null) filter (where w.i = 1) ra, bool_or(r.player_id is not null) filter (where w.i = 2) rb
           from (values (1, c.sender_id), (2, c.receiver_id)) w0(i, pid)
           left join sr s on s.match_id = c.match_id and s.target_id = w0.pid
           left join rp r on r.match_id = c.match_id and r.player_id = w0.pid
@@ -122,7 +127,10 @@ language sql stable security definer set search_path = '' as $$
   )
   select x.id, x.match_id, x.sender_id, x.receiver_id, x.modality, x.stake, st.state,
          case when st.state = 'win' then
-           case when (x.ma > x.mb) = (x.modality in ('conos', 'lenadores', 'desgraciados')) then x.receiver_id
+           -- Pasado el plazo con un solo informe entregado: gana quien lo entregó.
+           case when x.rep and x.ra and not x.rb then x.sender_id
+                when x.rep and x.rb and not x.ra then x.receiver_id
+                when (x.ma > x.mb) = (x.modality in ('conos', 'lenadores', 'desgraciados')) then x.receiver_id
                 else x.sender_id end end,
          case when st.state in ('win', 'draw') then x.ma end,
          case when st.state in ('win', 'draw') then x.mb end
@@ -133,6 +141,7 @@ language sql stable security definer set search_path = '' as $$
         when not x.closed then 'pending_result'
         when not x.vis or not x.ks then 'void'
         when x.rep and not x.due then 'pending_result'
+        when x.rep and x.ra <> x.rb then 'win'
         when x.ma is null or x.mb is null then 'void'
         when x.ma = x.mb then 'draw'
         else 'win' end state) st
@@ -149,6 +158,32 @@ language sql stable security definer set search_path = '' as $$
                         and r.challenge_id = c.id and r.state = 'pending_result'), 0)
 $$;
 revoke execute on function public.challenge_free_value(uuid, uuid) from public, anon, authenticated;
+
+-- Bloqueo de informes tras el plazo: solo con un duelo de informe aceptado aún vivo (partido terminado, no
+-- cancelado, results_visible, ambos retadores played y con fila k en stat_rows) y solo lo que afecta a la métrica:
+-- killers/lenadores solo los informes de sus dos retadores; camareros/protagonistas/millonarios todo el partido.
+create function public.challenge_report_locked(p_match uuid, p_player uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.challenges c join public.matches m on m.id = c.match_id
+     where c.match_id = p_match and c.status = 'accepted'
+       and c.modality in ('killers', 'camareros', 'millonarios', 'protagonistas', 'lenadores')
+       and (c.modality not in ('killers', 'lenadores') or p_player in (c.sender_id, c.receiver_id))
+       and m.finished and not m.cancelled and now() >= m.voting_closes_at + public.challenge_report_grace()
+       and public.results_visible(m.id)
+       and (select count(*) from public.attendance a where a.match_id = p_match and a.role = 'played'
+             and a.player_id in (c.sender_id, c.receiver_id)) = 2
+       and (select count(*) from public.stat_rows() s where s.match_id = p_match
+             and s.target_id in (c.sender_id, c.receiver_id)) = 2)
+$$;
+revoke execute on function public.challenge_report_locked(uuid, uuid) from public, anon, authenticated;
+
+-- report_edit_open (misma firma y grants que 0046): false también si el plazo de un reto bloquea mi informe.
+create or replace function public.report_edit_open(p_match uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.is_admin()
+      or (not public.report_edit_closed(p_match) and not public.challenge_report_locked(p_match, public.me()))
+$$;
 
 -- Una fila por retador y reto aceptado, desde su punto de vista.
 create function public.challenge_player_rows()

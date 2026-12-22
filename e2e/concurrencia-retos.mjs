@@ -7,6 +7,8 @@ import { spawn } from 'node:child_process';
 const N = Number(process.env.ITER ?? 25);
 const CONTAINER = process.env.DB_CONTAINER ?? 'supabase_db_RajitAPP';
 const MATCH = 'e2e00000-0000-0000-0000-0000000000aa';
+const MATCH2 = 'e2e00000-0000-0000-0000-0000000000ab';
+const NOBODY = '00000000-0000-0000-0000-000000000000';
 const P = { A: 1, B: 2, C: 3, D: 4, ADM: 5 };
 const pid = (n) => `e2e00000-0000-0000-0000-00000000010${n}`;
 const uid = (n) => `e2e00000-0000-0000-0000-00000000000${n}`;
@@ -16,6 +18,7 @@ const OK_ERRORS = [
   'Ya tienes un reto aceptado en este partido.', 'Ese jugador ya tiene un reto aceptado en este partido.',
   'Ya tienes una solicitud de reto pendiente en este partido.', 'El partido está cancelado.',
   'Los retos se cierran al empezar el partido.',
+  'Alguno de los dos no tiene valor de mercado suficiente para ese importe.',
 ];
 
 function psql(sql) {
@@ -85,29 +88,41 @@ const send = (to, mod = 'paquetes') => `select public.challenge_send('${MATCH}',
 const respond = (id) => `select public.challenge_respond('${id}', true)`;
 
 async function reset() {
-  await q(`delete from public.challenges where match_id = '${MATCH}'; update public.matches set cancelled = false where id = '${MATCH}';`);
+  await q(`delete from public.challenges where match_id in ('${MATCH}', '${MATCH2}');
+           update public.matches set cancelled = false where id in ('${MATCH}', '${MATCH2}');`);
 }
-async function pending(from, to) {
+async function pending(from, to, match = MATCH, stake = 1) {
   return q(`insert into public.challenges (match_id, sender_id, receiver_id, modality, stake)
-            values ('${MATCH}', '${pid(from)}', '${pid(to)}', 'paquetes', 1) returning id`);
+            values ('${match}', '${pid(from)}', '${pid(to)}', 'paquetes', ${stake}) returning id`);
 }
 
 async function cleanup() {
-  await q(`delete from public.matches where id = '${MATCH}';
-           delete from public.players where username like 'e2e\\_%';
-           delete from auth.users where email like 'e2e\\_%';`);
+  // Solo lo propio (prefijo e2e_c): no pisa los datos de otros specs.
+  await q(`delete from public.matches where opponent like 'e2e\\_c%';
+           delete from public.players where username like 'e2e\\_c%';
+           delete from auth.users where email like 'e2e\\_c%';`);
 }
 
 async function seed() {
   await cleanup();
   const ids = Object.values(P);
-  await q(`insert into auth.users (id, email) values ${ids.map((n) => `('${uid(n)}', 'e2e_${n}@rajitapp.vercel.app')`).join(', ')};
-    insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed, is_admin) values
-    ${ids.map((n) => `('${pid(n)}', '${uid(n)}', 'e2e_${n}', '@e2e_${n}', '{MC}', 'x/a.png', true, ${n === P.ADM})`).join(', ')};
-    insert into public.matches (id, played_on, kickoff, opponent, published, finished, voting_closes_at)
-    values ('${MATCH}', current_date + 3, '20:00', 'e2e_rival', true, false, now() + interval '10 days');
+  await q(`insert into auth.users (id, email) values ${ids.map((n) => `('${uid(n)}', 'e2e_c${n}@rajitapp.vercel.app')`).join(', ')};
+    insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed, is_admin, created_at) values
+    ${ids.map((n) => `('${pid(n)}', '${uid(n)}', 'e2e_c${n}', '@e2e_c${n}', '{MC}', 'x/a.png', true, ${n === P.ADM}, now() - interval '400 days')`).join(', ')};
+    insert into public.matches (id, played_on, kickoff, opponent, published, finished, voting_closes_at) values
+      ('${MATCH}', current_date + 3, '20:00', 'e2e_c_rival', true, false, now() + interval '10 days'),
+      ('${MATCH2}', current_date + 4, '20:00', 'e2e_c_rival2', true, false, now() + interval '11 days');
     insert into public.match_signups (match_id, player_id, status, signup_role)
-    select '${MATCH}', p, 'approved', 'player' from unnest(array['${pid(1)}', '${pid(2)}', '${pid(3)}', '${pid(4)}']::uuid[]) p;`);
+    select m, p, 'approved', 'player' from unnest(array['${MATCH}', '${MATCH2}']::uuid[]) m,
+           unnest(array['${pid(1)}', '${pid(2)}', '${pid(3)}', '${pid(4)}']::uuid[]) p;
+    -- A falta a 28 partidos terminados con alineación (-3 € cada uno): vale 16 €, solo cabe un reto de 10 €.
+    insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
+    select ('e2e00000-0000-0000-0000-000000000' || (200 + n))::uuid, current_date - 100 - n, '20:00', 'e2e_c_lastre' || n, true, true, 0, 0, now() - interval '50 days'
+      from generate_series(1, 28) n;
+    insert into public.attendance (match_id, player_id, role)
+    select m.id, '${pid(P.ADM)}', 'played' from public.matches m where m.opponent like 'e2e\\_c\\_lastre%';`);
+  const v = await q(`select public.challenge_value('${pid(P.A)}')`);
+  if (!(Number(v) >= 10 && Number(v) < 20)) throw new Error(`seed: valor de A inesperado (${v})`);
 }
 
 const scenarios = {
@@ -140,6 +155,14 @@ const scenarios = {
     const bad = await q(`select count(*) from public.challenges c join public.matches m on m.id = c.match_id
                           where c.match_id = '${MATCH}' and not m.cancelled`);
     if (bad !== '0') fail('c: el partido no quedó cancelado');
+  },
+  // (d) A acepta a la vez dos retos de 10 € en partidos distintos con valor para uno solo: valor libre >= 0.
+  async cruzadoPartidos() {
+    await reset();
+    const b = await pending(P.B, P.A, MATCH, 10), c = await pending(P.C, P.A, MATCH2, 10);
+    classify(await race([[P.A, respond(b)], [P.A, respond(c)]]), 'd');
+    const free = await q(`select public.challenge_free_value('${pid(P.A)}', '${NOBODY}')`);
+    if (Number(free) < 0) fail(`d: valor libre de A negativo (${free})`);
   },
 };
 

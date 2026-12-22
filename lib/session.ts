@@ -99,7 +99,6 @@ export const BUSY_MESSAGE = "Hay mucha gente votando a la vez. Inténtalo de nue
 export function rpcErrorMessage(msg: string) {
   if (msg.includes("alineación cerrada")) return "La alineación está cerrada: ya hay votos.";
   if (msg.includes("ya estás en la alineación")) return "Ya estás en la alineación de este partido.";
-  if (msg.includes("no disponible para inscripcion")) return "Este partido ya no admite inscripciones.";
   if (msg.includes("inscripción no")) return "La inscripción no está en el estado esperado.";
   if (msg.includes("aún no se ha jugado")) return "El partido aún no se ha jugado.";
   if (msg.includes("sin permiso")) return "No tienes permiso.";

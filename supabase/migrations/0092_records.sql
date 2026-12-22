@@ -2,7 +2,8 @@
 -- * Fuentes: perf_rows()/form_series() (0091: k >= 3 y votación cerrada), match_reports, attendance, matches (publicados,
 --   terminados y no cancelados), market_ledger/market_moves/market_moves_sport (0089) y challenge_ranking (0090).
 --   Jamás lee ratings/award_votes/month_votes; sin autor ni nº de recibos. Sin disciplina ni portero (registro no fiable
---   todavía), sin % de votos ni recuentos de votos.
+--   todavía), sin % de votos ni recuentos de votos. Dueños: solo jugadores activos y no pendientes. Cada fuente cara
+--   (market_ledger, market_moves, market_moves_sport, form_series, challenge_ranking) se materializa una vez.
 -- * Reglas: empate = copropiedad (todos los que alcanzan la marca); igualar no bate (times_broken solo cuenta mejoras
 --   estrictas después de la primera marca); sin marca si todos están a 0; la ausencia ni suma ni corta rachas (solo
 --   cuentan partidos con dato: jugados; goles/asistencias solo con informe, no registrado != 0).
@@ -29,8 +30,16 @@ begin
     select m.id match_id, m.played_on, m.jornada::int jornada, m.goals_for, m.goals_against,
            row_number() over (order by m.played_on, m.jornada nulls last, m.id)::int mo
       from public.matches m where m.published and m.finished and not m.cancelled
+  ), ok as materialized (
+    -- Dueños válidos: jugadores activos y no pendientes.
+    select p.id from public.players p where p.active and not p.pending
+  ), led as materialized (select * from public.market_ledger(null)
+  ), mv as materialized (select * from public.market_moves(null)
+  ), mvs as materialized (select * from public.market_moves_sport(null)
+  ), fs as materialized (select * from public.form_series()
+  ), cr as materialized (select * from public.challenge_ranking()
   ), pr as materialized (
-    select x.* from public.perf_rows() x join ms on ms.match_id = x.match_id
+    select x.* from fs x join ms on ms.match_id = x.match_id  -- form_series trae las columnas de perf_rows
   ), pl as materialized (
     select a.player_id, ms.match_id, ms.mo, ms.goals_for gf, ms.goals_against ga, r.goals, r.assists
       from public.attendance a
@@ -66,15 +75,16 @@ begin
     union all select 'derrota_max', 1, null, match_id, (goals_against - goals_for)::numeric from ms where goals_against > goals_for
     union all select 'goles_favor', 1, null, match_id, goals_for::numeric from ms where goals_for > 0
     union all select 'goles_contra', 1, null, match_id, goals_against::numeric from ms where goals_against > 0
-    union all select 'mercado_max', 1, player_id, match_id, value_after from public.market_ledger(null)
-    union all select 'mercado_min', -1, player_id, match_id, value_after from public.market_ledger(null)
-    union all select 'mercado_subida', 1, player_id, match_id, delta from public.market_moves(null) where delta > 0
-    union all select 'mercado_caida', -1, player_id, match_id, delta from public.market_moves(null) where delta < 0
-    union all select 'mercado_subida_sport', 1, player_id, match_id, delta from public.market_moves_sport(null) where delta > 0
-    union all select 'mercado_caida_sport', -1, player_id, match_id, delta from public.market_moves_sport(null) where delta < 0
-    union all select 'forma_max', 1, player_id, match_id, f from public.form_series() where f is not null
+    union all select 'mercado_max', 1, player_id, match_id, value_after from led
+    union all select 'mercado_min', -1, player_id, match_id, value_after from led
+    union all select 'mercado_subida', 1, player_id, match_id, delta from mv where delta > 0
+    union all select 'mercado_caida', -1, player_id, match_id, delta from mv where delta < 0
+    union all select 'mercado_subida_sport', 1, player_id, match_id, delta from mvs where delta > 0
+    union all select 'mercado_caida_sport', -1, player_id, match_id, delta from mvs where delta < 0
+    union all select 'forma_max', 1, player_id, match_id, f from fs where f is not null
   ), e as (
     select ev.*, ms.mo, ms.played_on, ms.jornada, ev.v * ev.dir sv from ev join ms using (match_id)
+     where ev.player_id is null or ev.player_id in (select id from ok)
   ), bm as (
     select k, mo, max(sv) b from e group by k, mo
   ), pv as (
@@ -95,10 +105,10 @@ begin
     union all select 'mvp_total', player_id, count(*) filter (where mvp)::numeric from pr group by player_id
     union all select 'dandy_total', player_id, count(*) filter (where dandy)::numeric from pr group by player_id
     union all select 'nvp_total', player_id, count(*) filter (where vaya)::numeric from pr group by player_id
-    union all select 'retos_ganados', player_id, wins::numeric from public.challenge_ranking()
-    union all select 'retos_balance', player_id, net from public.challenge_ranking()
+    union all select 'retos_ganados', player_id, wins::numeric from cr
+    union all select 'retos_balance', player_id, net from cr
   ), accb as (
-    select k, max(v) b from acc where v > 0 group by k
+    select k, max(v) b from acc where v > 0 and player_id in (select id from ok) group by k
   )
   select coalesce(jsonb_agg(j order by j->>'key'), '[]'::jsonb) into v_res from (
     select jsonb_build_object('key', best.k, 'dir', case when best.dir = 1 then 'max' else 'min' end,
@@ -110,7 +120,7 @@ begin
     union all
     select jsonb_build_object('key', accb.k, 'dir', 'max', 'value', accb.b, 'times_broken', null,
              'holders', (select jsonb_agg(jsonb_build_object('player_id', a.player_id) order by a.player_id)
-                           from acc a where a.k = accb.k and a.v = accb.b))
+                           from acc a where a.k = accb.k and a.v = accb.b and a.player_id in (select id from ok)))
       from accb
   ) q(j);
   return v_res;

@@ -72,6 +72,9 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const attendance = (att ?? []) as unknown as Att[];
   const urls = await signAvatars(supabase, attendance.map((a) => a.players?.avatar_path));
   const mine = attendance.some((a) => a.player_id === player.id);
+  // Informe cerrado con partidos aún por terminar: lo cierra el plazo de un reto, no la temporada.
+  const seasonLeft = editOpen === false && !!(await supabase.from("matches").select("id", { count: "exact", head: true })
+    .eq("finished", false).eq("cancelled", false)).count;
   const status = votingStatus(m);
   const res = (results ?? []) as Result[];
   // Resumen en directo (0069): con >= 3 votos y habiendo votado, aunque la votación siga abierta.
@@ -132,7 +135,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
           <Link href={`/partidos/${id}/votar`} className="btn mt-3 w-full">Votar</Link>
         )}
         {ballot && <p className="mt-2 text-sm text-accent">Ya has votado ✓</p>}
-        {ballot && myRole === "played" && !myReport && reportOpen(m) && (
+        {ballot && myRole === "played" && !myReport && reportOpen(m) && editOpen !== false && (
           <Link href="#informe" className="btn mt-3 w-full">Rellena tu informe</Link>
         )}
         {votes && (
@@ -224,7 +227,9 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
           <h2 className="mb-1 font-semibold">Tu informe personal</h2>
           <p className="mb-3 text-sm text-muted">Rellena solo lo que hiciste en el partido.</p>
           {editOpen === false ? (
-            <p className="text-sm text-muted">Informe personal cerrado: la temporada ha terminado.</p>
+            <p className="text-sm text-muted">{seasonLeft
+              ? "El plazo de los retos de este partido ha terminado; pide a un administrador que corrija tu informe."
+              : "Informe personal cerrado: la temporada ha terminado."}</p>
           ) : (
           <ActionForm action={saveReport.bind(null, id)} className="flex flex-col gap-4">
             <ReportFields r={myReport} played={myRole === "played"} idPrefix="rep" mates={mates} given={given} counted={givenCounted}

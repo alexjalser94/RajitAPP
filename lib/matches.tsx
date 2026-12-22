@@ -184,7 +184,9 @@ export async function pendingReports(supabase: Db, me: string): Promise<Match[]>
     .eq("cancelled", false)
     .or(`finished.eq.true,voting_opens_at.lte.${new Date().toISOString()}`)
     .order("played_on");
-  return (data ?? []) as Match[];
+  // Fuera los que ya no admiten mi informe (temporada cerrada o plazo de un reto vencido).
+  const open = await Promise.all((data ?? []).map((m) => supabase.rpc("report_edit_open", { p_match: m.id })));
+  return ((data ?? []) as Match[]).filter((_, i) => open[i].data !== false);
 }
 
 export function Score({ m }: { m: Pick<Match, "goals_for" | "goals_against"> }) {
