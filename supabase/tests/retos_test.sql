@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(50);
 
 -- 0090: retos entre jugadores. p1..p5 convocados (player), p6 DT, p8 espectador, p9 sin inscripción.
 insert into auth.users (id, email)
@@ -209,6 +209,41 @@ update public.matches set played_on = played_on - 30 where id in ('c9000000-0000
                                                                   'c9000000-0000-0000-0000-000000000004');
 select is((select state from public.challenge_results(null) where challenge_id = 'd9000000-0000-0000-0000-000000000005'), 'void',
   'informe que falta al cerrar: void');
+
+-- Importe mayor que el valor: p10 pierde 3 € por cada partido sin venir (31 partidos terminados: 100 -> 7 €); p11 vale 100.
+insert into auth.users (id, email)
+select ('a9000000-0000-0000-0000-0000000000' || n)::uuid, 'rt' || n || '@rajitapp.vercel.app' from generate_series(10, 11) n;
+insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed, created_at)
+select ('b9000000-0000-0000-0000-0000000000' || n)::uuid, ('a9000000-0000-0000-0000-0000000000' || n)::uuid,
+       'rt' || n, '@rt' || n, '{MC}'::public.player_position[], 'x/a.png', true, now() - interval '400 days'
+  from generate_series(10, 11) n;
+insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
+select ('c9100000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, current_date - 100 - n, '20:00', 'Lastre ' || n, true, true, 0, 0, now() - interval '50 days'
+  from generate_series(1, 28) n;
+insert into public.attendance (match_id, player_id, role)
+select m.id, 'b9000000-0000-0000-0000-000000000009', 'played' from public.matches m where m.opponent like 'Lastre %';
+insert into public.attendance (match_id, player_id, role)
+select m.id, 'b9000000-0000-0000-0000-000000000011', 'played' from public.matches m where m.opponent like 'Lastre %';
+insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
+values ('c9000000-0000-0000-0000-000000000005', current_date + 3, '20:00', 'Importe', true, false, 0, 0, now() + interval '5 days');
+insert into public.match_signups (match_id, player_id, status, signup_role)
+select 'c9000000-0000-0000-0000-000000000005', ('b9000000-0000-0000-0000-0000000000' || n)::uuid, 'approved', 'player' from generate_series(10, 11) n;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000011","role":"authenticated"}', true);
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000010', 'killers', 10)$$,
+  'Alguno de los dos no tiene valor de mercado suficiente para ese importe.', 'enviar: importe mayor que el valor del rival');
+select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-000000000010","role":"authenticated"}', true);
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000011', 'killers', 10)$$,
+  'Alguno de los dos no tiene valor de mercado suficiente para ese importe.', 'enviar: importe mayor que el valor propio');
+reset role;
+insert into public.challenges (id, match_id, sender_id, receiver_id, modality, stake) values
+  ('d9000000-0000-0000-0000-000000000010', 'c9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000011', 'b9000000-0000-0000-0000-000000000010', 'paquetes', 10);
+set local role authenticated;
+select throws_ok($$select public.challenge_respond('d9000000-0000-0000-0000-000000000010', true)$$,
+  'Alguno de los dos no tiene valor de mercado suficiente para ese importe.', 'aceptar: importe mayor que el valor');
+select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000011', 'killers', 5)$$,
+  'con importe <= valor sí se puede');
+reset role;
 
 select * from finish();
 rollback;

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { requireMember } from "@/lib/session";
 import { lazyResultSync } from "@/lib/lazy-sync";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
+import type { MatchChallenges } from "@/lib/challenges";
 import { TeamCrest } from "../ui";
 import { MatchWeather } from "./match-weather";
 import { InstallButton } from "./install-button";
@@ -21,6 +22,11 @@ export default async function Home() {
   lazyResultSync(all);
   const today = todayMadrid();
   const next = all.find((m) => !m.finished && !m.cancelled && m.played_on >= today);
+  // Retos recibidos pendientes de los próximos partidos (0090): solo el remitente y el enlace.
+  const incoming = (await Promise.all(all.filter((m) => !m.finished && !m.cancelled && m.published && m.played_on >= today).map(async (m) => {
+    const { data: c } = await supabase.rpc("match_challenges", { p_match: m.id });
+    return ((c as MatchChallenges | null)?.pending ?? []).filter((x) => x.incoming && x.status === "pending").map((x) => ({ ...x, match: m }));
+  }))).flat();
   const last = [...all].reverse().find((m) => m.finished);
 
   return (
@@ -62,6 +68,12 @@ export default async function Home() {
           <Suspense fallback={null}><MatchWeather playedOn={next.played_on} kickoff={next.kickoff} /></Suspense>
         </Link>
       )}
+      {incoming.map((c) => (
+        <Link key={c.id} href={`/partidos/${c.match.id}#retos`} className="card block border-brand">
+          <p className="font-semibold">⚔️ {c.sender_name} te ha retado</p>
+          <p className="text-sm text-muted">vs {c.match.opponent} · acepta o rechaza antes de que empiece.</p>
+        </Link>
+      ))}
       {last ? (
         <Link href={`/partidos/${last.id}`} className="card block">
           <p className="text-sm text-muted">Último resultado · {fmtDate(last.played_on)}</p>

@@ -44,3 +44,36 @@ export async function saveReport(id: string, _: ActionState, form: FormData): Pr
   revalidatePath("/");
   return { ok: "Informe personal guardado." };
 }
+
+// Retos (0090): las tres acciones muestran el error de la RPC tal cual (en español).
+export async function challengeSend(id: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const receiver = form.get("receiver");
+  const modality = form.get("modality");
+  const stake = Number(form.get("stake"));
+  if (typeof receiver !== "string" || !receiver) return { error: "Elige a quién retar." };
+  if (typeof modality !== "string" || !modality) return { error: "Elige una modalidad." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("challenge_send", { p_match: id, p_receiver: receiver, p_modality: modality, p_stake: stake });
+  if (error) return { error: rpcErrorMessage(error.message) };
+  revalidatePath(`/partidos/${id}`);
+  revalidatePath("/");
+  return { ok: "Reto enviado." };
+}
+
+export async function challengeRespond(id: string, challengeId: string, accept: boolean): Promise<ActionState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("challenge_respond", { p_id: challengeId, p_accept: accept });
+  if (error) return { error: rpcErrorMessage(error.message) };
+  revalidatePath(`/partidos/${id}`);
+  revalidatePath("/");
+  return { ok: accept ? "Reto aceptado." : "Reto rechazado." };
+}
+
+export async function challengeWithdraw(id: string, challengeId: string): Promise<ActionState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("challenge_withdraw", { p_id: challengeId });
+  if (error) return { error: rpcErrorMessage(error.message) };
+  revalidatePath(`/partidos/${id}`);
+  revalidatePath("/");
+  return { ok: "Reto retirado." };
+}

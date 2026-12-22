@@ -10,6 +10,7 @@ import { saveReport, setMyAttendance, signupMatch } from "./actions";
 import { Convocatoria } from "./convocatoria";
 import { liveSignature } from "@/lib/live-signature";
 import { LiveRefresh } from "./live-refresh";
+import { Retos } from "./retos";
 import { RefreshAtOpening } from "./refresh-at-opening";
 import { ReportFields } from "./report-fields";
 import type { CommentItem, Reactions } from "@/lib/reactions";
@@ -181,6 +182,8 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
           </div>
         )}
       </section>
+
+      {m.published && <Retos supabase={supabase} matchId={id} cancelled={m.cancelled} />}
 
       <Convocatoria
         matchId={id}
