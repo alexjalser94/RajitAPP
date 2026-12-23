@@ -13,7 +13,16 @@ async function call(fn: string, args: Record<string, unknown>, ok: string): Prom
 }
 
 export async function certifySeason(season: number): Promise<ActionState> {
-  return call("certify_season", { p_season: season }, "Temporada certificada.");
+  const res = await call("certify_season", { p_season: season }, "Temporada certificada.");
+  if (res?.ok) {
+    // La liquidación de objetivos (0102) es perezosa desde my_goals(p_season): si ya hay otra temporada vigente,
+    // nadie volvería a pedir esta y quedaría sin liquidar. Idempotente; un fallo aquí no deshace la certificación.
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("my_goals", { p_season: season });
+    if (error) console.error("certifySeason: liquidación de objetivos", error.message);
+    revalidatePath("/jugadores", "layout");
+  }
+  return res;
 }
 
 export async function scheduleGala(season: number, _: ActionState, fd: FormData): Promise<ActionState> {
