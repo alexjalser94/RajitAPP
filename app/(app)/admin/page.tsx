@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { CopyLink } from "./copy-link";
 import { Suggestions } from "./suggestions";
@@ -54,6 +55,7 @@ export default async function AdminPage() {
             </div>
           ))}
         </dl>
+        <Link href="/admin/prensa" className="btn-ghost">📰 Moderar El Rajitas</Link>
       </header>
 
       {!!pend.length && (

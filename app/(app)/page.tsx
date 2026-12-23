@@ -6,6 +6,8 @@ import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingReports, pendingVotes,
 import type { MatchChallenges } from "@/lib/challenges";
 import { formLevel, trendLabel, type PlayerForm } from "@/lib/form";
 import { FormBadge } from "@/lib/form-ui";
+import { SECTION, headline, type MyInterview, type News } from "@/lib/press";
+import { modalityLabel } from "@/lib/challenges";
 import { TeamCrest } from "../ui";
 import { MatchWeather } from "./match-weather";
 import { InstallButton } from "./install-button";
@@ -15,12 +17,16 @@ import { ProfileTicker, ProfileTickerSkeleton } from "./profile-ticker";
 export default async function Home() {
   const { supabase, player } = await requireMember();
   // Sin filtro published: la RLS limita a miembros a lo publicado; el admin ve todo.
-  const [pending, reports, { data }, { data: pf }] = await Promise.all([
+  const [pending, reports, { data }, { data: pf }, { data: press }, { data: ivs }] = await Promise.all([
     pendingVotes(supabase, player.id),
     pendingReports(supabase, player.id),
     supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
     supabase.rpc("player_form", { p_player: player.id }),
+    supabase.rpc("press_feed", { p_limit: 3 }),
+    supabase.rpc("my_press_interviews"),
   ]);
+  const news = (press ?? []) as News[];
+  const interviews = ((ivs ?? []) as MyInterview[]).filter((i) => i.status === "pending");
   const myForm = ((pf ?? []) as PlayerForm[])[0] ?? null;
   const all = (data ?? []) as Match[];
   lazyResultSync(all);
@@ -82,6 +88,12 @@ export default async function Home() {
           <FormBadge f={myForm} />
         </Link>
       )}
+      {interviews.map((iv) => (
+        <Link key={iv.id} href="/prensa" className="card block border-brand" data-testid="entrevista-pendiente">
+          <p className="font-semibold">🎙️ La prensa quiere hablar contigo</p>
+          <p className="text-sm text-muted">Zona mixta · vs {iv.opponent} · responde o di «sin comentarios».</p>
+        </Link>
+      ))}
       {incoming.map((c) => (
         <Link key={c.id} href={`/partidos/${c.match.id}#retos`} className="card block border-brand">
           <p className="font-semibold">⚔️ {c.sender_name} te ha retado</p>
@@ -98,6 +110,17 @@ export default async function Home() {
         </Link>
       ) : (
         !next && <p className="card text-muted">Aún no hay partidos.</p>
+      )}
+      {news.length > 0 && (
+        <section className="card" data-testid="ultima-hora">
+          <p className="text-xs uppercase tracking-wide text-accent">Última hora · El Rajitas</p>
+          {news.map((n, i) => (
+            <Link key={n.id} href={`/prensa/${n.id}`} className={`block ${i === 0 ? "mt-1 font-serif text-lg font-extrabold" : "mt-2 text-sm"}`}>
+              {i > 0 && <span className="text-muted">{SECTION[n.kind]} · </span>}{headline(n, modalityLabel).title}
+            </Link>
+          ))}
+          <Link href="/prensa" className="mt-2 block text-sm text-muted">Ver todas las noticias →</Link>
+        </section>
       )}
       <InstallButton />
     </>

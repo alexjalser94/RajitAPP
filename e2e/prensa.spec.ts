@@ -1,0 +1,82 @@
+import { execFileSync } from "node:child_process";
+import { createClient } from "@supabase/supabase-js";
+import { expect, test, type Page } from "@playwright/test";
+
+// Requiere el stack local (docker) y la app con claves LOCALES. Datos e2e_p*, borrados al final.
+const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+const PASS = "e2e-Pass-12345";
+const U = (n: string) => `e2e_p${n}`;
+const MID = "e2e00000-0000-0000-0000-0000000000d1";
+
+const psql = (sql: string) =>
+  execFileSync("docker", ["exec", "-i", "supabase_db_RajitAPP", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-At", "-c", sql], { encoding: "utf8" });
+const pid = (n: string) => `(select id from public.players where username = '${U(n)}')`;
+
+async function login(page: Page, username: string) {
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.fill("#username", username);
+  await page.fill("#password", PASS);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  psql("update public.player_trophies set seen = true where player_id in (select id from public.players where username like 'e2e\\_%')");
+  await page.reload();
+}
+
+function cleanup() {
+  psql(`delete from public.matches where opponent like 'e2e\\_Prensa%';
+        delete from public.players where username like 'e2e\\_p%';
+        delete from auth.users where email like 'e2e\\_p%@rajitapp.vercel.app';`);
+}
+
+test.beforeAll(async () => {
+  expect(URL, "solo stack local").toMatch(/^http:\/\/(127\.0\.0\.1|localhost):54321/);
+  cleanup();
+  const sb = createClient(URL, SERVICE, { auth: { persistSession: false } });
+  for (const u of ["a", "b", "c", "d"].map(U)) {
+    const { data, error } = await sb.auth.admin.createUser({ email: `${u}@rajitapp.vercel.app`, password: PASS, email_confirm: true });
+    if (error) throw error;
+    psql(`insert into public.players (user_id, username, display_name, positions, avatar_path, profile_completed, created_at)
+          values ('${data.user.id}', '${u}', '@${u}', '{MC}', 'x/a.png', true, now() - interval '400 days')`);
+  }
+  // Partido cerrado con 4 recibos: cada uno valora a los otros dos; a es MVP por los votos de b y c.
+  psql(`insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
+        values ('${MID}', current_date - 1, '20:00', 'e2e_Prensa', true, true, 1, 9, now() - interval '1 minute');
+        insert into public.attendance (match_id, player_id, role) select '${MID}', id, 'played' from public.players where username like 'e2e\\_p%';
+        insert into public.ballots (match_id, voter_id) select '${MID}', id from public.players where username like 'e2e\\_p%';
+        insert into public.ratings (match_id, target_id, kind, score)
+          select '${MID}', t.id, 'player', case when t.username = '${U("a")}' then 9 else 5 end
+            from public.players v join public.players t on t.id <> v.id
+           where v.username like 'e2e\\_p%' and t.username like 'e2e\\_p%';
+        insert into public.award_votes (match_id, award, target_id) values
+          ('${MID}', 'mvp', ${pid("a")}), ('${MID}', 'mvp', ${pid("a")}), ('${MID}', 'mvp', ${pid("b")});`);
+});
+
+test.afterAll(cleanup);
+test.describe.configure({ mode: "serial" });
+
+test("portada, reacción y entrevista del MVP", async ({ page }) => {
+  await login(page, U("a"));
+  await page.goto("/");
+  await expect(page.getByTestId("ultima-hora")).toBeVisible();
+  await expect(page.getByTestId("entrevista-pendiente")).toBeVisible();
+  await page.goto("/prensa");
+  const card = page.getByTestId("noticia").filter({ hasText: "e2e_Prensa" });
+  await expect(card).toContainText(`@${U("a")}, MVP`);
+  await card.getByRole("button", { name: "Me parto" }).click();
+  await expect(card.getByRole("button", { name: "Me parto" })).toHaveAttribute("aria-pressed", "true");
+  const iv = page.getByTestId("entrevista");
+  await iv.getByLabel("Tu respuesta").fill("<b>Gracias</b> a la afición");
+  await iv.getByRole("button", { name: "Publicar declaración" }).click();
+  await expect(page.getByText("Declaración publicada.")).toBeVisible();
+
+  await card.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/prensa\/[0-9a-f-]{36}$/);
+  await expect(page.getByText("«<b>Gracias</b> a la afición»")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Me parto" })).toContainText("1");
+
+  await login(page, U("b"));
+  await page.goto("/prensa");
+  await expect(page.getByTestId("entrevista")).toHaveCount(0);
+});
