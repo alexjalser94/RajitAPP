@@ -23,7 +23,7 @@ export function NewsCard({ n, full = false }: { n: News; full?: boolean }) {
           {n.interviews.map((iv) => (
             <div key={iv.player_id} className="text-sm">
               <p className="text-muted">{iv.name}: {QUESTION[iv.question_key]}</p>
-              <p style={{ overflowWrap: "anywhere" }}>
+              <p className={iv.status === "pending" ? "text-muted" : undefined} style={{ overflowWrap: "anywhere" }}>
                 {iv.status === "answered" ? (iv.answer ? `«${iv.answer}»` : "Respuesta retirada por moderación.")
                   : iv.status === "pending" ? "Pendiente de respuesta." : iv.status === "declined" ? "Sin comentarios." : NO_COMMENT}
               </p>

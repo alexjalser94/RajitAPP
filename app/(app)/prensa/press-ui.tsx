@@ -26,7 +26,7 @@ export function NewsReactions({ id, reactions }: { id: string; reactions: Reacti
           const n = (reactions.counts?.[r.key] ?? 0) - (reactions.mine === r.key ? 1 : 0) + (mine === r.key ? 1 : 0);
           return (
             <button key={r.key} type="button" aria-label={r.label} aria-pressed={mine === r.key} disabled={pending} onClick={() => react(r.key)}
-              className={`inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-sm ${mine === r.key ? "bg-sunken ring-1 ring-line" : ""}`}>
+              className={`inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm ${mine === r.key ? "bg-sunken ring-1 ring-line" : ""}`}>
               {r.emoji}{n > 0 && <span className="font-semibold">{n}</span>}
             </button>
           );
