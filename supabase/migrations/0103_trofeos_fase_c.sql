@@ -44,6 +44,7 @@ alter table public.legend_unlocks enable row level security;
 revoke all on public.legend_unlocks from public, anon, authenticated;
 
 -- Interna (sin grant). Llamar como miembro (month_awards/legend_rows/results_visible lo exigen). Idempotente.
+-- Limite conocido: un partido aplazado que nunca se cancela ni termina impide congelar los premios de su mes hasta que se resuelva.
 create function public.phase_c_freeze() returns void
 language plpgsql volatile security definer set search_path = '' as $$
 declare
