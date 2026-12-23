@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test:e2e": "playwright test",
     "test:concurrencia": "node e2e/concurrencia-retos.mjs",
-    "test": "node --test lib/whatsapp.test.mjs lib/browser.test.mjs lib/lineup.test.mjs lib/similarity.test.mjs lib/positions.test.mjs lib/form.test.mjs"
+    "test": "node --test lib/whatsapp.test.mjs lib/browser.test.mjs lib/lineup.test.mjs lib/similarity.test.mjs lib/positions.test.mjs lib/form.test.mjs lib/affinity.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

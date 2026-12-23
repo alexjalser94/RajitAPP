@@ -11,6 +11,7 @@ import { FormArrow, MarketCard, StatusIcon, marketValues } from "@/lib/market";
 
 import { RetosCard } from "./retos-card";
 import { FormCard } from "./form-card";
+import { QuimicaCard } from "./quimica-card";
 import { RECORDS, type RecordRow } from "@/lib/records";
 import Link from "next/link";
 import type { FormPoint, PlayerForm } from "@/lib/form";
@@ -85,6 +86,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
           </section>
         );
       })()}
+      {!p.pending && <QuimicaCard supabase={supabase} playerId={p.id} />}
       {!!retos && <RetosCard c={retos as PlayerChallenges} />}
       <PlayerFeedback data={fb as Feedback | null} self={p.id === me.id} name={p.display_name} />
       {/* Comentarios en vivo (0069): solo de partidos abiertos con 3 o más comentarios que ya votaste. */}
