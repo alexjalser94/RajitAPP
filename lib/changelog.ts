@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.2";
+export const APP_VERSION = "1.0.3";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,17 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.3",
+    date: "2026-12-23",
+    title: "Avisos de retos y misiones",
+    summary: "La app te avisa cuando te retan, cuando responden a tu reto, cuando se resuelve y cuando tienes o terminas una misión secreta.",
+    items: [
+      ...h("23 dic · Avisos", [
+        ["Avisos breves de retos (recibido, aceptado o rechazado, y resultado) y de misiones (tienes una misión, y si la cumpliste al desclasificarse). Nunca revelan cuál es tu misión antes de tiempo.", m(104)],
+      ]),
+    ],
+  },
   {
     version: "1.0.2",
     date: "2026-12-23",

@@ -7,6 +7,7 @@ import { InstallPrompt } from "./install-button";
 import { MusicToggle } from "./music-toggle";
 import { OtroDiaPopup } from "./otro-dia-popup";
 import { RajadaAlert } from "./rajada-alert";
+import { NotifToast } from "./notif-toast";
 import { TrophyEnvelope } from "./trophy-envelope";
 import { UpdateWatcher } from "./update-watcher";
 
@@ -49,6 +50,7 @@ async function MemberTabBar() {
     <>
       <TabBar isAdmin={player.is_admin} pendingSignups={count} />
       <RajadaAlert />
+      <NotifToast />
       {esAtrapasuenos && <OtroDiaPopup />}
 
       <TrophyEnvelope />
