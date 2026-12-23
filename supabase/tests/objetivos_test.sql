@@ -7,6 +7,7 @@ select plan(39);
 -- y asistencia (las de form_series/mercado se prueban en sus migraciones).
 update private.goal_state set since = '-infinity';
 delete from public.seasons;
+delete from public.matches; -- sin partidos del seed (cuentan en P y en las ventanas)
 insert into public.seasons (id, label, starts_on, ends_on) overriding system value values
  (901, '2024/25', current_date - 300, current_date - 101),
  (902, '2025/26', current_date - 100, current_date + 200);

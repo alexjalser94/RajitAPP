@@ -5,9 +5,10 @@ select plan(40);
 -- 0100 Museo. Temporadas propias: 901 (pasada) y 902 (actual, fin previsto ayer). p1..p7 jugadores, p8 admin,
 -- p9..p11 votantes. M1..M6 de 902 terminados y cerrados. Notas constantes: p1 9, p2 9, p3 7, p4 6, p5 4, p6 3; p7 juega 2.
 delete from public.seasons;
+delete from public.matches; -- sin partidos del seed (pendientes): la última temporada se extiende hacia delante
 insert into public.seasons (id, label, starts_on, ends_on) overriding system value values
- (901, '2024/25', current_date - 500, current_date - 301),
- (902, '2025/26', current_date - 300, current_date - 1);
+ (901, '2024/25', date '2024-07-01', date '2025-06-30'),
+ (902, '2025/26', date '2025-07-01', date '2026-06-30');
 
 insert into auth.users (id, email)
 select ('a1000000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'mu' || n || '@rajitapp.vercel.app' from generate_series(1, 11) n;
@@ -21,7 +22,7 @@ create function pg_temp.as_user(n int) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', 'a1000000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'), 'role', 'authenticated')::text, true) $$;
 
 insert into public.matches (id, jornada, played_on, kickoff, opponent, published, finished, cancelled, goals_for, goals_against, voting_closes_at, created_by)
-select pg_temp.m(i), i, current_date - 200 + i * 7, '00:00', 'R' || i, true, true, false, 2, 3, now() - interval '1 minute', pg_temp.p(8)
+select pg_temp.m(i), i, date '2025-09-01' + i * 7, '00:00', 'R' || i, true, true, false, 2, 3, now() - interval '1 minute', pg_temp.p(8)
   from generate_series(1, 6) i;
 insert into public.attendance (match_id, player_id, role)
 select pg_temp.m(i), pg_temp.p(p), 'played' from generate_series(1, 6) i, generate_series(1, 7) p where p <= 6 or i <= 2;
@@ -53,12 +54,12 @@ select pg_temp.as_user(1);
 select throws_ok($$select public.certify_season(902)$$, '42501', null, 'no admin: 42501');
 select pg_temp.as_user(8);
 insert into public.matches (id, jornada, played_on, kickoff, opponent, published, finished, cancelled, voting_closes_at, created_by)
-values (pg_temp.m(20), 20, current_date - 5, '00:00', 'Pend', true, false, false, now() + interval '1 day', pg_temp.p(8));
+values (pg_temp.m(20), 20, date '2026-06-01', '00:00', 'Pend', true, false, false, now() + interval '1 day', pg_temp.p(8));
 select throws_ok($$select public.certify_season(902)$$, 'La temporada aún no ha terminado.', 'partido sin terminar: no certifica');
 delete from public.matches where id = pg_temp.m(20);
 update public.seasons set ends_on = current_date + 10 where id = 902;
 select throws_ok($$select public.certify_season(902)$$, 'La temporada aún no ha terminado.', 'fin previsto futuro: no certifica');
-update public.seasons set ends_on = current_date - 1 where id = 902;
+update public.seasons set ends_on = date '2026-06-30' where id = 902;
 select is(public.certify_season(902), 25, 'certifica 25 premios automáticos');
 
 create function pg_temp.w(k text) returns uuid[] language sql as $$
