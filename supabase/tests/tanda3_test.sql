@@ -41,7 +41,7 @@ select ok(not has_function_privilege('authenticated', 'public.trophy_status(uuid
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
             and p.proname in ('apply_whatsapp_roster', 'set_match_report', 'trophy_status', 'attendance_frozen')
             and p.prosecdef and p.proconfig @> array['search_path=""']), 4, 'security definer y search_path vacío');
-select is((select count(*)::int from public.trophies), 249, 'catálogo de 249 trofeos');
+select is((select count(*)::int from public.trophies), 286, 'catálogo de 286 trofeos');
 
 -- 0025: con recibos solo cambian titular/portero.
 select lives_ok($$update public.attendance set starter = true, goalkeeper = true

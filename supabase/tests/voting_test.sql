@@ -382,7 +382,7 @@ select lives_ok($$select public.open_month_poll((date_trunc('month', current_dat
 select throws_ok($$select public.open_month_poll('2026-01-15', now() + interval '2 days')$$,
   'P0001', 'mes invalido', 'mes que no empieza en dia 1 rechazado');
 select lives_ok($$select * from public.my_notifications()$$, 'my_notifications ejecuta');
-select is((select count(*) from public.my_trophies(extract(year from current_date)::int)), 249::bigint,
+select is((select count(*) from public.my_trophies(extract(year from current_date)::int)), 286::bigint,
   'my_trophies devuelve el catalogo');
 reset role;
 -- Nota -2 y 10 aceptadas por la tabla; -2.5 rechazada.

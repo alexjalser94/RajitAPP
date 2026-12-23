@@ -43,13 +43,13 @@ select pg_temp.m(i), d, 'R' || i, 900 + i, true, true, 1, 0, now() - interval '1
 insert into public.ballots (match_id, voter_id) select pg_temp.m(i), pg_temp.p(v) from generate_series(1, 7) i, generate_series(1, 3) v;
 
 -- Catálogo y permisos.
-select is((select count(*)::int from public.trophies), 249, 'catálogo de 249 trofeos');
+select is((select count(*)::int from public.trophies), 286, 'catálogo de 286 trofeos');
 select is((select count(*)::int from public.trophies where sort between 199 and 249), 51, '51 trofeos nuevos (199-249)');
 select ok((select bool_and(secret and not revocable and not season) from public.trophies where sort between 199 and 249),
           'nuevos: secretos, no revocables, no de temporada');
 select is((select count(*)::int from public.trophies where sort between 199 and 249 and negative), 15, '15 negativos nuevos');
-select is((select count(*)::int from public.trophies where secret), 105, '105 secretos (54 + 51)');
-select is((select count(*)::int from public.trophies where negative), 90, '90 negativos (75 + 15)');
+select is((select count(*)::int from public.trophies where secret), 142, '142 secretos (54 + 51 + 37)');
+select is((select count(*)::int from public.trophies where negative), 103, '103 negativos (75 + 15 + 13)');
 select ok(not has_function_privilege('authenticated', 'public.trophy_status_v4(uuid)', 'execute'), 'authenticated no ejecuta v4');
 select ok(not has_function_privilege('anon', 'public.trophy_status_v4(uuid)', 'execute'), 'anon no ejecuta v4');
 select ok(not has_function_privilege('authenticated', 'public.phase_c_freeze()', 'execute'), 'phase_c_freeze interna');
