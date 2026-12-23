@@ -8,8 +8,9 @@
 -- índice), Niño de papá (= trofeo existente de titulares con el mismo DT); cartas de Museo/selecciones (Indiscutible,
 -- Los elegidos, Icono del club, Álbum completo -> 0103); prensa sin datos (Prensa rosa, Mala prensa, Protegido, sin
 -- tono en news; Mourinho, las entrevistas no son de DT; Estrella mediática y Hombre del momento ~ premios existentes).
--- my_trophies (misma firma y grants) = 0086 + trophy_status_v3. cristobal_colon incluye los nuevos (se retira a quien
--- lo tenía hasta conseguirlos; lo hace el propio my_trophies). Backfill con seen = true para no abrir sobres en cascada.
+-- my_trophies (misma firma y grants) = 0086 + trophy_status_v3. cristobal_colon (decisión del dueño) exige todos los
+-- no honoríficos y NO negativos (los pares excluyentes son negativo/positivo); se retira a quien lo tenía hasta
+-- conseguir los nuevos (lo hace el propio my_trophies). Backfill con seen = true para no abrir sobres en cascada.
 
 insert into public.trophies (key, label, emoji, descripcion, sort, season, revocable, secret, negative) values
   -- Afinidades (índice público de affinity_pairs, >= min_pairs partidos juntos; actual, revocables)
@@ -59,8 +60,22 @@ insert into public.trophies (key, label, emoji, descripcion, sort, season, revoc
   ('viral',               'Viral',                    '📲', 'Protagonizar una noticia con 20 reacciones.', 197, false, true, true, false),
   ('bufon_mediatico',     'Bufón mediático',          '🤡', 'Acumular 30 reacciones de risa en noticias que protagonizas.', 198, false, true, true, true);
 
+update public.trophies set descripcion = 'Consigue todos los demás trofeos (salvo honoríficos, negativos y El antihéroe).'
+ where key = 'cristobal_colon';
+
+-- Recuento ligero para la franja de la home: solo los trofeos ya concedidos al propio jugador (no concede ni retira;
+-- eso lo hacen my_trophies en /perfil y trophy-actions).
+create function public.my_trophy_count() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when public.me() is not null and public.is_member() then jsonb_build_object(
+    'unlocked', (select count(*) from public.player_trophies pt where pt.player_id = public.me()),
+    'total', (select count(*) from public.trophies)) end
+$$;
+revoke all on function public.my_trophy_count() from public, anon, authenticated;
+grant execute on function public.my_trophy_count() to authenticated;
+
 -- Interna (sin grant): solo la llama my_trophies. Sin metas.
--- ponytail: recalcula card_series/mission_results/affinity_pairs en cada llamada; cachear si la temporada crece.
+-- card_series se calcula una vez (card_series_json) y mission_results lee las misiones ya fijadas (mission_settle).
 create function public.trophy_status_v3(p_player uuid)
 returns table (key text, ok boolean)
 language sql stable security definer set search_path = '' as $$
@@ -86,9 +101,11 @@ language sql stable security definer set search_path = '' as $$
       prm.so and exists (select 1 from av where av.p = p_player and av.v = (select max(v) from av)) rey,
       prm.so and exists (select 1 from av where av.p = p_player and av.v = (select min(v) from av)) oveja
     from prm
+  ), sj as materialized (select public.card_series_json() j
   ), cs as materialized (
-    select round(s.overall) o, s.ord from public.card_series() s where s.player_id = p_player
-  ), ce as (select e.edition from public.card_editions() e where e.player_id = p_player
+    select round(s.overall) o, s.ord from sj, jsonb_to_recordset(sj.j) s(player_id uuid, ord int, overall numeric)
+     where s.player_id = p_player
+  ), ce as materialized (select e.edition from sj, public.card_editions_from(sj.j) e where e.player_id = p_player
   ), crd as (
     select
       (select count(distinct edition) from ce) >= 5 panini,
@@ -110,11 +127,12 @@ language sql stable security definer set search_path = '' as $$
            count(*) filter (where not c) over (order by o rows between 5 preceding and 1 preceding) f5
       from mr where mr.player_id = p_player window w as (order by o)
   ), rk as (
+    -- Solo con la temporada acabada (su_majestad).
     select g.player_id, rank() over (order by g.xp desc, g.leg desc, round(100.0 * g.comp / g.val) desc) pos
       from (select mr.player_id, coalesce(sum(mr.xp) filter (where c), 0) xp, count(*) filter (where c) comp, count(*) val,
                    count(*) filter (where c and difficulty = 'legendaria') leg
               from mr join public.players p on p.id = mr.player_id and p.active and not p.pending
-             group by mr.player_id) g
+             where (select so from prm) group by mr.player_id) g
   ), mis as (
     select
       count(*) filter (where c) comp, count(*) val, count(*) filter (where not c) fail,
@@ -171,7 +189,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.trophy_status_v3(uuid) from public, anon, authenticated;
 
--- = 0086 + trophy_status_v3 (una línea). Metas sin cambios: cristobal_colon ya abarca todo el catálogo no honorífico.
+-- = 0086 + trophy_status_v3 (una línea). cristobal_colon ignora los trofeos negativos y la meta el_antiheroe.
 create or replace function public.my_trophies(p_year int)
 returns table (key text, label text, emoji text, descripcion text, unlocked_at timestamptz)
 language plpgsql volatile security definer set search_path = '' as $$
@@ -208,7 +226,8 @@ begin
     v_meta_ok := v_meta_ok || array['el_antiheroe'];
   end if;
   if not exists (select 1 from public.trophies t
-                  where not t.honorary and t.key <> 'cristobal_colon'
+                  -- Sin negativos ni el_antiheroe (meta de negativos): decisión del dueño.
+                  where not t.honorary and not t.negative and t.key not in ('cristobal_colon', 'el_antiheroe')
                     and not (t.key = any (v_meta_ok))
                     and not exists (select 1 from public.player_trophies pt
                                      where pt.player_id = v_me and pt.trophy_key = t.key
@@ -246,5 +265,5 @@ begin
     select r.id, v.key, true from public.trophy_status_v3(r.id) v where v.ok
     on conflict do nothing;
   end loop;
-  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claims', '{}', true);
 end $$;

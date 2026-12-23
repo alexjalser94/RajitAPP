@@ -1,6 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+update private.mission_seed set since = '-infinity'; -- tests: partidos de prueba anteriores al corte
+select plan(54);
 
 -- 0095: misiones secretas. p1..p4 jugadores confirmados, p5 DT, p6 sin inscripción, p7 espectador.
 insert into auth.users (id, email)
@@ -38,6 +39,11 @@ select set_config('request.jwt.claims', '{"sub":"a9500000-0000-0000-0000-0000000
 select is(public.my_mission('c9500000-0000-0000-0000-000000000001'), null, 'sin inscripción: null');
 select set_config('request.jwt.claims', '{"sub":"a9500000-0000-0000-0000-000000000007","role":"authenticated"}', true);
 select is(public.my_mission('c9500000-0000-0000-0000-000000000001'), null, 'espectador: null');
+select set_config('request.jwt.claims', '{"sub":"a9500000-0000-0000-0000-000000000005","role":"authenticated"}', true);
+select is(public.my_mission('c9500000-0000-0000-0000-000000000001'), null, 'DT inscrito sin coach_player_id: sin misión de DT');
+reset role;
+update public.matches set coach_player_id = 'b9500000-0000-0000-0000-000000000005' where id = 'c9500000-0000-0000-0000-000000000001';
+set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a9500000-0000-0000-0000-000000000005","role":"authenticated"}', true);
 select is(public.my_mission('c9500000-0000-0000-0000-000000000001')->>'role', 'coach', 'DT recibe misión de DT');
 select set_config('request.jwt.claims', '{"sub":"a9500000-0000-0000-0000-000000000002","role":"authenticated"}', true);
@@ -129,6 +135,11 @@ select is((select delta from public.market_moves() where match_id = 'c9500000-00
 update public.matches set voting_closes_at = now() - interval '4 days' where id = 'c9500000-0000-0000-0000-000000000003';
 select is((select state from public.mission_results('c9500000-0000-0000-0000-000000000003') where assignment_id = 'd9500000-0000-0000-0000-000000000003'),
   'void', 'sin informe tras el plazo: anulada');
+-- «No hacer» sin informe tras el plazo: fallida (decisión del dueño).
+update public.mission_assignments set mission_key = 'buen_ciudadano' where id = 'd9500000-0000-0000-0000-000000000003';
+select is((select state from public.mission_results('c9500000-0000-0000-0000-000000000003') where assignment_id = 'd9500000-0000-0000-0000-000000000003'),
+  'failed', '«no hacer» sin informe tras el plazo: fallida');
+update public.mission_assignments set mission_key = 'abre_lata' where id = 'd9500000-0000-0000-0000-000000000003';
 -- Votación abierta: nada desclasificado ni pagado.
 update public.matches set voting_closes_at = now() + interval '1 day' where id = 'c9500000-0000-0000-0000-000000000003';
 select is((select count(*) from public.market_extras(null) where source = 'mission'), 0::bigint, 'sin results_visible no paga');
@@ -153,11 +164,14 @@ select ok(exists (select 1 from public.mission_assignments where player_id = 'b9
   'solo se materializa a quien participó');
 
 -- Permisos y aislamiento de los votos.
-select ok(not has_function_privilege('authenticated', 'public.mission_pick(uuid, uuid, text)', 'execute')
+select ok(not has_function_privilege('authenticated', 'public.mission_pick(uuid, uuid, text, jsonb)', 'execute')
           and not has_function_privilege('authenticated', 'public.mission_results(uuid)', 'execute')
           and not has_function_privilege('authenticated', 'public.mission_hash(uuid, uuid, text)', 'execute')
           and not has_function_privilege('authenticated', 'public.mission_role(uuid, uuid)', 'execute')
           and not has_function_privilege('authenticated', 'public.mission_catalog()', 'execute')
+          and not has_function_privilege('authenticated', 'public.mission_materialize(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'public.mission_since()', 'execute')
+          and not has_function_privilege('authenticated', 'public.mission_ctx(uuid[])', 'execute')
           and not has_function_privilege('anon', 'public.my_mission(uuid)', 'execute')
           and not has_function_privilege('anon', 'public.match_missions(uuid)', 'execute')
           and not has_function_privilege('anon', 'public.mission_ranking()', 'execute')
@@ -167,6 +181,45 @@ select ok(not has_function_privilege('authenticated', 'public.mission_pick(uuid,
 select is_empty($$select 1 from pg_constraint where conrelid = 'public.mission_assignments'::regclass and contype = 'f'
                    and confrelid in ('public.ratings'::regclass, 'public.ballots'::regclass, 'public.award_votes'::regclass)$$,
   'sin vínculo con tablas de voto');
+
+-- Materialización desde press_generate (sin abrir Expedientes).
+reset role;
+update public.matches set voting_closes_at = now() - interval '4 days' where id = 'c9500000-0000-0000-0000-000000000003';
+delete from public.mission_assignments where match_id = 'c9500000-0000-0000-0000-000000000003' and player_id = 'b9500000-0000-0000-0000-000000000006';
+update public.press_state set last_run = '-infinity';
+create temp table mx0 as select * from public.market_extras(null);
+create temp table mr0 as select assignment_id, state from public.mission_results(null);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a9500000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select public.press_feed();
+reset role;
+select ok(exists (select 1 from public.mission_assignments where match_id = 'c9500000-0000-0000-0000-000000000003' and player_id = 'b9500000-0000-0000-0000-000000000006'),
+  'press_generate materializa las misiones pendientes');
+-- Fijado (mission_settle desde press_generate): mismo resultado, idempotente y no se recalcula.
+select ok(not exists (select 1 from public.mission_assignments where match_id = 'c9500000-0000-0000-0000-000000000003' and settled_status is null),
+  'press_generate fija las misiones fuera de plazo');
+select is(public.mission_settle(null), 0, 'mission_settle idempotente');
+select results_eq($$select * from public.market_extras(null) order by 1, 2, 3, 4$$, $$select * from mx0 order by 1, 2, 3, 4$$,
+  'market_extras igual antes y después de fijar');
+select results_eq($$select assignment_id, state from public.mission_results(null) where assignment_id <> 'd9500000-0000-0000-0000-000000000006' and assignment_id in (select assignment_id from mr0) order by 1$$,
+  $$select assignment_id, state from mr0 where assignment_id <> 'd9500000-0000-0000-0000-000000000006' order by 1$$, 'estados fijados = derivados');
+update public.mission_assignments set mission_key = 'dios_existe' where id = 'd9500000-0000-0000-0000-000000000001';
+select is((select state from public.mission_results(null) where assignment_id = 'd9500000-0000-0000-0000-000000000001'), 'completed',
+  'el resultado fijado no cambia');
+update public.mission_assignments set settled_status = null where id = 'd9500000-0000-0000-0000-000000000001';
+select is((select state from public.mission_results(null) where assignment_id = 'd9500000-0000-0000-0000-000000000001'), 'failed',
+  'lo no fijado se sigue derivando');
+update public.mission_assignments set mission_key = 'exhibicion' where id = 'd9500000-0000-0000-0000-000000000001';
+-- Corte: partidos cuya ventana es anterior a mission_since() no tienen misiones.
+update private.mission_seed set since = now() + interval '1 day';
+delete from public.mission_assignments where match_id = 'c9500000-0000-0000-0000-000000000003' and player_id = 'b9500000-0000-0000-0000-000000000006';
+set local role authenticated;
+select is(public.match_missions('c9500000-0000-0000-0000-000000000003'), null, 'partido anterior al corte: match_missions null');
+select is(jsonb_array_length(public.mission_profile('b9500000-0000-0000-0000-000000000001')->'history'), 0,
+  'partido anterior al corte: fuera del perfil');
+reset role;
+select ok(not exists (select 1 from public.mission_assignments where match_id = 'c9500000-0000-0000-0000-000000000003' and player_id = 'b9500000-0000-0000-0000-000000000006'),
+  'partido anterior al corte: no inserta');
 
 select * from finish();
 rollback;

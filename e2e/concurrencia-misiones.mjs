@@ -56,6 +56,8 @@ async function race(ops) {
 }
 
 async function cleanup() {
+  // Partidos de prueba con la ventana anterior al corte de misiones (0095).
+  await q(`update private.mission_seed set since = '-infinity';`);
   await q(`delete from public.matches where opponent like 'e2e\\_m%';
            delete from public.players where username like 'e2e\\_m%';
            delete from auth.users where email like 'e2e\\_m%';`);

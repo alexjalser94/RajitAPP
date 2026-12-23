@@ -7,7 +7,10 @@
 --   plazo = cierre de votación + 3 días; respuesta <= 300, no editable; caducan al leer. La respuesta es una
 --   declaración propia con nombre (no es un voto).
 -- * news_reactions guarda quién REACCIONA (excepción del dueño, como 0083): sin fecha, sin permisos; solo se
---   devuelven recuentos por emoji y la reacción propia. Los 6 emojis = lib/reactions.ts = CHECK = set_news_reaction.
+--   devuelven recuentos por emoji y la reacción propia. Los 6 emojis viven en CINCO sitios (ver AGENTS.md, 0083).
+-- * press_generate: try-lock (si otra sesión genera, se sirve lo ya generado) y TTL de 3 min en press_state (salvo
+--   admin). Materializa también las misiones pendientes (mission_materialize, 0095). Las lecturas nunca esperan.
+-- * news.admin_locked: el estado que fija el admin (published/hidden/draft) no lo cambia la generación.
 
 create table public.news (
   id uuid primary key default gen_random_uuid(),
@@ -17,6 +20,7 @@ create table public.news (
   player_ids uuid[] not null default '{}',
   params jsonb not null default '{}',
   status text not null default 'published' check (status in ('draft', 'published', 'hidden', 'void')),
+  admin_locked boolean not null default false,
   revision int not null default 1,
   created_at timestamptz not null default now()
 );
@@ -47,15 +51,29 @@ create table public.news_reactions (
 alter table public.news_reactions enable row level security;
 revoke all on public.news_reactions from public, anon, authenticated;
 
+-- Una fila: última generación (TTL). RLS sin políticas ni grants.
+create table public.press_state (
+  id boolean primary key default true check (id),
+  last_run timestamptz not null default '-infinity'
+);
+insert into public.press_state default values;
+alter table public.press_state enable row level security;
+revoke all on public.press_state from public, anon, authenticated;
+
 -- Interna (sin grant). Genera/rectifica noticias y entrevistas desde datos visibles. Llamar solo como miembro
 -- (results_visible exige is_member()).
--- ponytail: recalcula todo en cada lectura (market_ledger, retos, misiones); cachear si la temporada crece mucho.
+-- ponytail: recalcula todo como mucho cada 3 min (TTL global); incremental si la temporada crece mucho.
 create function public.press_generate() returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   if not public.is_member() then return; end if;
-  -- Serializa generaciones concurrentes (upserts y anulaciones coherentes).
-  perform pg_advisory_xact_lock(hashtext('press_generate'));
+  -- Una generación a la vez; quien no obtiene el lock lee lo ya generado sin esperar.
+  if not pg_try_advisory_xact_lock(hashtext('press_generate')) then return; end if;
+  if not public.is_admin() and (select s.last_run from public.press_state s) > now() - interval '3 minutes' then return; end if;
+  update public.press_state set last_run = now() where id; -- WHERE obligatorio (pg_safeupdate)
+  -- Misiones pendientes de partidos visibles: la recompensa entra en el mercado sin depender de visitas.
+  perform public.mission_materialize(null);
+  perform public.mission_settle(null);
 
   if to_regclass('pg_temp.press_gen') is null then
   create temp table pg_temp.press_gen (event_key text primary key, kind text, match_id uuid,
@@ -121,13 +139,15 @@ begin
   on conflict (event_key) do update
      set params = excluded.params, player_ids = excluded.player_ids,
          revision = public.news.revision + case when public.news.params is distinct from excluded.params then 1 else 0 end,
-         status = case when public.news.status = 'void' then 'published' else public.news.status end
-   where public.news.params is distinct from excluded.params or public.news.status = 'void'
+         status = case when public.news.status = 'void' and not public.news.admin_locked then 'published'
+                       else public.news.status end
+   where public.news.params is distinct from excluded.params
+      or (public.news.status = 'void' and not public.news.admin_locked)
       or public.news.player_ids is distinct from excluded.player_ids;
 
   -- Lo que ya no se sostiene con datos visibles se anula (conserva reacciones por si vuelve).
   update public.news n set status = 'void'
-   where n.status in ('published', 'draft') and not exists (select 1 from pg_temp.press_gen g where g.event_key = n.event_key);
+   where n.status in ('published', 'draft') and not n.admin_locked and not exists (select 1 from pg_temp.press_gen g where g.event_key = n.event_key);
 
   -- Zona mixta: solo jugadores con cuenta activa y solo si el plazo sigue abierto.
   insert into public.press_interviews (match_id, player_id, question_key, deadline)
@@ -225,7 +245,7 @@ end $$;
 revoke all on function public.set_news_reaction(uuid, text) from public, anon, authenticated;
 grant execute on function public.set_news_reaction(uuid, text) to authenticated;
 
--- Entrevistas propias (todas; la UI muestra las pendientes). Genera antes para que aparezcan sin abrir la prensa.
+-- Entrevistas propias (todas; la UI muestra las pendientes). Solo lee lo generado (la home ya llama a press_feed).
 create function public.my_press_interviews()
 returns table (id uuid, match_id uuid, opponent text, played_on date, question_key text, status text,
                answer text, deadline timestamptz)
@@ -235,9 +255,9 @@ begin
   if v_me is null or not public.is_member() then
     raise exception 'sin permiso' using errcode = '42501';
   end if;
-  perform public.press_generate();
   return query
-  select i.id, i.match_id, m.opponent, m.played_on, i.question_key, i.status, i.answer, i.deadline
+  select i.id, i.match_id, m.opponent, m.played_on, i.question_key,
+         case when i.status = 'pending' and now() >= i.deadline then 'expired' else i.status end, i.answer, i.deadline
     from public.press_interviews i join public.matches m on m.id = i.match_id
    where i.player_id = v_me
    order by m.played_on desc, i.id;
@@ -282,13 +302,13 @@ end $$;
 revoke all on function public.decline_interview(uuid) from public, anon, authenticated;
 grant execute on function public.decline_interview(uuid) to authenticated;
 
--- Admin: estado de una noticia ('void' lo gestiona la generación, pero el admin también puede anular).
+-- Admin: estado de una noticia (published/hidden/draft; 'void' solo lo pone la generación). Queda fijado (admin_locked).
 create function public.set_news_status(p_id uuid, p_status text) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   if not public.is_admin() then raise exception 'sin permiso' using errcode = '42501'; end if;
-  if p_status not in ('draft', 'published', 'hidden', 'void') then raise exception 'Estado no válido.'; end if;
-  update public.news set status = p_status where id = p_id;
+  if p_status is null or p_status not in ('draft', 'published', 'hidden') then raise exception 'Estado no válido.'; end if;
+  update public.news set status = p_status, admin_locked = true where id = p_id;
   if not found then raise exception 'Noticia no disponible.'; end if;
 end $$;
 revoke all on function public.set_news_status(uuid, text) from public, anon, authenticated;

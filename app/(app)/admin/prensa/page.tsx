@@ -36,11 +36,10 @@ export default async function AdminPrensaPage() {
           <form key={n.id} action={moderateNews} className="flex items-center justify-between gap-2 text-sm">
             <span className="min-w-0">{n.kind}{n.opponent ? ` · vs ${n.opponent}` : ""} · r{n.revision} · <em>{n.status}</em></span>
             <input type="hidden" name="id" value={n.id} />
-            <select name="status" defaultValue={n.status} aria-label="Estado" className="rounded border border-line bg-transparent p-1">
+            <select name="status" defaultValue={n.status === "void" ? "hidden" : n.status} aria-label="Estado" className="rounded border border-line bg-transparent p-1">
               <option value="published">Publicada</option>
               <option value="hidden">Oculta</option>
               <option value="draft">Borrador</option>
-              <option value="void">Anulada</option>
             </select>
             <button className="btn-ghost shrink-0">Guardar</button>
           </form>

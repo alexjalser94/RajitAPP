@@ -20,6 +20,7 @@ async function login(page: Page, username: string) {
   await page.fill("#password", PASS);
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await page.waitForLoadState("networkidle"); // el sobre de trofeos se calcula en cliente tras cargar
   psql("update public.player_trophies set seen = true where player_id in (select id from public.players where username like 'e2e\\_%')");
   await page.reload();
 }
@@ -41,6 +42,8 @@ test.beforeAll(async () => {
           values ('${data.user.id}', '${u}', '@${u}', '{MC}', 'x/a.png', true, now() - interval '400 days')`);
   }
   // Partido cerrado con 4 recibos: cada uno valora a los otros dos; a es MVP por los votos de b y c.
+  // Stack local: partidos de prueba anteriores al corte de misiones (0095) y TTL de prensa (0096) a cero.
+  psql(`update private.mission_seed set since = '-infinity'; update public.press_state set last_run = '-infinity';`);
   psql(`insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
         values ('${MID}', current_date - 1, '20:00', 'e2e_Prensa', true, true, 1, 9, now() - interval '1 minute');
         insert into public.attendance (match_id, player_id, role) select '${MID}', id, 'played' from public.players where username like 'e2e\\_p%';
@@ -58,9 +61,12 @@ test.describe.configure({ mode: "serial" });
 
 test("portada, reacción y entrevista del MVP", async ({ page }) => {
   await login(page, U("a"));
-  await page.goto("/");
-  await expect(page.getByTestId("ultima-hora")).toBeVisible();
-  await expect(page.getByTestId("entrevista-pendiente")).toBeVisible();
+  // press_generate usa try-lock: si otra carga está generando, esta lee lo ya generado; reintenta con recarga.
+  await expect(async () => {
+    await page.goto("/");
+    await expect(page.getByTestId("ultima-hora")).toBeVisible({ timeout: 3000 });
+    await expect(page.getByTestId("entrevista-pendiente")).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 30000 });
   await page.goto("/prensa");
   const card = page.getByTestId("noticia").filter({ hasText: "e2e_Prensa" });
   await expect(card).toContainText(`@${U("a")}, MVP`);

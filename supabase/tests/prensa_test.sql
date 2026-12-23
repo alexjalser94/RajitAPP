@@ -1,6 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+update private.mission_seed set since = '-infinity'; -- tests: partidos de prueba anteriores al corte
+select plan(39);
 
 -- 0096: sala de prensa. p1..p4 juegan M1 (se cierra) y M2 (abierta). a6: usuario sin jugador.
 insert into auth.users (id, email)
@@ -72,6 +73,7 @@ update public.matches set voting_closes_at = now() - interval '1 minute', finish
 insert into public.challenges (match_id, sender_id, receiver_id, modality, stake, status)
 values ('c9600000-0000-0000-0000-000000000001', 'b9600000-0000-0000-0000-000000000001',
         'b9600000-0000-0000-0000-000000000002', 'paquetes', 1, 'pending');
+update public.press_state set last_run = '-infinity'; -- TTL: forzar nueva generación
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a9600000-0000-0000-0000-000000000001","role":"authenticated"}', true);
@@ -108,6 +110,11 @@ select ok(not ((select j from res where k = 'n1')->'reactions' ? 'players'), 'na
 -- 4. revisión al corregir conserva reacciones
 reset role;
 update public.matches set goals_for = 2 where id = 'c9600000-0000-0000-0000-000000000001';
+-- TTL: dentro de los 3 min un miembro no regenera (la revisión no sube); después, sí.
+set local role authenticated;
+select is((public.press_news((select id from nid))->>'revision')::int, 1, 'TTL: dos llamadas seguidas no regeneran');
+reset role;
+update public.press_state set last_run = now() - interval '4 minutes';
 set local role authenticated;
 insert into res values ('n2', public.press_news((select id from nid)));
 select is(((select j from res where k = 'n2')->>'revision')::int, 2, 'rectificación sube revisión');
@@ -136,7 +143,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a9600000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select is((select status from public.my_press_interviews() where question_key = 'dandy'), 'expired', 'caduca al leer');
 select throws_ok($$select public.decline_interview((select id from public.my_press_interviews() where question_key = 'dandy'))$$,
-  'P0001', 'La entrevista ya no admite cambios.', 'caducada no se declina');
+  'P0001', 'La entrevista ha caducado.', 'caducada no se declina');
 
 -- 6. admin
 select throws_ok($$select public.set_news_status((select id from nid), 'hidden')$$, '42501', null, 'solo admin modera');
@@ -144,6 +151,15 @@ select set_config('request.jwt.claims', '{"sub":"a9600000-0000-0000-0000-0000000
 select public.set_news_status((select id from nid), 'hidden');
 select set_config('request.jwt.claims', '{"sub":"a9600000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select is((select count(*)::int from jsonb_array_elements(public.press_feed()) e where e->>'kind' = 'portada'), 0, 'oculta no sale');
+select set_config('request.jwt.claims', '{"sub":"a9600000-0000-0000-0000-000000000005","role":"authenticated"}', true);
+select throws_ok($$select public.set_news_status((select id from nid), 'void')$$, 'P0001', 'Estado no válido.', 'void solo para la generación');
+reset role;
+update public.matches set goals_for = 3 where id = 'c9600000-0000-0000-0000-000000000001';
+set local role authenticated;
+select public.press_admin(); -- el admin regenera sin TTL (rectifica parámetros)
+select is((public.press_news((select id from nid)))->>'status',
+          'hidden', 'la ocultada por el admin no reaparece al regenerar');
+select ok(((public.press_news((select id from nid)))->>'revision')::int >= 3, 'se sigue rectificando aunque esté oculta');
 
 select * from finish();
 rollback;

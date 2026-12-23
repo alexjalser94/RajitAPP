@@ -22,6 +22,7 @@ async function login(page: Page, username: string) {
   await page.fill("#password", PASS);
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await page.waitForLoadState("networkidle"); // el sobre de trofeos se calcula en cliente tras cargar
   psql("update public.player_trophies set seen = true where player_id in (select id from public.players where username like 'e2e\\_%')");
   await page.reload();
 }
@@ -42,6 +43,8 @@ test.beforeAll(async () => {
     psql(`insert into public.players (user_id, username, display_name, positions, avatar_path, profile_completed, created_at)
           values ('${data.user.id}', '${u}', '@${u}', '{MC}', 'x/a.png', true, now() - interval '400 days')`);
   }
+  // Stack local: partidos de prueba anteriores al corte de misiones (0095) y TTL de prensa (0096) a cero.
+  psql(`update private.mission_seed set since = '-infinity'; update public.press_state set last_run = '-infinity';`);
   psql(`insert into public.matches (id, played_on, kickoff, opponent, published, finished, voting_closes_at) values
           ('${M1}', (now() at time zone 'Europe/Madrid' + interval '12 hours')::date,
            (now() at time zone 'Europe/Madrid' + interval '12 hours')::time, 'e2e_Misiones ventana', true, false, now() + interval '5 days');

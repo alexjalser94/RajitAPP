@@ -19,11 +19,11 @@ export async function ProfileTicker({ supabase, playerId }: { supabase: Db; play
   const [market, wr, tr] = await Promise.all([
     marketValues(supabase).catch(() => ({})),
     supabase.rpc("season_wrapped", { p_year: year, p_player: playerId }),
-    supabase.rpc("my_trophies", { p_year: year }),
+    supabase.rpc("my_trophy_count"),
   ]);
   const mv = (market as Awaited<ReturnType<typeof marketValues>>)[playerId];
   const w = wr.error ? null : (wr.data as Wrapped | null);
-  const trophies = tr.error ? null : ((tr.data ?? []) as { unlocked_at: string | null }[]);
+  const trophies = tr.error ? null : (tr.data as { unlocked: number; total: number } | null);
   const r = w?.reports;
   const items: (Item | false | null | undefined)[] = [
     mv && { icon: "💶", label: "Valor", value: <>{fmtEur(mv.value)} <Delta d={mv.delta_last} /></> },
@@ -37,7 +37,7 @@ export async function ProfileTicker({ supabase, playerId }: { supabase: Db; play
     !!r?.assists_given && { icon: "🅰️", label: "Asist.", value: r.assists_given },
     !!r?.yellows && { icon: "🟨", label: "Amarillas", value: r.yellows },
     !!r?.reds && { icon: "🟥", label: "Rojas", value: r.reds },
-    trophies && trophies.length > 0 && { icon: "🎖️", label: "Trofeos", value: `${trophies.filter((t) => t.unlocked_at).length} de ${trophies.length}` },
+    !!trophies?.total && { icon: "🎖️", label: "Trofeos", value: `${trophies.unlocked} de ${trophies.total}` },
     !!w?.played && { icon: "⚔️", label: "Partidos", value: w.played },
   ];
   const list = items.filter(Boolean) as Item[];

@@ -22,6 +22,7 @@ async function login(page: Page, username: string) {
   await page.fill("#password", PASS);
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await page.waitForLoadState("networkidle"); // el sobre de trofeos se calcula en cliente tras cargar
   psql("update public.player_trophies set seen = true where player_id in (select id from public.players where username like 'e2e\\_%')");
   await page.reload();
 }
@@ -71,6 +72,8 @@ test("a) carta en el perfil del jugador", async ({ page }) => {
   expect(media).toBeGreaterThan(60);
   await expect(card).toContainText("TIR");
   await expect(card).toContainText("Comparar con mi carta");
+  await expect(card.getByTestId("carta")).toHaveAttribute("aria-label", /media \d+/);
+  await expect(card.getByTestId("carta-fondo")).toHaveAttribute("src", /\/cartas\/base\/\w+\.webp$/);
   await page.goto(`/jugadores/${pid("g")}`);
   await expect(page.getByTestId("carta-jugador")).toContainText("PAR");
   await page.screenshot({ path: "test-results/cartas-jugador.png", fullPage: true });
@@ -85,6 +88,9 @@ test("b) álbum: ediciones, filtro por rareza y siluetas", async ({ page }) => {
   await expect(album).toContainText("Modo Dios");
   await expect(album.getByTestId("silueta").first()).toBeVisible();
   await expect(album).toContainText("próximamente");
+  await expect(album.getByTestId("edicion").first().getByTestId("carta-fondo")).toHaveAttribute("src", /\/cartas\/especial\//);
+  await expect(album.getByTestId("edicion").first().getByTestId("carta")).toHaveAttribute("aria-label", /edición/);
+  await expect(album.getByTestId("silueta").first().locator("img")).toHaveAttribute("src", /\/cartas\/especial\//);
   await page.goto("/perfil/cartas?r=carton");
   await expect(page.getByTestId("album")).toContainText("Aún no hay cartas especiales de esa rareza");
   await page.screenshot({ path: "test-results/cartas-album.png", fullPage: true });

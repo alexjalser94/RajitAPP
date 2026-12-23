@@ -30,6 +30,7 @@ async function login(page: Page, username: string) {
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   // Los trofeos concedidos abren un sobre: se marcan vistos y se recarga.
+  await page.waitForLoadState("networkidle"); // el sobre de trofeos se calcula en cliente tras cargar
   psql("update public.player_trophies set seen = true where player_id in (select id from public.players where username like 'e2e\\_%')");
   await page.reload();
 }

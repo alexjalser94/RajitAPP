@@ -130,7 +130,8 @@ $$;
 revoke execute on function public.card_series() from public, anon, authenticated;
 
 -- Ediciones especiales: una fila por (jugador, tipo, partido). Solo las derivables hoy y fiables.
-create function public.card_editions()
+-- card_editions_from recibe la serie ya calculada (jsonb de card_series) para no recalcularla.
+create function public.card_editions_from(p_series jsonb)
 returns table (player_id uuid, edition text, match_id uuid, played_on date, jornada smallint)
 language sql stable security definer set search_path = '' as $$
   with prm as (select public.card_params() p),
@@ -138,7 +139,9 @@ language sql stable security definer set search_path = '' as $$
   sx as materialized (
     select cs.*, lag(cs.f) over w pf, lag(cs.vaya) over w pv, lag(cs.overall) over w po,
            count(*) filter (where cs.vaya) over w cv
-      from public.card_series() cs window w as (partition by cs.player_id order by cs.ord)
+      from jsonb_to_recordset(p_series) cs(player_id uuid, match_id uuid, played_on date, ord int, overall numeric,
+                                           f numeric, score numeric, mvp boolean, dandy boolean, vaya boolean)
+     window w as (partition by cs.player_id order by cs.ord)
   ), pre as (
     select sx.player_id, sx.match_id, sx.mvp,
            rank() over (partition by sx.match_id order by coalesce(sx.po, (prm.p->>'start')::numeric)) rk,
@@ -175,6 +178,19 @@ language sql stable security definer set search_path = '' as $$
   )
   select distinct ev.player_id, ev.e, ev.match_id, fm.played_on, fm.jornada
     from ev join ok on ok.id = ev.player_id join fm on fm.id = ev.match_id
+$$;
+revoke execute on function public.card_editions_from(jsonb) from public, anon, authenticated;
+
+create function public.card_series_json() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(to_jsonb(s)), '[]'::jsonb) from public.card_series() s
+$$;
+revoke execute on function public.card_series_json() from public, anon, authenticated;
+
+create function public.card_editions()
+returns table (player_id uuid, edition text, match_id uuid, played_on date, jornada smallint)
+language sql stable security definer set search_path = '' as $$
+  select * from public.card_editions_from(public.card_series_json())
 $$;
 revoke execute on function public.card_editions() from public, anon, authenticated;
 
@@ -227,8 +243,13 @@ begin
     return null;
   end if;
   with prm as (select public.card_params() p),
-  cs as materialized (select * from public.card_series() s where s.player_id = v_p),
-  ed as materialized (select * from public.card_editions() e where e.player_id = v_p),
+  sj as materialized (select public.card_series_json() j),
+  cs as materialized (
+    select s.* from sj, jsonb_to_recordset(sj.j) s(player_id uuid, match_id uuid, played_on date, jornada smallint, ord int,
+         overall numeric, attrs jsonb, estimated text[], gk boolean, f numeric, score numeric, mvp boolean, dandy boolean,
+         vaya boolean)
+     where s.player_id = v_p),
+  ed as materialized (select e.* from sj, public.card_editions_from(sj.j) e where e.player_id = v_p),
   er as (
     select ed.*, snap.overall, snap.attrs, coalesce(snap.gk, false) gk,
            case when extract(month from ed.played_on) >= 8

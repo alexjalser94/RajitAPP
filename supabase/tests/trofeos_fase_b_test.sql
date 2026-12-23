@@ -1,6 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(65);
+update private.mission_seed set since = '-infinity'; -- tests: partidos de prueba anteriores al corte
+select plan(66);
 
 -- 0097: trofeos de Fase B. Las fuentes (affinity_pairs, card_series, card_editions, mission_results, season_over)
 -- se sustituyen por stubs SOLO en esta transacción para probar las reglas de trophy_status_v3 de forma aislada.
@@ -55,7 +56,7 @@ language sql stable set search_path = '' as $$
          null::numeric, null::numeric, false, false, false
     from (values (1,1,38), (1,2,86), (1,3,99), (1,4,70), (2,1,45), (2,2,60), (3,1,80), (3,2,72)) v(x, o, ov)
 $$;
-create or replace function public.card_editions()
+create or replace function public.card_editions_from(p_series jsonb)
 returns table (player_id uuid, edition text, match_id uuid, played_on date, jornada smallint)
 language sql stable set search_path = '' as $$
   select pg_temp.p(1), e, pg_temp.m(1), null::date, null::smallint from unnest(array['mvp', 'nvp', 'dandy', 'heroe', 'winter']) e
@@ -200,6 +201,12 @@ select isnt((select unlocked_at from public.my_trophies(2001) where key = 'crist
 reset role;
 select is((select count(*)::int from public.player_trophies where player_id = pg_temp.p(12) and trophy_key = 'cristobal_colon'),
           1, 'Colón sin duplicar');
+-- Sin ningún negativo también se consigue (decisión del dueño: los negativos no cuentan).
+delete from public.player_trophies pt using public.trophies t
+ where pt.player_id = pg_temp.p(12) and t.key = pt.trophy_key and t.negative;
+set local role authenticated;
+select isnt((select unlocked_at from public.my_trophies(2001) where key = 'cristobal_colon'), null, 'Colón sin trofeos negativos');
+reset role;
 
 select * from finish();
 rollback;
