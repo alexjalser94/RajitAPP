@@ -12,6 +12,7 @@ import { FormArrow, MarketCard, StatusIcon, marketValues } from "@/lib/market";
 import { RetosCard } from "./retos-card";
 import { FormCard } from "./form-card";
 import { QuimicaCard } from "./quimica-card";
+import { GoalsCard } from "./goals-card";
 import { CartaCard } from "./carta-card";
 import type { PlayerCard } from "@/lib/cards";
 import { RECORDS, type RecordRow } from "@/lib/records";
@@ -77,7 +78,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
       </header>
       <MarketCard supabase={supabase} playerId={p.id} mv={market[p.id]} />
       {!p.pending && <FormCard f={((pf ?? []) as PlayerForm[])[0] ?? null} hist={(fh ?? []) as FormPoint[]} />}
-      {!p.pending && <CartaCard c={pc as PlayerCard | null} name={p.display_name} position={pos[0] ?? null} self={p.id === me.id} />}
+      {!p.pending && <CartaCard c={pc as PlayerCard | null} name={p.display_name} position={pos[0] ?? null} self={p.id === me.id} photo={urls[p.avatar_path ?? ""]} />}
       {!!w && <StatsCard w={w} acts={acts} />}
       {(() => {
         const mine = new Set(((rb ?? []) as RecordRow[]).filter((r) => r.holders.some((h) => h.player_id === p.id)).map((r) => r.key));
@@ -91,6 +92,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
         );
       })()}
       {!p.pending && <QuimicaCard supabase={supabase} playerId={p.id} />}
+      {!p.pending && <GoalsCard supabase={supabase} playerId={p.id} />}
       {!!retos && <RetosCard c={retos as PlayerChallenges} />}
       <PlayerFeedback data={fb as Feedback | null} self={p.id === me.id} name={p.display_name} />
       {/* Comentarios en vivo (0069): solo de partidos abiertos con 3 o más comentarios que ya votaste. */}

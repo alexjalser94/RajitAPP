@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
 import { ActionForm, Avatar } from "../../../ui";
 import { submitMonthVote } from "./actions";
+import { MonthlyAwards } from "./monthly-awards";
 
 type Candidate = { player_id: string; display_name: string; avatar_path: string | null; avg_top3: number; n_matches: number };
 
@@ -43,6 +44,7 @@ export default async function MesPage({ params }: PageProps<"/mes/[ym]">) {
         <Link href={`/mes/${shift(ym, 1)}`} className="min-h-11 content-center">Siguiente →</Link>
       </nav>
       <h1 className="first-letter:uppercase">{label}</h1>
+      <MonthlyAwards supabase={supabase} month={month} />
 
       {cats.map(({ category, candidates, ballot, res }) => (
       <div key={category} className="flex flex-col gap-4">

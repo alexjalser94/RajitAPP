@@ -422,3 +422,26 @@ export async function saveLineup(match: string, slots: { player_id: string; x: n
     return fail(e);
   }
 }
+
+export async function saveSeason(_: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    const { supabase } = await admin();
+    const id = str(fd, "id");
+    const label = str(fd, "label");
+    const starts = str(fd, "starts_on");
+    const ends = str(fd, "ends_on");
+    if (!/^\d{4}\/\d{2}$/.test(label)) throw new Error("La etiqueta debe tener el formato 2026/27.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(starts) || !/^\d{4}-\d{2}-\d{2}$/.test(ends)) throw new Error("Fechas inválidas.");
+    const { error } = await supabase.rpc("admin_upsert_season", {
+      p_id: id ? Number(id) : null,
+      p_label: label,
+      p_starts: starts,
+      p_ends: ends,
+    });
+    if (error) throw new Error(error.message);
+    revalidatePath("/admin/temporadas");
+    return { ok: `Temporada ${label} guardada.` };
+  } catch (e) {
+    return fail(e);
+  }
+}
