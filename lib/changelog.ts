@@ -1,0 +1,138 @@
+// Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
+// la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
+export const APP_VERSION = "1.0.2";
+
+export type ChangelogItem = {
+  /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
+  heading?: string;
+  text: string;
+  /** Migraciones de Supabase asociadas (NNNN). */
+  migrations?: string[];
+};
+export type ChangelogEntry = { version: string; date: string; title: string; summary: string; items: ChangelogItem[] };
+
+/** m(1, 6) → ["0001"…"0006"]; m(8) → ["0008"]. */
+const m = (a: number, b = a) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i).padStart(4, "0"));
+const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
+  items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
+
+export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.2",
+    date: "2026-12-23",
+    title: "Fase C: temporadas, museo y objetivos",
+    summary: "La temporada tiene fechas propias, premios del mes y de la temporada, una gala del vestuario y objetivos personales.",
+    items: [
+      ...h("23 dic · Fase C", [
+        ["Temporadas con fechas que fija el admin: la app sabe cuál es la temporada actual y cuándo acaba.", m(98)],
+        ["Premios del mes automáticos, como Mejor puntuación del mes y Paquete del mes, y muchos más. Los ves en la página de cada mes.", m(99)],
+        ["Museo: premios automáticos de cada temporada, dos selecciones (Los 7 Magníficos y Los 7 Jinetes) y una galería de leyendas. El admin certifica la temporada al acabar.", m(100)],
+        ["Gala del vestuario: votación anónima de premios. Cada voto es definitivo y los ganadores se revelan en la gala.", m(101)],
+        ["Objetivos de temporada: 4 objetivos privados y un compromiso que eliges y firmas. Si lo cumples ganas valor de mercado; si lo fallas, pierdes la mitad. Se cobran al acabar la temporada, tras certificar el museo. Empiezan en 2026/27, sin contar lo anterior.", m(102)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.1",
+    date: "2026-12-23",
+    title: "Fase B: química, cartas, misiones y prensa",
+    summary: "Más vida alrededor del partido: quién se lleva bien con quién, tu carta de jugador, misiones secretas y un periódico del equipo.",
+    items: [
+      ...h("23 dic · Fase B", [
+        ["Química y vestuario: ves con quién encajas mejor y cómo se mueve el vestuario.", m(93)],
+        ["Cartas de jugador: tu media, tus atributos y una edición distinta según cómo rindes, con álbum para coleccionarlas.", m(94)],
+        ["Las cartas ahora usan un diseño propio por rareza y por edición.", []],
+        ["Misiones secretas: cada uno recibe retos privados, gana XP y hay un ranking de expedientes.", m(95)],
+        ["Sala de prensa El Rajitas: noticias del equipo, reacciones y entrevistas.", m(96)],
+        ["42 trofeos nuevos ligados a la química, las cartas, las misiones y la prensa. Los secretos siguen sin contarse.", m(97)],
+      ]),
+      ...h("22 dic · Revisión de seguridad", [
+        ["Revisamos retos, rendimiento, partidos cancelados y récords y corregimos varios fallos. No cambia nada de lo que ves, solo va más fino y seguro.", []],
+      ]),
+      ...h("22 dic · Forma y récords", [
+        ["Estado de forma: una etiqueta y una tendencia que dicen cómo vienes en tus últimos partidos.", m(91)],
+        ["Libro de Récords: las mejores marcas del equipo y quién las tiene, con las veces que se han batido.", m(92)],
+      ]),
+      ...h("22 dic · Retos entre jugadores", [
+        ["Puedes retar a otro jugador en un partido apostando euros de tu valor: gana el mejor en lo que elijáis (notas, goles, asistencias…). Hay ranking de retos y aviso cuando te retan.", m(90)],
+      ]),
+      ...h("22 dic · Partido cancelado", [
+        ["Los partidos se pueden marcar como cancelados: no cuentan para nada y nadie puede votar ni apuntarse.", m(88)],
+        ["El valor de mercado admite movimientos extra, como los de los retos.", m(89)],
+      ]),
+      { text: "Este historial se actualiza con cada versión nueva." },
+    ],
+  },
+  {
+    version: "1.0.0",
+    date: "2026-12-21",
+    title: "Primera versión completa",
+    summary: "Todo lo construido desde el arranque, agrupado por etapas.",
+    items: [
+      ...h("21 dic · 86 trofeos nuevos", [
+        ["Trofeos secretos y negativos, iconos en 3D y reglas por familias (rendimiento, asistencia, porteros, DT, votaciones, chapas y mercado).", m(86, 87)],
+      ]),
+      ...h("21 dic · Notas extremas y reacciones", [
+        ["Reacciones con emoji a los comentarios anónimos, una por persona.", m(83)],
+        ["La media ignora las notas desmedidas: se acotan para que un voto suelto no la hunda ni la dispare.", m(84)],
+        ["Con el partido cerrado ves cómo se repartieron las notas de cada uno (sin saber quién las puso).", m(85)],
+      ]),
+      ...h("21 dic · Mercado base 100 y chapas", [
+        ["El valor de mercado parte de 100 € y los estados cambian en consecuencia, hasta 31 niveles.", m(79, 80)],
+        ["Puedes ver las notas individuales que recibiste en un partido.", m(81)],
+        ["Nueva escala de estados del mercado, con anillo de color tipo carta.", m(82)],
+      ]),
+      ...h("21 dic · Mercado al día y temporada completa", [
+        ["El partido se cierra solo cuando están todos los votos y la temporada dura hasta la última jornada.", m(72, 78)],
+      ]),
+      ...h("20 dic · Cierre automático y ranking en vivo", [
+        ["Con la votación abierta, quien ya votó ve el resumen, la clasificación y los comentarios; también hay usuarios con punto.", m(68, 71)],
+      ]),
+      ...h("20 dic · Foto de perfil y mes por equipo", [
+        ["Foto de perfil desde galería o cámara, Trozo del mes, valorar al equipo, chapa tortuga, «Capucha al bus» y -3 € por no venir.", m(66, 67)],
+      ]),
+      ...h("19-20 dic · Perfiles pendientes y posiciones", [
+        ["Alineación sobre el campo, jugadores todavía sin cuenta, hasta 3 posiciones, mote @usuario y botones «Voy» y «No puedo ir».", m(59, 65)],
+      ]),
+      ...h("18 dic · Un premio por partido", [
+        ["Un solo MVP, Dandy y ÑVP por partido, asistencias pendientes, resultados en vivo sin mínimo, invitaciones reutilizables y buzón con tickets.", m(54, 58)],
+      ]),
+      ...h("18 dic · Fuego amigo y resumen", [
+        ["Chapa Fuego amigo, resumen del partido, trofeo de gol en propia, motivo de amarilla y posición favorita.", m(47, 53)],
+      ]),
+      ...h("18 dic · Endurecimiento", [
+        ["Las asistencias exigen el informe del goleador, «sin respuesta» en la convocatoria, El Sinvergüenza y cierre de informes.", m(42, 46)],
+      ]),
+      ...h("17-18 dic · Valor de mercado y resultados en vivo", [
+        ["Cada jugador tiene un valor en euros que sube y baja con sus partidos, y los resultados en vivo se actualizan cada 3 votos.", m(40, 41)],
+      ]),
+      ...h("17 dic · Trofeos de fútbol y MVP único", [
+        ["Logros, goles por tipo, Rajador y un Wrapped mucho más completo.", m(33, 39)],
+      ]),
+      ...h("17 dic · Asistencias con destinatario y sobre de trofeo", [
+        ["Se guarda quién asiste a quién, los dieces cuentan para trofeos y los trofeos nuevos llegan en un sobre animado.", m(29, 32)],
+      ]),
+      ...h("17 dic · Convocatoria de WhatsApp y titulares", [
+        ["Titulares y portero, penaltis, faltas, chilenas, motivo de ausencia e importación de la convocatoria de WhatsApp (administradores).", m(25, 28)],
+      ]),
+      ...h("17 dic · Chapas múltiples y primeros trofeos", [
+        ["Hasta 3 chapas por valoración, goles en propia, asistencias y 30 trofeos.", m(20, 23)],
+      ]),
+      ...h("16-17 dic · Informes, chapas y buzón", [
+        ["Informe personal tras el partido (goles, tarjetas), catálogo de chapas, buzón de sugerencias y la chapa Vaya día.", [...m(14, 15), ...m(18, 19)]],
+      ]),
+      ...h("16-17 dic · Liga y comentarios", [
+        ["Pestaña Liga y el apartado «Lo que dicen de ti».", m(16)],
+      ]),
+      ...h("16 dic · Inscripción y roles", [
+        ["Te apuntas a los partidos, el administrador aprueba, hay jugadores, DT y espectadores, y la alineación queda fijada al empezar a votar.", m(11, 13)],
+      ]),
+      ...h("16 dic · Calendario y login", [
+        ["Calendario completo de la liga y pantalla de entrada animada.", [...m(7), ...m(10)]],
+      ]),
+      ...h("16 dic · Arranque", [
+        ["Entras con usuario y contraseña, valoras de -2 a 10 de forma anónima, ves notas, trofeos y la nota opcional del rival, y llega la primera «rajada».", [...m(1, 6), ...m(8, 9)]],
+      ]),
+    ],
+  },
+];

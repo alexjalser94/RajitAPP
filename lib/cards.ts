@@ -2,14 +2,15 @@
 // rarityOf solo se usa como respaldo y en tests).
 export type Rarity = "carton" | "madera" | "bronce" | "plata" | "oro" | "oro_elite" | "galactico";
 
-export const RARITIES: readonly { key: Rarity; min: number; label: string; finish: string }[] = [
-  { key: "galactico", min: 95, label: "Galáctico", finish: "bg-[conic-gradient(from_200deg,#7c3aed,#06b6d4,#f472b6,#facc15,#7c3aed)] text-white" },
-  { key: "oro_elite", min: 85, label: "Oro élite", finish: "bg-[linear-gradient(135deg,#3b2a05,#b8860b_45%,#fff3b0_55%,#8a6508)] text-amber-50" },
-  { key: "oro", min: 75, label: "Oro", finish: "bg-[linear-gradient(135deg,#f6d365,#d4a017_60%,#b8860b)] text-stone-900" },
-  { key: "plata", min: 60, label: "Plata", finish: "bg-[linear-gradient(135deg,#f1f5f9,#94a3b8_60%,#64748b)] text-slate-900" },
-  { key: "bronce", min: 50, label: "Bronce", finish: "bg-[linear-gradient(135deg,#f3c49b,#b87333_60%,#7c4a1e)] text-stone-900" },
-  { key: "madera", min: 40, label: "Madera", finish: "bg-[repeating-linear-gradient(100deg,#a47148_0_6px,#8b5a2b_6px_10px,#b07d4f_10px_16px)] text-amber-50" },
-  { key: "carton", min: 0, label: "Cartón", finish: "bg-[#c8a97e] text-stone-800" },
+// dark = fondo claro (plata, oro, cartón): texto oscuro con halo claro; el resto, texto blanco con sombra.
+export const RARITIES: readonly { key: Rarity; min: number; label: string; dark?: boolean }[] = [
+  { key: "galactico", min: 95, label: "Galáctico" },
+  { key: "oro_elite", min: 85, label: "Oro élite" },
+  { key: "oro", min: 75, label: "Oro", dark: true },
+  { key: "plata", min: 60, label: "Plata", dark: true },
+  { key: "bronce", min: 50, label: "Bronce" },
+  { key: "madera", min: 40, label: "Madera" },
+  { key: "carton", min: 0, label: "Cartón", dark: true },
 ];
 
 export const rarityOf = (overall: number): Rarity => (RARITIES.find((r) => overall >= r.min) ?? RARITIES[RARITIES.length - 1]).key;
@@ -46,6 +47,19 @@ export const EDITIONS: readonly { key: string; label: string; emoji: string; how
   { key: "fantasy", label: "Fantasy del chino", emoji: "🥡", how: "Fantasy", soon: true },
 ];
 export const editionInfo = (k: string) => EDITIONS.find((e) => e.key === k);
+
+// Fondos WebP 512x768 en public/cartas. Clave de edición -> fichero cuando no coinciden.
+const EDITION_FILES: Record<string, string> = {
+  cono_oro: "cono_de_oro", sinverguenza: "sinverguenza_edition", wallapop: "road_to_wallapop", winter: "winter_wildcards",
+  heroe: "heroe_inesperado", futuras: "futuras_estrellas", balon_oro: "balon_de_oro", fantasy: "fantasy_del_chino",
+};
+// Fondos sin edición todavía (fases futuras; wotm = Paquete del Mes cuando potm se separe). No se usan aún.
+export const SPARE_BACKGROUNDS = [
+  "wotm", "flashback", "record_historico", "wots", "fin_de_una_era", "resurreccion", "caida_del_imperio", "invencible",
+  "crisis_infinita", "montana_rusa", "futbolista_de_cristal", "se_busca", "ultimate_paquete",
+].map((f) => `/cartas/especial/${f}.webp`);
+export const rarityBackground = (k: string) => `/cartas/base/${rarityInfo(k).key}.webp`;
+export const editionBackground = (k: string) => `/cartas/especial/${EDITION_FILES[k] ?? k}.webp`;
 
 export type CardPoint = { match_id: string; jornada: number | null; played_on: string; overall: number };
 export type PlayerCard = {

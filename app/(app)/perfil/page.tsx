@@ -9,6 +9,8 @@ import { changePassword, sendSuggestion } from "./actions";
 import { wrappedAvailable } from "@/lib/wrapped-availability";
 import { TrophyPages, type ProfileTrophy } from "./trophy-pages";
 import { MarketCard, marketValues } from "@/lib/market";
+import { APP_VERSION } from "@/lib/changelog";
+import { ChangelogButton } from "./changelog-button";
 
 export default async function PerfilPage() {
   const { supabase, user, player } = await requireMember();
@@ -73,6 +75,10 @@ export default async function PerfilPage() {
           <button className="btn-ghost">Enviar a los administradores</button>
         </ActionForm>
       </section>
+      <div className="flex items-center justify-center gap-2 pb-2 text-xs text-muted">
+        RajitAPP v{APP_VERSION}
+        <ChangelogButton />
+      </div>
     </>
   );
 }
