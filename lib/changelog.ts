@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.8";
+export const APP_VERSION = "1.0.9";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -18,6 +18,7 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
 
+{ version: "1.0.9", date: "2026-12-23", title: "Correcciones de seguridad y reglas", summary: "Ajustes de misiones, trofeos y contrato.", items: [ ...h("23 dic · Correcciones", [ ["Correcciones de seguridad y reglas: la misión Aquí no pasa nadie se resuelve con el marcador público, Cristóbal Colón ya no exige Resurrección divina y el contrato no muestra la confianza a terceros.", m(110)], ]), ], },
 { version: "1.0.8", date: "2026-12-23", title: "Cada temporada empieza de cero", summary: "Valor de mercado, clasificación y forma se reinician con cada temporada.", items: [ ...h("23 dic · Temporadas", [ ["Al empezar una temporada nueva, el valor de mercado, la clasificación y la forma arrancan de cero; el histórico se conserva.", m(109)], ]), ], },
 { version: "1.0.7", date: "2026-12-23", title: "Forma del equipo y noticias de récords", summary: "El equipo también tiene termómetro.", items: [
   ...h("23 dic · Forma y prensa", [

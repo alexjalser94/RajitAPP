@@ -15,7 +15,6 @@
 -- * Coste: records_book cuesta ~1,1 s con 30 partidos (> 300 ms). Se cachea en records_cache (RLS sin políticas ni
 --   grants; TTL 3 min como phase_c_freeze) que refresca my_trophies; los 5 de récords pueden ir hasta 3 min por detrás.
 --   form_series y challenge_results se materializan una vez por llamada.
-set local statement_timeout = 0; -- db push: backfill/precalentado no deben cortarse
 
 create table public.records_cache (
   id int primary key default 1 check (id = 1),
@@ -199,7 +198,7 @@ begin
   -- 0107: caché de records_book (trofeos de récords). Un fallo no tumba el resto de trofeos.
   begin
     perform public.records_cache_refresh();
-  exception when others or query_canceled then
+  exception when others then
     raise warning 'my_trophies records_cache_refresh: % %', sqlstate, sqlerrm;
   end;
   select coalesce(array_agg(distinct ts.key), '{}') into v_ok
@@ -231,7 +230,7 @@ begin
                   -- 0103: tampoco los que exigen un premio negativo (dos_caras_mes, amado_odiado, renacimiento, cambio_turno).
                   -- 0107: tampoco los 5 de récords (revocables) ni perfeccion_forma.
                   where not t.honorary and not t.negative
-                    and t.key not in ('cristobal_colon', 'el_antiheroe', 'resurreccion_divina', 'dos_caras_mes', 'amado_odiado', 'renacimiento', 'cambio_turno',
+                    and t.key not in ('cristobal_colon', 'el_antiheroe', 'dos_caras_mes', 'amado_odiado', 'renacimiento', 'cambio_turno',
                                       'hombre_record', 'dueno_historia', 'orgullo_libros', 'verguenza_libros', 'jekyll_libros',
                                       'perfeccion_forma')
                     and not (t.key = any (v_meta_ok))

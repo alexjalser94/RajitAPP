@@ -12,7 +12,6 @@
 -- * Coste: los récords leen records_cache (sin recalcular records_book, ~1 s); la forma solo se calcula si se cerró
 --   algún partido desde forma_check. Ponytail: la noticia de récord llega cuando records_cache se refresca (my_trophies).
 -- * Internas (sin grant): team_form_params, press_records_forma. RPC miembros: team_form.
-set local statement_timeout = 0; -- db push: backfill/precalentado no deben cortarse
 
 alter table public.press_state
   add column if not exists record_base jsonb not null default '{}',
@@ -139,8 +138,6 @@ begin
   end if;
 
   -- Forma: solo si se cerró algún partido desde la última pasada.
-  -- ponytail: un partido marcado finished después de su voting_closes_at y de otra pasada puede no generar la
-  -- noticia de forma (limitación aceptada); usar un updated_at de matches si importa.
   if not exists (select 1 from public.matches m, public.press_state ps
                   where m.published and m.finished and not m.cancelled
                     and m.voting_closes_at > ps.forma_check and m.voting_closes_at <= now()) then
