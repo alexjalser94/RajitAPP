@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(62);
+select plan(64);
 
 -- 0103: trofeos de Fase C, ediciones de carta, exclusión del pago de objetivos y prensa. Los congelados
 -- (season_goals/settlements, season_award_results, month_award_results, legend_unlocks) se siembran a mano.
@@ -243,6 +243,17 @@ select pg_temp.as_user(20);
 select isnt((select unlocked_at from public.my_trophies(2001) where key = 'cristobal_colon'), null,
             'Colón vuelve con los nuevos positivos (ignora negativos)');
 reset role;
+
+
+-- Precalentado de 0103 (el DO corre con la BD vacía en db reset; aquí se reproduce su cuerpo con admin y partidos):
+-- press_generate como admin salta el TTL, no falla y deja last_run al día.
+update public.press_state set last_run = '-infinity' where id;
+update public.players set is_admin = true where id = pg_temp.p(1);
+select set_config('request.jwt.claims', json_build_object('sub', p.user_id, 'role', 'authenticated')::text, true)
+  from public.players p where p.id = pg_temp.p(1);
+select lives_ok('select public.press_generate()', 'precalentado: press_generate de admin no falla');
+select set_config('request.jwt.claims', '{}', true);
+select ok((select last_run > now() - interval '1 minute' from public.press_state), 'precalentado: press_state.last_run al día');
 
 select * from finish();
 rollback;

@@ -929,3 +929,22 @@ begin
   perform set_config('request.jwt.claims', '{}', true);
 end $$;
 
+
+
+-- Precalentado: la primera press_generate real congela de golpe meses cerrados, liquida misiones/objetivos, etc.
+-- (~7,6 s medidos, > statement_timeout de la API). Se hace aquí, sin límite, como el primer admin activo SOLO en esta
+-- transacción (press_generate de admin salta el TTL y deja last_run = now()). Sin admin o sin partidos, nada.
+-- Un fallo solo emite WARNING: nunca tumba la migración (la home seguirá calculando perezosamente).
+do $$
+declare v_uid uuid := (select p.user_id from public.players p
+                        where p.active and p.is_admin and not p.pending and p.user_id is not null
+                        order by p.created_at limit 1);
+begin
+  if v_uid is null or not exists (select 1 from public.matches) then return; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_uid, 'role', 'authenticated')::text, true);
+  perform public.press_generate();
+  perform set_config('request.jwt.claims', '{}', true);
+exception when others then
+  perform set_config('request.jwt.claims', '{}', true);
+  raise warning '0103 precalentado press_generate: % %', sqlstate, sqlerrm;
+end $$;
