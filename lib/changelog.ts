@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.6";
+export const APP_VERSION = "1.0.7";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -18,6 +18,12 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
 
+{ version: "1.0.7", date: "2026-12-23", title: "Forma del equipo y noticias de récords", summary: "El equipo también tiene termómetro.", items: [
+  ...h("23 dic · Forma y prensa", [
+    ["En el inicio verás la forma del equipo: últimos resultados (V/E/D), su estado (de «Disolución del club» a «Brasil del 70») y las rachas activas.", m(108)],
+    ["El Rajitas publica cuando alguien bate un récord histórico y cuando un jugador entra en Modo Dios (85 de forma) o cae por debajo de 15. Los récords y formas de antes no generan noticias.", m(108)],
+  ]),
+] },
 { version: "1.0.6", date: "2026-12-23", title: "Trofeos secretos de retos, forma y récords", summary: "37 trofeos secretos nuevos por descubrir.", items: [ ...h("23 dic · Trofeos", [ ["37 trofeos secretos nuevos ligados a los retos entre jugadores, al estado de forma y a los récords históricos. Los de récords se pierden si te quitan el récord. Los que ya tuvieras ganados aparecen sin sobre.", m(107)], ]), ], },
 { version: "1.0.5", date: "2026-12-23", title: "Misiones de portero", summary: "Quien suele ponerse de portero puede recibir misiones pensadas para la portería.", items: [ ...h("23 dic · Misiones", [ ["Misiones de portero: si has jugado de portero en al menos 2 de tus 3 últimos partidos, a veces tu misión secreta será de portería (no encajar, parar un penalti, chapas Pulpo o Salvador...). Si ese día no juegas de portero, la misión se anula. Solo para partidos a partir de ahora.", m(106)], ]), ], },
 { version: "1.0.4", date: "2026-12-23", title: "Contrato del jugador", summary: "Cada jugador tiene un contrato ficticio, sin efectos reales, que se pone al día con sus partidos.", items: [ ...h("23 dic · Contrato", [ ["Contrato del jugador: un contrato ficticio, sin efectos reales, con rol y estado que se ponen al día con tus partidos, cláusula, historial y archivo por temporada. Sale en tu perfil y en el de los demás, y El Rajitas cuenta los cambios importantes.", m(105)], ]), ], },

@@ -46,6 +46,9 @@ export const RECORDS: readonly { key: string; section: RecordSection; label: str
   { key: "forma_max", section: "forma", label: "Mejor estado de forma", emoji: "🌡️" },
 ];
 
+/** Nombre del récord (noticias de prensa 'record'); clave desconocida = la clave legible. */
+export const recordLabel = (k: string) => RECORDS.find((r) => r.key === k)?.label ?? k.replaceAll("_", " ");
+
 export const SECTIONS: readonly { key: RecordSection; label: string }[] = [
   { key: "partido", label: "Un partido" },
   { key: "acumulado", label: "Históricos" },

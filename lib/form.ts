@@ -76,6 +76,29 @@ export function activeStreaks(streaks: Record<string, number> | null | undefined
     .map(([k, s]) => ({ key: k, label: s.label, good: s.good, length: streaks![k] }));
 }
 
+// Forma colectiva (0108 team_form): 10 tramos del doc; band = mínimo del tramo.
+export const TEAM_BANDS: readonly Band[] = [
+  { min: 90, label: "Brasil del 70" },
+  { min: 80, label: "Candidatos a la Champions" },
+  { min: 70, label: "Equipo serio" },
+  { min: 60, label: "Proyecto ilusionante" },
+  { min: 50, label: "Equipo de barrio" },
+  { min: 40, label: "En tierra de nadie" },
+  { min: 30, label: "Crisis institucional" },
+  { min: 20, label: "Al borde del descenso emocional" },
+  { min: 10, label: "Vestuario roto" },
+  { min: 0, label: "Disolución del club" },
+];
+export const teamLevel = (form: number | null) => (form == null ? null : (byMin(TEAM_BANDS, form)?.label ?? null));
+
+type TeamStreak = { current: number; best: number };
+export type TeamForm = {
+  form: number | null; band: number | null; n: number; trend: number | null;
+  last: { match_id: string; res: "V" | "E" | "D"; gf: number; ga: number; r: number }[];
+  streaks: Record<"win" | "unbeaten" | "loss" | "winless" | "scoring" | "clean", TeamStreak>;
+};
+export const TEAM_STREAKS = { win: "victorias", unbeaten: "sin perder", loss: "derrotas", winless: "sin ganar", scoring: "marcando", clean: "portería a cero" } as const;
+
 /** Fila de player_form (0091). */
 export type PlayerForm = {
   player_id: string; form: number | null; form_raw: number | null; trend: number | null; n: number; rusty: boolean;
