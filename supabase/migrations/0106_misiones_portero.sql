@@ -91,7 +91,7 @@ language sql immutable set search_path = '' as $$
     ('guantes_nuevos', 'goalkeeper', 'facil', 'Guantes nuevos', 'Sin chapa Manos de mantequilla', false, false),
     ('el_pulpo', 'goalkeeper', 'media', 'El pulpo', 'Al menos 2 chapas Pulpo', false, false),
     ('san_casillas', 'goalkeeper', 'media', 'San Casillas', 'Al menos 3 chapas Salvador', false, false),
-    ('aqui_no_pasa', 'goalkeeper', 'dificil', 'Aquí no pasa nadie', 'Encajar como mucho 1 gol', true, false),
+    ('aqui_no_pasa', 'goalkeeper', 'dificil', 'Aquí no pasa nadie', 'Encajar como mucho 1 gol', false, false),
     ('especialista', 'goalkeeper', 'dificil', 'Especialista', 'Parar al menos 1 penalti', true, false),
     ('neuer_barrio', 'goalkeeper', 'dificil', 'Neuer de barrio', 'Al menos 1 asistencia', true, false),
     ('cerrado_vacaciones', 'goalkeeper', 'dificil', 'Cerrado por vacaciones', 'Tu equipo no encaja', false, false),
@@ -451,7 +451,7 @@ language sql stable security definer set search_path = '' as $$
       when 'guantes_nuevos' then coalesce((x.bj->>'mantequilla')::int, 0) = 0
       when 'el_pulpo' then coalesce((x.bj->>'pulpo')::int, 0) >= 2
       when 'san_casillas' then coalesce((x.bj->>'salvador')::int, 0) >= 3
-      when 'aqui_no_pasa' then x.gc <= 1
+      when 'aqui_no_pasa' then x.ga <= 1 -- A1: marcador público (goals_conceded es NOT NULL DEFAULT 0)
       when 'especialista' then x.ps >= 1
       when 'neuer_barrio' then x.asi >= 1
       when 'cerrado_vacaciones' then x.ga = 0

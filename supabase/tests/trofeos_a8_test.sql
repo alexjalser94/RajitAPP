@@ -206,7 +206,7 @@ update public.trophies set revocable = false;
 insert into public.player_trophies (player_id, trophy_key)
 select pg_temp.p(6), t.key from public.trophies t
  where not t.honorary and not t.negative
-   and t.key not in ('caza_tesoros', 'cristobal_colon', 'el_antiheroe', 'dos_caras_mes', 'amado_odiado', 'renacimiento',
+   and t.key not in ('caza_tesoros', 'cristobal_colon', 'el_antiheroe', 'resurreccion_divina', 'dos_caras_mes', 'amado_odiado', 'renacimiento',
                      'cambio_turno', 'hombre_record', 'dueno_historia', 'orgullo_libros', 'verguenza_libros', 'jekyll_libros',
                      'perfeccion_forma', 'incombustible');
 set local role authenticated;

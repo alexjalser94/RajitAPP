@@ -29,7 +29,7 @@ test("a) admin crea temporada, solape rechazado, sin borrado y aviso de inicio",
   await page.locator("#season-start").fill("2031-08-01");
   await page.locator("#season-end").fill("2032-06-30");
   await page.getByRole("button", { name: "Guardar temporada" }).click();
-  await expect(page.getByRole("status")).toContainText("Temporada 2031/32 guardada.");
+  await expect(page.getByRole("status").filter({ hasNotText: "✕" })).toContainText("Temporada 2031/32 guardada.");
   await expect(page.locator("li", { hasText: "2031/32" })).toBeVisible();
 
   await page.locator("#season-label").fill("2032/33");

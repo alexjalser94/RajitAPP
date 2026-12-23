@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(46);
+select plan(47);
 
 -- 0105 Contrato del jugador. Temporadas propias: 901 (certificada) y 902 (actual). Notas constantes (3 votantes).
 -- p1 solo M1 | p2 M1-M5 nota 6, ÑVP en M4 y M5 | p3 M1-M5 nota -2 y M6-M8 nota 10 | p4 M1-M4 nota 6, ausente con
@@ -105,10 +105,10 @@ select is(pg_temp.ev(5, 'renovado_objetivos'), 1, 'objetivos liquidados y comple
 select is(pg_temp.ev(5, 'vitalicio'), 1, 'leyenda: vitalicio');
 
 -- 4 idempotencia (contract_sync + press_generate dos veces)
-create temp table snap1 as select count(*) c, sum(revision) r, count(*) filter (where voided_at is null) v from public.contract_events;
+create temp table snap1 as select count(*) c, sum(revision) r, count(*) filter (where voided_at is null) v from public.contract_events where season_id = 902;
 select public.contract_sync(); select public.press_generate();
 select public.contract_sync(); select public.press_generate();
-select is((select row(count(*), sum(revision), count(*) filter (where voided_at is null))::text from public.contract_events),
+select is((select row(count(*), sum(revision), count(*) filter (where voided_at is null))::text from public.contract_events where season_id = 902),
           (select row(c, r, v)::text from snap1), 'repetir: mismos eventos y revisiones');
 select is((select count(*)::int from public.news where kind = 'contrato' and status = 'published'),
           (select count(distinct (player_id, match_id))::int from public.contract_events
@@ -128,6 +128,8 @@ set local role authenticated;
 select pg_temp.as_user(8);
 select is((public.player_contract(pg_temp.p(5)))->'components', 'null'::jsonb, 'otro miembro: sin componentes');
 select is((public.player_contract(pg_temp.p(2)))->'goals', 'null'::jsonb, 'objetivos sin liquidar: null');
+select ok((public.player_contract(pg_temp.p(1)))->'confidence' = 'null'::jsonb and (public.player_contract(pg_temp.p(1)))->'trend' = 'null'::jsonb
+          and (public.player_contract(pg_temp.p(6)))->'archive'->0->'confidence' = 'null'::jsonb, 'otro miembro: sin confianza ni tendencia (M4)');
 select ok((public.player_contract(pg_temp.p(4)))::text !~ 'lesion', 'el motivo de ausencia nunca sale');
 select pg_temp.as_user(5);
 select ok((public.player_contract(null))->'components' <> 'null'::jsonb and ((public.player_contract(null))->>'lifetime')::boolean,

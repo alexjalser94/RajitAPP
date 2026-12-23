@@ -61,7 +61,7 @@ test("a) admin certifica; el miembro ve premios por revelar y la galería", asyn
   await expect(page).toHaveURL(/\/museo$/);
   await expect(seasonCard(page)).toContainText("Sin certificar");
   await seasonCard(page).getByRole("button", { name: "Certificar" }).click();
-  await expect(page.getByRole("status")).toContainText("Temporada certificada.");
+  await expect(page.getByRole("status").filter({ hasNotText: "✕" })).toContainText("Temporada certificada.");
   await expect(seasonCard(page)).toContainText("Certificada");
   await shot(page, "museo-admin");
 
@@ -98,7 +98,7 @@ test("c) gala: votar, desierto con < 5 votos, modo presentador y museo publicado
   await login(page, U("a"));
   await page.goto(`/museo/${s}`);
   await page.getByRole("button", { name: "Abrir votación" }).click();
-  await expect(page.getByRole("status")).toContainText("Votación abierta 7 días.");
+  await expect(page.getByRole("status").filter({ hasNotText: "✕" })).toContainText("Votación abierta 7 días.");
 
   await login(page, U("b"));
   await page.goto("/museo/gala");

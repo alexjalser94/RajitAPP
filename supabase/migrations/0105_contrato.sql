@@ -253,6 +253,8 @@ begin
   if not public.is_member() then return; end if;
   if not pg_try_advisory_xact_lock(hashtext('contract_sync')) then return; end if;
   -- Solo si desde la última pasada hay algo nuevo (el admin se salta la guarda: correcciones).
+  -- ponytail: un partido marcado finished después de su voting_closes_at y de otra pasada no reactiva la guarda
+  -- (la recoge la siguiente pasada con otro cambio o la de un admin); usar un updated_at de matches si importa.
   if not public.is_admin() and not exists (
        select 1 from public.press_state ps
         where exists (select 1 from public.matches m where m.published and m.finished and not m.cancelled
@@ -421,8 +423,9 @@ begin
                   from public.matches m where m.id = v_st.match_id),
     'clause_multiplier', (public.contract_params()->>'clause_mult')::numeric,
     'value_at_update', v_st.value,
-    'confidence', round(v_st.confidence)::int,
-    'trend', v_st.trend,
+    -- M4: la confianza mezcla A (faltas con/sin motivo, privado): solo para el propio jugador.
+    'confidence', case when v_pid = v_me then round(v_st.confidence)::int end,
+    'trend', case when v_pid = v_me then v_st.trend end,
     'role', v_st.role,
     'status', v_st.status,
     'lifetime', exists (select 1 from public.legend_unlocks l where l.player_id = v_pid and not l.shame),
@@ -440,7 +443,7 @@ begin
                             and e.event_type <> 'archivado'), '[]'::jsonb),
     'archive', coalesce((select jsonb_agg(jsonb_build_object('season', e.season_id, 'label', s.label,
                                                              'role', e.snapshot->>'role', 'status', e.snapshot->>'status',
-                                                             'confidence', round((e.snapshot->>'confianza')::numeric)::int,
+                                                             'confidence', case when v_pid = v_me then round((e.snapshot->>'confianza')::numeric)::int end,
                                                              'value', (e.snapshot->>'valor')::numeric,
                                                              'clause', (e.snapshot->>'clausula')::numeric)
                                           order by s.starts_on desc)
