@@ -70,7 +70,7 @@ delete from public.seasons where label = '2099/00';
 -- (ii) Temporada 2 con un partido (RT1 y RT3).
 insert into public.seasons (label, starts_on, ends_on) values ('2026/27', '2026-08-01', '2027-06-30');
 insert into public.matches (id, jornada, played_on, opponent, goals_for, goals_against, published, finished, voting_closes_at, created_by)
-values ('c1090000-0000-0000-0000-000000000004', 1, '2026-09-05', 'M4', 1, 0, true, true, now() - interval '1 day', 'b1090000-0000-0000-0000-000000000001');
+values ('c1090000-0000-0000-0000-000000000004', 4, '2026-09-05', 'M4', 1, 0, true, true, now() - interval '1 day', 'b1090000-0000-0000-0000-000000000001');
 insert into public.attendance (match_id, player_id, role)
 select 'c1090000-0000-0000-0000-000000000004', ('b1090000-0000-0000-0000-00000000000' || p)::uuid, 'played' from unnest(array[1, 3]) p;
 insert into public.ballots (match_id, voter_id)
