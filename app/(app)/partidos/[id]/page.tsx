@@ -11,6 +11,9 @@ import { Convocatoria } from "./convocatoria";
 import { liveSignature } from "@/lib/live-signature";
 import { LiveRefresh } from "./live-refresh";
 import { Retos } from "./retos";
+import { MissionEnvelope } from "./mission-envelope";
+import { Expedientes } from "./expedientes";
+import type { Mission } from "@/lib/missions";
 import { RefreshAtOpening } from "./refresh-at-opening";
 import { ReportFields } from "./report-fields";
 import type { CommentItem, Reactions } from "@/lib/reactions";
@@ -76,6 +79,9 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const seasonLeft = editOpen === false && !!(await supabase.from("matches").select("id", { count: "exact", head: true })
     .eq("finished", false).eq("cancelled", false)).count;
   const status = votingStatus(m);
+  // Misión secreta (0095): solo la propia; la RPC la asigna dentro de la ventana previa y nunca devuelve la de otro.
+  const { data: missionData } = m.published && !m.cancelled ? await supabase.rpc("my_mission", { p_match: id }) : { data: null };
+  const mission = missionData as Mission | null;
   const res = (results ?? []) as Result[];
   // Resumen en directo (0069): con >= 3 votos y habiendo votado, aunque la votación siga abierta.
   const { data: summaryIds } = await supabase.rpc("matches_with_summary");
@@ -186,6 +192,8 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         )}
       </section>
 
+      {mission?.state === "pending" && !m.cancelled && <MissionEnvelope mission={mission} />}
+      {m.published && m.finished && <Expedientes supabase={supabase} matchId={id} />}
       {m.published && <Retos supabase={supabase} matchId={id} cancelled={m.cancelled} />}
 
       <Convocatoria

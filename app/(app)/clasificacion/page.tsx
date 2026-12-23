@@ -85,6 +85,14 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
         </span>
         <span className="text-2xl text-muted" aria-hidden>›</span>
       </Link>
+      <Link href="/misiones" className="card flex min-h-14 items-center gap-3 !py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--me-brand)]">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] text-xl" aria-hidden>🕵️</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-semibold">Misiones secretas</span>
+          <span className="text-xs text-muted">Perfil de agente y ranking de XP</span>
+        </span>
+        <span className="text-2xl text-muted" aria-hidden>›</span>
+      </Link>
       <Link href="/records" className="card flex min-h-14 items-center gap-3 !py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--me-brand)]">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] text-xl" aria-hidden>📖</span>
         <span className="flex min-w-0 flex-1 flex-col">

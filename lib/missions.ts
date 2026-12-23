@@ -1,0 +1,49 @@
+// Misiones secretas (0095): etiquetas, rangos de XP y tipos. Sorteo, cumplimiento y recompensas los decide la BD.
+export type Difficulty = "facil" | "media" | "dificil" | "legendaria";
+export type MissionState = "pending" | "completed" | "failed" | "void";
+
+export const DIFFICULTY: Record<Difficulty, { label: string; emoji: string }> = {
+  facil: { label: "Fácil", emoji: "🟢" },
+  media: { label: "Media", emoji: "🟡" },
+  dificil: { label: "Difícil", emoji: "🟠" },
+  legendaria: { label: "Legendaria", emoji: "🔴" },
+};
+export const DIFFICULTIES = Object.keys(DIFFICULTY) as Difficulty[];
+
+export const STATE_LABEL: Record<MissionState, string> = {
+  pending: "Pendiente", completed: "Cumplida", failed: "Fallida", void: "Anulada",
+};
+
+// Rangos de la spec §8 (límite inferior inclusivo).
+export const XP_RANKS = [
+  { min: 1500, label: "Leyenda del espionaje" },
+  { min: 1000, label: "James Bond municipal" },
+  { min: 750, label: "Misión imposible" },
+  { min: 500, label: "Servicio de inteligencia" },
+  { min: 350, label: "Agente especial" },
+  { min: 200, label: "Agente de campo" },
+  { min: 100, label: "Espía de mercadillo" },
+  { min: 50, label: "Agente en prácticas" },
+  { min: 0, label: "Becario CIA" },
+] as const;
+
+export function xpRank(xp: number) {
+  const i = XP_RANKS.findIndex((r) => xp >= r.min);
+  const cur = XP_RANKS[i < 0 ? XP_RANKS.length - 1 : i];
+  const next = i > 0 ? XP_RANKS[i - 1] : null;
+  return { label: cur.label, next: next ? { label: next.label, missing: next.min - xp } : null };
+}
+
+export const rewardText = (reward: number, xp: number) => `+${Number(reward).toLocaleString("es-ES")} € · ${xp} XP`;
+
+export type Mission = {
+  key: string; name: string; goal: string; difficulty: Difficulty; reward: number; xp: number;
+  role: "player" | "coach"; state: MissionState;
+};
+export type MissionFile = Mission & { player_id: string; display_name: string };
+export type MissionProfile = {
+  valid: number; completed: number; xp: number; value: number; streak: number; best_streak: number;
+  by_difficulty: Record<Difficulty, { completed: number; valid: number }>;
+  history: (Mission & { match_id: string; jornada: number | null; played_on: string; opponent: string })[];
+};
+export type MissionRankRow = { pos: number; player_id: string; xp: number; completed: number; valid: number; legendary: number; success: number };
