@@ -18,6 +18,8 @@
 -- * Redefinidas (create or replace, mismas firmas y grants): market_extras (0095), records_book (0092),
 --   goal_paid (0099), card_params/card_editions_from (0094), press_generate (0096), my_trophies (0097).
 
+set local statement_timeout = 0;  -- db push: backfill y precalentado no deben cortarse
+
 alter table public.press_state add column if not exists legend_check timestamptz not null default '-infinity';
 
 create table public.month_award_results (
@@ -359,25 +361,35 @@ begin
   if not pg_try_advisory_xact_lock(hashtext('press_generate')) then return; end if;
   if not public.is_admin() and (select s.last_run from public.press_state s) > now() - interval '3 minutes' then return; end if;
   update public.press_state set last_run = now() where id; -- WHERE obligatorio (pg_safeupdate)
+  -- Cada paso en su subtransacción: un fallo o un statement_timeout (query_canceled, que OTHERS no captura) se
+  -- registra (WARNING en el log de Postgres) y no rompe la home. last_run ya quedó fijado: no se reintenta en 3 min.
   -- Misiones pendientes de partidos visibles: la recompensa entra en el mercado sin depender de visitas.
-  perform public.mission_materialize(null);
-  perform public.mission_settle(null);
-  -- 0103: objetivos de la temporada actual, liquidación perezosa de temporadas certificadas (goal_settle ya comprueba
-  -- certificado + temporada terminada y es idempotente) y congelados de Fase C (meses cerrados y leyendas).
-  -- Cada paso en su subtransacción: un fallo se registra (WARNING en el log de Postgres) y no rompe la home.
+  begin
+    perform public.mission_materialize(null);
+    perform public.mission_settle(null);
+  exception when others or query_canceled then raise warning 'press_generate: misiones % %', sqlstate, sqlerrm;
+  end;
+  -- 0103: objetivos de la temporada actual y congelados de Fase C (meses cerrados y leyendas). La liquidación y la
+  -- congelación tras la gala se hacen al certificar / terminar la gala (triggers de abajo); aquí solo un fallback
+  -- (goal_settle comprueba certificado + temporada terminada y es idempotente) para temporadas con algo que liquidar.
   begin
     perform public.goal_materialize(cs.id) from public.current_season() cs;
-  exception when others then raise warning 'press_generate: goal_materialize % %', sqlstate, sqlerrm;
+  exception when others or query_canceled then raise warning 'press_generate: goal_materialize % %', sqlstate, sqlerrm;
   end;
   begin
     perform public.goal_settle(c.season_id) from public.museum_certifications c
-     where not exists (select 1 from public.season_goal_settlements x where x.season_id = c.season_id);
-  exception when others then raise warning 'press_generate: goal_settle % %', sqlstate, sqlerrm;
+     where not exists (select 1 from public.season_goal_settlements x where x.season_id = c.season_id)
+       and exists (select 1 from public.season_goals g where g.season_id = c.season_id)
+       and exists (select 1 from public.goal_scope(c.season_id));  -- sin partidos que cuenten no inserta nada (B1)
+  exception when others or query_canceled then raise warning 'press_generate: goal_settle % %', sqlstate, sqlerrm;
   end;
   begin
     perform public.phase_c_freeze();
-  exception when others then raise warning 'press_generate: phase_c_freeze % %', sqlstate, sqlerrm;
+  exception when others or query_canceled then raise warning 'press_generate: phase_c_freeze % %', sqlstate, sqlerrm;
   end;
+
+  -- Generación de noticias: también en subtransacción (si falla, la home lee lo ya generado).
+  begin
 
   if to_regclass('pg_temp.press_gen') is null then
   create temp table pg_temp.press_gen (event_key text primary key, kind text, match_id uuid,
@@ -472,16 +484,19 @@ begin
 
   -- 0103: objetivos. Compromiso firmado (público; texto del sistema, nunca cita), legendarios cumplidos y resumen
   -- de la temporada liquidada. Nunca slots 1-4 antes de liquidar ni void_reason.
+  -- Ancla: último partido de SU temporada hasta la firma; sin ancla no hay noticia (B2).
   insert into pg_temp.press_gen
-  select 'compromiso:' || g.season_id || ':' || g.player_id, 'objetivo',
-         (select m.id from public.matches m
-           where m.published and m.finished and not m.cancelled and m.played_on <= g.committed_at::date
-           order by m.played_on desc, m.jornada desc nulls first, m.id desc limit 1),
+  select 'compromiso:' || g.season_id || ':' || g.player_id, 'objetivo', a.mid,
          array[g.player_id],
          jsonb_build_object('type', 'compromiso', 'goal', g.template_key, 'difficulty', g.difficulty, 't', g.params->'t',
                             'result', case when x.season_id is not null then g.result end)
     from public.season_goals g
     left join public.season_goal_settlements x on x.season_id = g.season_id and x.player_id = g.player_id
+    join public.season_windows() sw on sw.id = g.season_id
+    cross join lateral (select m.id mid from public.matches m
+                         where m.published and m.finished and not m.cancelled
+                           and m.played_on >= sw.lo and m.played_on <= g.committed_at::date
+                         order by m.played_on desc, m.jornada desc nulls first, m.id desc limit 1) a
    where g.slot = 5 and g.status = 'signed';
 
   insert into pg_temp.press_gen
@@ -526,8 +541,32 @@ begin
   on conflict (match_id, player_id) do nothing;
 
   update public.press_interviews set status = 'expired' where status = 'pending' and now() >= deadline;
+  exception when others or query_canceled then raise warning 'press_generate: noticias % %', sqlstate, sqlerrm;
+  end;
 end $$;
 revoke execute on function public.press_generate() from public, anon, authenticated;
+
+-- Trabajo caro fuera de la home: liquidar objetivos al certificar (certify_season) y congelar Fase C (leyendas de
+-- los premios recién revelados) al terminar la gala (gala_session 'finish'/'publish'). Mismo efecto que el fallback
+-- de press_generate, en la transacción del admin. Un fallo/timeout solo emite WARNING: no deshace la certificación
+-- ni la gala (press_generate lo reintentará).
+create function public.phase_c_after_admin() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  begin
+    perform public.goal_settle(new.season_id);
+    if tg_table_name = 'gala_sessions' then perform public.phase_c_freeze(); end if;
+  exception when others or query_canceled then
+    raise warning 'phase_c_after_admin (%): % %', tg_table_name, sqlstate, sqlerrm;
+  end;
+  return null;
+end $$;
+revoke execute on function public.phase_c_after_admin() from public, anon, authenticated;
+create trigger museum_certifications_goal_settle after insert or update on public.museum_certifications
+  for each row execute function public.phase_c_after_admin();
+create trigger gala_sessions_finish_freeze after update of finished_at on public.gala_sessions
+  for each row when (old.finished_at is null and new.finished_at is not null)
+  execute function public.phase_c_after_admin();
 
 
 -- 51 trofeos secretos (sort 199-249). Todos: season = false, revocable = false, secret = true.
@@ -568,25 +607,25 @@ insert into public.trophies (key, label, emoji, descripcion, sort, season, revoc
   ('remontada_academica',   'Remontada académica',          '📈', 'Cumplir 4 objetivos sin tener ninguno cumplido a mitad de temporada.', 229, false, false, true, false),
   ('rehabilitado',          'Rehabilitado',                 '🧘', 'Cumplir 3 objetivos de quitarte una chapa negativa.', 230, false, false, true, false),
   -- Premios mensuales (solo meses cerrados y congelados; «seguidos» = meses consecutivos en que se entregó ese premio)
-  ('primer_mes_gloria',     'Primer mes de gloria',         '📅', 'Ser Jugador del mes por primera vez.', 231, false, false, true, false),
+  ('primer_mes_gloria',     'Primer mes de gloria',         '📅', 'Ser Mejor puntuación del mes por primera vez.', 231, false, false, true, false),
   ('primer_mes_verguenza',  'Primer mes de vergüenza',      '🗓️', 'Ser Paquete del mes por primera vez.', 232, false, false, true, true),
-  ('dueno_calendario',      'Dueño del calendario',         '📆', 'Ser Jugador del mes 2 veces seguidas.', 233, false, false, true, false),
-  ('trimestre_perfecto',    'Trimestre perfecto',           '🌟', 'Ser Jugador del mes 3 veces seguidas.', 234, false, false, true, false),
+  ('dueno_calendario',      'Dueño del calendario',         '📆', 'Ser Mejor puntuación del mes 2 veces seguidas.', 233, false, false, true, false),
+  ('trimestre_perfecto',    'Trimestre perfecto',           '🌟', 'Ser Mejor puntuación del mes 3 veces seguidas.', 234, false, false, true, false),
   ('trimestre_terror',      'Trimestre del terror',         '🎃', 'Ser Paquete del mes 3 veces seguidas.', 235, false, false, true, true),
-  ('empleado_mes',          'Empleado del mes',             '🪪', 'Ser Jugador del mes 5 veces.', 236, false, false, true, false),
+  ('empleado_mes',          'Empleado del mes',             '🪪', 'Ser Mejor puntuación del mes 5 veces.', 236, false, false, true, false),
   ('funcionario_fracaso',   'Funcionario del fracaso',      '🗄️', 'Ser Paquete del mes 5 veces.', 237, false, false, true, true),
-  ('cambio_turno',          'Cambio de turno',              '🔄', 'Ser Jugador del mes justo después de ser Paquete del mes.', 238, false, false, true, false),
-  ('despido_improcedente',  'Despido improcedente',         '📦', 'Ser Paquete del mes justo después de ser Jugador del mes.', 239, false, false, true, true),
-  ('mes_perfecto',          'Mes perfecto',                 '💯', 'Ser Jugador del mes, Bota y Camarero del mes a la vez.', 240, false, false, true, false),
+  ('cambio_turno',          'Cambio de turno',              '🔄', 'Ser Mejor puntuación del mes justo después de ser Paquete del mes.', 238, false, false, true, false),
+  ('despido_improcedente',  'Despido improcedente',         '📦', 'Ser Paquete del mes justo después de ser Mejor puntuación del mes.', 239, false, false, true, true),
+  ('mes_perfecto',          'Mes perfecto',                 '💯', 'Ser Mejor puntuación del mes, Bota y Camarero del mes a la vez.', 240, false, false, true, false),
   ('mes_maldito',           'Mes maldito',                  '🐈‍⬛', 'Ser Paquete del mes, Cono e Imán de chapas negativas del mes a la vez.', 241, false, false, true, true),
   ('acaparador_mensual',    'Acaparador mensual',           '🧲', 'Ganar 5 premios mensuales distintos en un mismo mes.', 242, false, false, true, false),
   ('coleccionista_calendarios', 'Coleccionista de calendarios', '🗃️', 'Ganar 10 premios mensuales distintos.', 243, false, false, true, false),
   ('revelacion_permanente', 'Revelación permanente',        '🌱', 'Ser Revelación del mes 3 veces seguidas.', 244, false, false, true, false),
   ('decepcion_permanente',  'Decepción permanente',         '🥀', 'Ser Decepción del mes 3 veces seguidas.', 245, false, false, true, true),
-  ('mesias_navidad',        'El mesías de Navidad',         '🎄', 'Ser Jugador del mes de diciembre.', 246, false, false, true, false),
+  ('mesias_navidad',        'El mesías de Navidad',         '🎄', 'Ser Mejor puntuación del mes de diciembre.', 246, false, false, true, false),
   ('grinch',                'El Grinch',                    '💚', 'Ser Paquete del mes de diciembre.', 247, false, false, true, true),
   ('propositos_ano_nuevo',  'Propósitos de año nuevo',      '🥂', 'Ser Revelación del mes de enero.', 248, false, false, true, false),
-  ('dos_caras_mes',         'Dos caras',                    '🌗', 'Ser Jugador del mes y Paquete del mes en una misma temporada.', 249, false, false, true, false);
+  ('dos_caras_mes',         'Dos caras',                    '🌗', 'Ser Mejor puntuación del mes y Paquete del mes en una misma temporada.', 249, false, false, true, false);
 
 -- Interna (sin grant): solo la llama my_trophies. = trophy_status_v3 (0097) + ramas de Fase C. Reutiliza la serie
 -- de cartas ya materializada (sj/ce) y solo lee congelados: season_goals/settlements liquidados, season_award_results
@@ -740,9 +779,9 @@ language sql stable security definer set search_path = '' as $$
               having bool_or(sa.k = 'balon_oro') and bool_or(sa.k = 'bota_oro') and bool_or(sa.k = 'rey_mvp')) triplete,
       exists (select 1 from sa group by sa.season_id
               having bool_or(sa.k = 'balon_plomo') and bool_or(sa.k = 'cono_oro') and bool_or(sa.k = 'wallapop')) anti,
-      (select count(distinct sa.k) from sa where not sa.grp) >= 10 estatuillas,
+      (select count(distinct sa.k) from sa where not sa.grp and not sa.shame) >= 10 estatuillas,
       exists (select 1 from sa a join sa b on b.k = a.k and b.si = a.si + 1 join sa c on c.k = a.k and c.si = a.si + 2
-               where not a.grp) dinastia,
+               where not a.grp and not a.shame) dinastia,
       exists (select 1 from sa a join sa b on b.si = a.si + 1 where a.k = 'balon_plomo' and b.k = 'balon_oro') renac,
       exists (select 1 from sa a join sa b on b.si = a.si + 1 where a.k = 'balon_oro' and b.k = 'balon_plomo') decad,
       (select count(*) from sa where not sa.grp and not sa.shame) >= 5
@@ -766,7 +805,10 @@ language sql stable security definer set search_path = '' as $$
       from (select distinct mo.k, mo.month from mo) z
   ), gi as (select r.month, row_number() over (order by r.month) n from public.month_award_results r
   ), mm as materialized (
-    select mo.k, mo.month, mi.rn, gi.n, (select sw.id from sw where mo.month >= sw.lo and mo.month < sw.hi) sid
+    -- neg = premios negativos del mes (neg: true en MONTH_AWARDS de lib/monthly.ts): no cuentan para acaparador/coleccionista.
+    select mo.k, mo.month, mi.rn, gi.n, (select sw.id from sw where mo.month >= sw.lo and mo.month < sw.hi) sid,
+           mo.k in ('paquete', 'cono', 'crack', 'decepcion', 'congelado', 'iman', 'fantasma', 'francotirador',
+                    'bocachancla', 'mecha', 'carnicero') neg
       from mo join mi on mi.k = mo.k and mi.month = mo.month join gi on gi.month = mo.month
      where mo.pid = p_player
   ), mrun as (
@@ -789,8 +831,8 @@ language sql stable security definer set search_path = '' as $$
               having bool_or(mm.k = 'mejor_puntuacion') and bool_or(mm.k = 'bota') and bool_or(mm.k = 'camarero')) perfecto,
       exists (select 1 from mm group by mm.month
               having bool_or(mm.k = 'paquete') and bool_or(mm.k = 'cono') and bool_or(mm.k = 'iman')) maldito,
-      exists (select 1 from mm group by mm.month having count(distinct mm.k) >= 5) acapara,
-      (select count(distinct mm.k) from mm) >= 10 colec,
+      exists (select 1 from mm where not mm.neg group by mm.month having count(distinct mm.k) >= 5) acapara,
+      (select count(distinct mm.k) from mm where not mm.neg) >= 10 colec,
       exists (select 1 from mm where mm.k = 'mejor_puntuacion' and extract(month from mm.month) = 12) mesias,
       exists (select 1 from mm where mm.k = 'paquete' and extract(month from mm.month) = 12) grinch,
       exists (select 1 from mm where mm.k = 'revelacion' and extract(month from mm.month) = 1) propositos,
@@ -875,7 +917,9 @@ begin
   end if;
   if not exists (select 1 from public.trophies t
                   -- Sin negativos ni el_antiheroe (meta de negativos): decisión del dueño.
-                  where not t.honorary and not t.negative and t.key not in ('cristobal_colon', 'el_antiheroe')
+                  -- 0103: tampoco los que exigen un premio negativo (dos_caras_mes, amado_odiado, renacimiento, cambio_turno).
+                  where not t.honorary and not t.negative
+                    and t.key not in ('cristobal_colon', 'el_antiheroe', 'dos_caras_mes', 'amado_odiado', 'renacimiento', 'cambio_turno')
                     and not (t.key = any (v_meta_ok))
                     and not exists (select 1 from public.player_trophies pt
                                      where pt.player_id = v_me and pt.trophy_key = t.key
@@ -923,7 +967,7 @@ begin
     insert into public.player_trophies (player_id, trophy_key, seen)
     select r.id, v.key, true
       from public.trophy_status_v4(r.id) v join public.trophies t on t.key = v.key
-     where v.ok and t.sort >= 199
+     where v.ok and (t.sort >= 199 or t.key in ('panini', 'coleccionista_compulsivo'))  -- 0103 añade 8 ediciones
     on conflict do nothing;
   end loop;
   perform set_config('request.jwt.claims', '{}', true);

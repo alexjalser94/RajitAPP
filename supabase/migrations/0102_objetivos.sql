@@ -14,6 +14,8 @@
 -- * Anonimato/privacidad: los 4 automáticos solo los ve su dueño hasta liquidar; el compromiso firmado es público
 --   e inmutable; void_reason nunca sale salvo al propio jugador. Tablas con RLS sin políticas ni grants.
 
+set local statement_timeout = 0;  -- db push: la materialización final no debe cortarse
+
 create table private.goal_state (
   id boolean primary key default true check (id),
   since timestamptz not null default now()

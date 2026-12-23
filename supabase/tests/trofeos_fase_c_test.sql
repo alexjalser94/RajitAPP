@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(64);
+select plan(70);
 
 -- 0103: trofeos de Fase C, ediciones de carta, exclusión del pago de objetivos y prensa. Los congelados
 -- (season_goals/settlements, season_award_results, month_award_results, legend_unlocks) se siembran a mano.
@@ -243,6 +243,31 @@ select pg_temp.as_user(20);
 select isnt((select unlocked_at from public.my_trophies(2001) where key = 'cristobal_colon'), null,
             'Colón vuelve con los nuevos positivos (ignora negativos)');
 reset role;
+
+-- Revisión L3 (M2): premios negativos no cuentan para acaparador/coleccionista/estatuillas/dinastía, y los que
+-- exigen un premio negativo no cuentan para Colón.
+insert into public.month_award_results (month, awards, last_match) values
+ (date '2002-02-01', jsonb_build_array(pg_temp.aw('paquete', '{22}'), pg_temp.aw('cono', '{22}'), pg_temp.aw('crack', '{22}'),
+                                       pg_temp.aw('iman', '{22}'), pg_temp.aw('mecha', '{22}'),
+                                       pg_temp.aw('bota', '{23}'), pg_temp.aw('camarero', '{23}'), pg_temp.aw('rey', '{23}'),
+                                       pg_temp.aw('dandy', '{23}'), pg_temp.aw('regular', '{23}')), pg_temp.m(4));
+select ok(not pg_temp.t(22, 'acaparador_mensual'), 'acaparador mensual: 5 premios negativos no cuentan');
+select ok(pg_temp.t(23, 'acaparador_mensual'), 'acaparador mensual: 5 premios positivos');
+select ok(pg_get_functiondef('public.trophy_status_v4(uuid)'::regprocedure) ~ 'not sa\.shame\) >= 10 estatuillas'
+          and pg_get_functiondef('public.trophy_status_v4(uuid)'::regprocedure) ~ 'not a\.grp and not a\.shame\) dinastia',
+          'estatuillas y dinastía ignoran premios de la vergüenza');
+select ok(pg_get_functiondef('public.my_trophies(int)'::regprocedure) ~ '''dos_caras_mes'', ''amado_odiado'', ''renacimiento'', ''cambio_turno''',
+          'Colón excluye los trofeos que exigen un premio negativo');
+
+-- Revisión L3 (A1): un statement_timeout dentro de press_generate no deja la home sin respuesta.
+update public.press_state set last_run = '-infinity' where id;
+set local role authenticated;
+select pg_temp.as_user(3);
+set local statement_timeout = '50ms';
+select lives_ok('select public.press_feed(20, 0)', 'press_feed responde aunque press_generate supere statement_timeout');
+reset statement_timeout;
+reset role;
+select ok((select last_run > now() - interval '1 minute' from public.press_state), 'press_generate fijó last_run (no reintenta en bucle)');
 
 
 -- Precalentado de 0103 (el DO corre con la BD vacía en db reset; aquí se reproduce su cuerpo con admin y partidos):
