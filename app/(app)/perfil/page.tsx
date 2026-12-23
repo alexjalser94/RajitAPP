@@ -53,6 +53,7 @@ export default async function PerfilPage() {
         <MyComments />
       </Suspense>
       <Link className="btn-ghost w-full" href={`/jugadores/${player.id}`}>Lo que dicen de ti</Link>
+      <Link className="btn-ghost w-full" href="/perfil/cartas">Mis cartas</Link>
       <section className="card">
         <h2 className="font-semibold">Wrapped de temporada</h2>
         {canSeeWrapped ? <Link className="btn-ghost mt-2 block text-center" href={`/wrapped/${new Date().getFullYear()}`}>Ver mi Wrapped</Link> : <p className="mt-1 text-sm text-muted">Estará disponible cuando termine la temporada, se jueguen todos los partidos y cierren las votaciones.</p>}
