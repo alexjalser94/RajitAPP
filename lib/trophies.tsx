@@ -1,4 +1,13 @@
-// Los 156 trofeos tienen icono 3D en /public/trophies/<key>.webp.
+// Los 156 trofeos hasta 0096 tienen icono 3D en /public/trophies/<key>.webp; los de Fase B (0097) usan su emoji
+// hasta que tengan icono (quitarlos de EMOJI_ONLY al añadir el .webp).
+const EMOJI_ONLY = new Set(
+  ("romeo_julieta tom_jerry relaciones_publicas el_solitario triangulo_amoroso el_mediador rey_vestuario oveja_negra " +
+    "panini coleccionista_compulsivo carton_a_galactico nino_de_oro carta_galactica hombre_perfecto madera_futbolista " +
+    "reciclable promesa_incumplida otra_epoca licencia_para_jugar agente_007 ethan_hunt mision_imposible infiltrado " +
+    "agente_profesional agente_perfecto mortadelo filemon la_tia agente_expediente operacion_rescate agente_millonario " +
+    "agente_elegido objetivo_cumplido agente_desautorizado su_majestad agente_todoterreno portadista el_tertuliano " +
+    "sin_comentarios censurado viral bufon_mediatico").split(" "),
+);
 
 // Animación al pulsar el trofeo (keyframes en globals.css); por defecto "boing".
 export const TROPHY_ANIM: Record<string, string> = {
@@ -19,7 +28,10 @@ export const TROPHY_ANIM: Record<string, string> = {
   pepe: "punch", el_experimento: "sad", haz_las_maletas: "sad", montana_rusa: "wobble", neo: "flip",
 };
 
-export function TrophyIcon({ k, className }: { k: string; emoji?: string; className?: string }) {
+export function TrophyIcon({ k, emoji, className }: { k: string; emoji?: string; className?: string }) {
+  if (EMOJI_ONLY.has(k) && emoji) {
+    return <span className={`inline-flex items-center justify-center text-3xl ${className ?? "h-9 w-9"}`}>{emoji}</span>;
+  }
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={`/trophies/${k}.webp`} alt="" className={className ?? "inline-block h-9 w-9"} />;
 }
