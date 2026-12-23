@@ -7,7 +7,7 @@ export type Interview = { player_id: string; name: string; question_key: Award; 
 export type News = {
   id: string;
   event_key: string;
-  kind: "portada" | "mercado" | "reto" | "mision" | "mensual" | "museo" | "objetivo" | "gala";
+  kind: "portada" | "mercado" | "reto" | "mision" | "mensual" | "museo" | "objetivo" | "gala" | "contrato";
   match_id: string | null;
   params: Record<string, unknown>;
   revision: number;
@@ -22,7 +22,7 @@ export type MyInterview = { id: string; match_id: string; opponent: string; play
 
 export const SECTION: Record<News["kind"], string> = {
   portada: "Portada", mercado: "Mercado", reto: "Cara a cara", mision: "Misiones",
-  mensual: "Premios del mes", museo: "Museo", objetivo: "Objetivos", gala: "Gala",
+  mensual: "Premios del mes", museo: "Museo", objetivo: "Objetivos", gala: "Gala", contrato: "Contratos",
 };
 
 export const QUESTION: Record<Award, string> = {
@@ -130,6 +130,26 @@ export function headline(n: News, modalityLabel: (k: string) => string = (k) => 
     }
     const res = p.result === "completed" ? " Y lo cumplió." : p.result === "failed" ? " No lo cumplió." : "";
     return { title: pick(n.event_key, [`${who(id)} firma su compromiso`, `Palabra de ${who(id)}`]), body: [`${who(id)} se compromete públicamente con un objetivo de temporada.${res}`] };
+  }
+  if (n.kind === "contrato") {
+    const id = Object.keys(n.players)[0];
+    const types = (Array.isArray(p.types) ? p.types : []).map(String);
+    // Prioridad del titular: honoríficos > rehabilitado > transferible > revisión > mejora > rol/estado.
+    const key = ["balon_oro", "balon_plomo", "vitalicio", "renovado_objetivos", "rehabilitado", "transferible", "revision", "mejora", "rol", "estado"].find((k) => types.includes(k)) ?? "estado";
+    const t: Record<string, string[]> = {
+      balon_oro: [`${who(id)} firma con el Balón de Oro bajo el brazo`, `Contrato de oro para ${who(id)}`],
+      balon_plomo: [`${who(id)} recibe un contrato con lastre`, `Balón de Plomo en la oficina de ${who(id)}`],
+      vitalicio: [`${who(id)} consigue un contrato vitalicio`, `${who(id)} ya no se va nunca`],
+      renovado_objetivos: [`${who(id)} renueva por objetivos`, `Objetivos cumplidos, contrato renovado para ${who(id)}`],
+      rehabilitado: [`${who(id)} se rehabilita ante la directiva`, `Segunda oportunidad para ${who(id)}`],
+      transferible: [`${who(id)} entra en la lista de transferibles`, `La oficina deportiva abre el mercado a ${who(id)}`],
+      revision: [`El contrato de ${who(id)}, en revisión`, `Reunión de despacho por ${who(id)}`],
+      mejora: [`${who(id)} mejora contrato`, `Subida de ficha (ficticia) para ${who(id)}`],
+      rol: [`${who(id)} cambia de rol en el club`, `Nuevo papel en el vestuario para ${who(id)}`],
+      estado: [`Movimiento en el contrato de ${who(id)}`, `La oficina deportiva actualiza a ${who(id)}`],
+    };
+    const body = [`Cambio en el contrato ficticio de ${who(id)}${p.jornada ? ` tras la jornada ${String(p.jornada)}` : ""}.`, "Documento humorístico sin efectos reales."];
+    return { title: pick(n.event_key, t[key]), body };
   }
   const id = Object.keys(n.players)[0];
   return {
