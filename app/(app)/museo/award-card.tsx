@@ -35,10 +35,10 @@ export function AwardCard({ item, urls, children }: { item: AwardItem; urls: Rec
             {item.metric !== undefined && <p className="font-mono text-sm text-accent">{fmtMetric(item.key, item.metric)}</p>}
           </>
         )
-      ) : item.nominees?.length ? (
+      ) : (item.nominees?.length ?? 0) >= 2 ? (
         <>
           <p className="text-xs text-muted">Nominados</p>
-          <People list={item.nominees} urls={urls} />
+          <People list={item.nominees ?? []} urls={urls} />
         </>
       ) : (
         <p className="text-sm text-muted">Por revelar</p>
@@ -47,7 +47,7 @@ export function AwardCard({ item, urls, children }: { item: AwardItem; urls: Rec
         item.speeches?.length ? (
           <ul className="space-y-1 text-sm">
             {item.speeches.map((s) => (
-              <li key={s.player_id} className="whitespace-pre-line"><span className="font-semibold">{s.display_name}:</span> «{s.body}»</li>
+              <li key={s.player_id} className="whitespace-pre-line"><span className="font-semibold">{s.display_name}:</span> «{s.body}»{s.hidden && <span className="text-xs text-muted"> (oculto)</span>}</li>
             ))}
           </ul>
         ) : (

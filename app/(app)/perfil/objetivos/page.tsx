@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireMember } from "@/lib/session";
+import { requireMember, rpcErrorMessage, safeMessage } from "@/lib/session";
 import { ActionForm, ConfirmButton } from "../../../ui";
 import { DIFFICULTY, GRADE_LABEL, STATE_LABEL, commitPenalty, fmtReward, goalName, goalPct, goalTarget, type MyGoals } from "@/lib/goals";
 import { commitGoal } from "./actions";
@@ -9,7 +9,7 @@ const fmtDate = (d: string) => new Date(d).toLocaleString("es-ES", { day: "numer
 // OPERACIÓN RAJITAS (0102): 4 objetivos privados + compromiso público opcional. Progreso provisional hasta el cierre.
 export default async function ObjetivosPage() {
   const { supabase } = await requireMember();
-  const { data } = await supabase.rpc("my_goals");
+  const { data, error } = await supabase.rpc("my_goals");
   const g = data as MyGoals | null;
   return (
     <>
@@ -19,7 +19,9 @@ export default async function ObjetivosPage() {
           OPERACIÓN RAJITAS{g?.season ? ` · ${g.season}` : ""}. Solo tú ves tus objetivos hasta el final de la temporada; el compromiso que firmes es público.
         </p>
       </header>
-      {!g || (!g.slots.length && !g.offer) ? (
+      {error ? (
+        <p className="card text-sm text-danger" role="alert">{safeMessage(rpcErrorMessage(error.message))}</p>
+      ) : !g || (!g.slots.length && !g.offer) ? (
         <p className="card text-sm text-muted">Aún no tienes objetivos: hacen falta al menos 3 partidos por jugar en la temporada.</p>
       ) : (
         <>

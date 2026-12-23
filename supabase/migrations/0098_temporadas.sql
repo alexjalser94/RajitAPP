@@ -69,9 +69,25 @@ grant execute on function public.season_list() to authenticated;
 
 create function public.admin_upsert_season(p_id smallint, p_label text, p_starts date, p_ends date)
 returns smallint language plpgsql security definer set search_path = '' as $$
-declare v_id smallint;
+declare v_id smallint; v_old date; v_cert_hi date;
 begin
   if not public.is_admin() then raise exception 'Solo el admin.' using errcode = '42501'; end if;
+  -- Temporadas certificadas (museum_certifications, 0100; plpgsql resuelve la tabla al ejecutar): no se editan ni
+  -- se mueve ningún inicio que cambie de temporada sus partidos. Se calcula ANTES del cambio. Lock: certify_season
+  -- bloquea su fila de seasons; aquí se bloquea la tabla (lecturas sí) para que nadie certifique a la vez.
+  lock table public.seasons in exclusive mode;  -- choca con el FOR UPDATE (row share) de certify_season
+  if p_id is not null then
+    if exists (select 1 from public.museum_certifications c where c.season_id = p_id) then
+      raise exception 'Esa temporada ya está certificada y no se puede editar.';
+    end if;
+    select s.starts_on into v_old from public.seasons s where s.id = p_id;
+  end if;
+  select max(w.hi) into v_cert_hi
+    from public.season_windows() w join public.museum_certifications c on c.season_id = w.id;
+  if v_cert_hi is not null and p_starts is distinct from v_old
+     and least(p_starts, coalesce(v_old, p_starts)) <= v_cert_hi then
+    raise exception 'Ese inicio cambiaría partidos de una temporada certificada.';
+  end if;
   if p_label is null or p_label !~ '^\d{4}/\d{2}$' then
     raise exception 'La etiqueta debe tener el formato 2026/27.';
   end if;

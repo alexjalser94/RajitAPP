@@ -33,23 +33,9 @@ export async function scheduleGala(season: number, _: ActionState, fd: FormData)
     `Votación abierta ${days} días.`);
 }
 
-// Sin gala: abre y cierra la votación al momento y revela todo.
+// Sin gala: abre y cierra la votación al momento y revela todo, en una transacción con now() de la BD.
 export async function publishWithoutGala(season: number): Promise<ActionState> {
-  const supabase = await createClient();
-  const now = Date.now();
-  for (const args of [
-    { p_action: "schedule", p_votes_open_at: new Date(now - 60_000).toISOString(), p_votes_close_at: new Date(now).toISOString() },
-    { p_action: "close_votes" },
-    { p_action: "finish" },
-  ]) {
-    const { error } = await supabase.rpc("gala_session", { p_season: season, ...args });
-    if (error) {
-      revalidatePath("/museo", "layout");
-      return { error: safeMessage(rpcErrorMessage(error.message)) };
-    }
-  }
-  revalidatePath("/museo", "layout");
-  return { ok: "Museo publicado." };
+  return call("gala_session", { p_season: season, p_action: "publish" }, "Museo publicado.");
 }
 
 export async function galaAction(season: number, action: "close_votes" | "start" | "finish"): Promise<ActionState> {

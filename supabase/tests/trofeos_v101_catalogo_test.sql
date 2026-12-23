@@ -3,10 +3,10 @@ create extension if not exists pgtap with schema extensions;
 select plan(17);
 
 -- Catálogo.
-select is((select count(*)::int from public.trophies), 198, 'catálogo de 198 trofeos');
+select is((select count(*)::int from public.trophies), 249, 'catálogo de 249 trofeos');
 select is((select count(distinct sort)::int from public.trophies where sort between 71 and 156), 86, 'sorts 71-156 únicos');
-select is((select count(*)::int from public.trophies where secret), 54, '54 trofeos secretos (12 + 42)');
-select is((select count(*)::int from public.trophies where negative), 75, '75 trofeos negativos (29 + 32 + 14)');
+select is((select count(*)::int from public.trophies where secret), 105, '105 trofeos secretos (12 + 42 + 51)');
+select is((select count(*)::int from public.trophies where negative), 90, '90 trofeos negativos (29 + 32 + 14 + 15)');
 select ok(not (select negative from public.trophies where key = 'el_antiheroe'), 'el antihéroe no es negativo');
 select is((select count(*) from public.trophies where coalesce(descripcion, '') = '' and not honorary), 0::bigint,
           'descripciones no vacías');
@@ -44,7 +44,7 @@ select is((select unlocked_at from public.my_trophies(2001) where key = 'cristob
 select is((select row(label, emoji, descripcion, unlocked_at)::text from public.my_trophies(2001) where key = 'secreto_145'),
           row('Trofeo secreto', '❓', '', null::timestamptz)::text, 'secreto no conseguido enmascarado');
 select is((select count(*)::int from public.my_trophies(2001) where key = 'club_27'), 0, 'la key del secreto no se filtra');
-select is((select count(*)::int from public.my_trophies(2001)), 198, 'my_trophies devuelve 198 filas');
+select is((select count(*)::int from public.my_trophies(2001)), 249, 'my_trophies devuelve 249 filas');
 
 select set_config('request.jwt.claims', '{"sub":"a8600000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select isnt((select unlocked_at from public.my_trophies(2001) where key = 'cristobal_colon'), null,

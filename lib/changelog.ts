@@ -29,6 +29,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
         ["Museo: premios automáticos de cada temporada, dos selecciones (Los 7 Magníficos y Los 7 Jinetes) y una galería de leyendas. El admin certifica la temporada al acabar.", m(100)],
         ["Gala del vestuario: votación anónima de premios. Cada voto es definitivo y los ganadores se revelan en la gala.", m(101)],
         ["Objetivos de temporada: 4 objetivos privados y un compromiso que eliges y firmas. Si lo cumples ganas valor de mercado; si lo fallas, pierdes la mitad. Se cobran al acabar la temporada, tras certificar el museo. Empiezan en 2026/27, sin contar lo anterior.", m(102)],
+        ["**Trofeos de la Fase C.** 51 trofeos secretos nuevos: Museo y gala (Triplete, Dinastía, Renacimiento...), objetivos de temporada (Matrícula de honor, Hombre de palabra, Vendedor de humo...) y premios del mes (Trimestre perfecto, El mesías de Navidad, El Grinch...). Nuevas cartas especiales: Jugador y Paquete del mes, TOTS y WOTS, Futuras estrellas, Leyenda, Agente 007 y Balón de Oro (solo para el ganador de la gala). La prensa cubre ahora los premios del mes, la gala, la Galería de leyendas y los objetivos. Los premios de objetivos cuentan para tu valor, pero no para los récords de subida, las noticias de mercado ni los premios de mercado del mes y del Museo.", m(103)],
       ]),
     ],
   },

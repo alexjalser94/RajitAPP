@@ -38,12 +38,14 @@ export const EDITIONS: readonly { key: string; label: string; emoji: string; how
   { key: "winter", label: "Winter Wildcards", emoji: "❄️", how: "MVP en diciembre" },
   { key: "redencion", label: "Redención", emoji: "🕊️", how: "De ÑVP a MVP en partidos seguidos" },
   { key: "heroe", label: "Héroe inesperado", emoji: "🦸", how: "MVP siendo de las 3 medias más bajas" },
-  { key: "potm", label: "POTM / WOTM", emoji: "📅", how: "Jugador o Paquete del Mes", soon: true },
-  { key: "tots", label: "TOTS", emoji: "🌟", how: "Los 7 Magníficos", soon: true },
-  { key: "leyenda", label: "Leyenda", emoji: "🏛️", how: "Museo del club", soon: true },
-  { key: "futuras", label: "Futuras estrellas", emoji: "🌱", how: "Revelación anual", soon: true },
-  { key: "balon_oro", label: "Balón de Oro", emoji: "🥇", how: "Gala de temporada", soon: true },
-  { key: "agente_007", label: "Agente 007", emoji: "🕵️", how: "7 misiones completadas", soon: true },
+  { key: "potm", label: "POTM", emoji: "📅", how: "Jugador del Mes" },
+  { key: "wotm", label: "WOTM", emoji: "🥴", how: "Paquete del Mes" },
+  { key: "tots", label: "TOTS", emoji: "🌟", how: "Los 7 Magníficos" },
+  { key: "wots", label: "WOTS", emoji: "💩", how: "Los 7 Jinetes" },
+  { key: "leyenda", label: "Leyenda", emoji: "🏛️", how: "Galería de leyendas del Museo" },
+  { key: "futuras", label: "Futuras estrellas", emoji: "🌱", how: "Revelación anual" },
+  { key: "balon_oro", label: "Balón de Oro", emoji: "🥇", how: "Ganador del Balón de Oro en la gala" },
+  { key: "agente_007", label: "Agente 007", emoji: "🕵️", how: "7 misiones completadas" },
   { key: "fantasy", label: "Fantasy del chino", emoji: "🥡", how: "Fantasy", soon: true },
 ];
 export const editionInfo = (k: string) => EDITIONS.find((e) => e.key === k);
@@ -53,9 +55,9 @@ const EDITION_FILES: Record<string, string> = {
   cono_oro: "cono_de_oro", sinverguenza: "sinverguenza_edition", wallapop: "road_to_wallapop", winter: "winter_wildcards",
   heroe: "heroe_inesperado", futuras: "futuras_estrellas", balon_oro: "balon_de_oro", fantasy: "fantasy_del_chino",
 };
-// Fondos sin edición todavía (fases futuras; wotm = Paquete del Mes cuando potm se separe). No se usan aún.
+// Fondos sin edición todavía (fases futuras). No se usan aún.
 export const SPARE_BACKGROUNDS = [
-  "wotm", "flashback", "record_historico", "wots", "fin_de_una_era", "resurreccion", "caida_del_imperio", "invencible",
+  "flashback", "record_historico", "fin_de_una_era", "resurreccion", "caida_del_imperio", "invencible",
   "crisis_infinita", "montana_rusa", "futbolista_de_cristal", "se_busca", "ultimate_paquete",
 ].map((f) => `/cartas/especial/${f}.webp`);
 export const rarityBackground = (k: string) => `/cartas/base/${rarityInfo(k).key}.webp`;

@@ -195,7 +195,7 @@ select set_config('request.jwt.claims', '{"sub":"a9700000-0000-0000-0000-0000000
 select is((select unlocked_at from public.my_trophies(2001) where key = 'cristobal_colon'), null, 'Colón se retira sin los nuevos');
 reset role;
 insert into public.player_trophies (player_id, trophy_key)
-select pg_temp.p(12), t.key from public.trophies t where t.sort between 157 and 198;
+select pg_temp.p(12), t.key from public.trophies t where t.sort between 157 and 198 or t.sort >= 199 and not t.negative;
 set local role authenticated;
 select isnt((select unlocked_at from public.my_trophies(2001) where key = 'cristobal_colon'), null, 'Colón vuelve con los nuevos');
 reset role;

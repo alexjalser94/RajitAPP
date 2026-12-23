@@ -97,7 +97,7 @@ language sql immutable security definer set search_path = '' as $$
     "badge_cut":{"media":0.30,"dificil":0.40,"legendaria":0.50},"badge_min_freq":0.10,"badge_min_ratings":15,
     "sport_target":{"media":25,"dificil":50,"legendaria":100},"valor_steps":[100,150,200],
     "valor_gap":{"facil":30,"media":50,"dificil":80},
-    "min_history":5,"min_played":3,"min_played_pct":0.30,"lesion_void_pct":0.50,"report_min_pct":0.50,
+    "min_history":5,"min_played":3,"planned_default":20,"min_played_pct":0.30,"lesion_void_pct":0.50,"report_min_pct":0.50,
     "on_track":1.0,"danger":0.8,
     "generic_rate":{"goles":0.3,"asistencias":0.3,"ga":0.6,"mvp":0.1,"dandy":0.1,"partidos":0.7,"titular":0.5,
                     "retos":0.2,"misiones":0.4,"misiones_leg":0.1}}'::jsonb
@@ -125,7 +125,9 @@ language sql stable security definer set search_path = '' as $$
   select m.id, (row_number() over (order by m.played_on, m.jornada nulls last, m.id))::int, m.played_on
     from public.matches m, public.season_windows() w
    where w.id = p_season and m.published and m.finished and not m.cancelled
-     and m.played_on >= w.lo and m.played_on < w.hi and m.played_on >= public.goal_since()::date
+     and m.played_on >= w.lo and m.played_on < w.hi
+     -- Con hora: un partido del mismo día anterior a la migración no cuenta (sin hora = 00:00, tampoco).
+     and (m.played_on + coalesce(m.kickoff, time '00:00')) at time zone 'Europe/Madrid' >= public.goal_since()
      and public.results_visible(m.id)
 $$;
 revoke execute on function public.goal_scope(int) from public, anon, authenticated;
@@ -173,92 +175,107 @@ language sql immutable security definer set search_path = '' as $$
 $$;
 revoke execute on function public.goal_catalog() from public, anon, authenticated;
 
--- Métricas de unos jugadores en unos partidos. Siempre: _played, _eligible (partidos desde su alta), _lesion
--- (faltas por lesión), _reports. El resto solo si se piden (p_metrics null = todas): cada fuente cara se evalúa una
--- vez y solo si alguna métrica pedida la necesita (filtro de parámetro = One-Time Filter).
-create function public.goal_metrics(p_matches uuid[], p_players uuid[], p_metrics text[] default null)
-returns table (player_id uuid, metric text, value numeric)
+-- Métricas de unos jugadores en unos partidos (p_matches EN ORDEN), una fila por corte: cut = c agrega solo los c
+-- primeros partidos (goal_settle pide final, mitad y penúltimo en UNA pasada). Siempre: _played, _eligible (partidos
+-- desde su alta), _lesion (faltas por lesión), _reports. El resto solo si se piden (p_metrics null = todas): cada
+-- fuente cara se evalúa una vez y solo si alguna métrica pedida la necesita (filtro de parámetro = One-Time Filter).
+create function public.goal_metrics_at(p_matches uuid[], p_players uuid[], p_metrics text[], p_cuts int[])
+returns table (player_id uuid, metric text, cut int, value numeric)
 language sql stable security definer set search_path = '' as $$
-  with att as materialized (
-    select a.player_id, a.match_id, a.starter, r.goals, r.assists, r.red_card, r.own_goals, r.match_id is not null has_rep
+  with mo as materialized (
+    select u.id match_id, u.ord::int ord from unnest(p_matches) with ordinality u(id, ord)
+  ), cut as materialized (
+    select distinct c from unnest(p_cuts) c
+  ), att as materialized (
+    select a.player_id, a.match_id, mo.ord, a.starter, r.goals, r.assists, r.red_card, r.own_goals, r.match_id is not null has_rep
       from public.attendance a
+      join mo on mo.match_id = a.match_id
       left join public.match_reports r on r.match_id = a.match_id and r.player_id = a.player_id
-     where a.role = 'played' and a.match_id = any(p_matches) and a.player_id = any(p_players)
+     where a.role = 'played' and a.player_id = any(p_players)
   ), fs as materialized (
-    select f.player_id, f.match_id, f.score, f.n, f.mvp, f.dandy
+    select f.player_id, f.match_id, mo.ord, f.score, f.n, f.mvp, f.dandy
       from public.form_series() f
+      join mo on mo.match_id = f.match_id
      where (p_metrics is null or p_metrics && array['mvp', 'dandy', 'nota_media']
             or exists (select 1 from unnest(p_metrics) x where x like 'chapa\_%'))
-       and f.match_id = any(p_matches) and f.player_id = any(p_players)
+       and f.player_id = any(p_players)
   ), br as materialized (
-    select b.target_id player_id, b.badge_key, sum(b.n)::numeric n
+    select b.target_id player_id, fs.ord, b.badge_key, sum(b.n)::numeric n
       from public.badge_rows() b
       join fs on fs.match_id = b.match_id and fs.player_id = b.target_id
      where (p_metrics is null or exists (select 1 from unnest(p_metrics) x where x like 'chapa\_%'))
-     group by 1, 2
+     group by 1, 2, 3
   ), chap as (
     select substr(c.metric, 7) badge_key, c.metric from public.goal_catalog() c where c.kind = 'reduce'
+  ), ev (player_id, metric, ord, x) as materialized (  -- sumas por partido de las fuentes caras (una vez)
+    select s.player_id, 'delta_sport', mo.ord, s.delta
+      from public.market_moves_sport(null) s join mo on mo.match_id = s.match_id
+     where (p_metrics is null or 'delta_sport' = any(p_metrics)) and s.player_id = any(p_players)
+    union all
+    select r.winner_id, 'retos', mo.ord, 1
+      from public.challenge_results(null) r join mo on mo.match_id = r.match_id
+     where (p_metrics is null or 'retos' = any(p_metrics)) and r.state = 'win' and r.winner_id = any(p_players)
+    union all
+    select r.player_id, v.k, mo.ord, 1
+      from public.mission_results(null) r join mo on mo.match_id = r.match_id
+      cross join lateral (values ('misiones'), ('misiones_leg')) v(k)
+     where (p_metrics is null or p_metrics && array['misiones', 'misiones_leg'])
+       and r.revealed and r.state = 'completed' and r.player_id = any(p_players)
+       and (v.k = 'misiones' or r.difficulty = 'legendaria')
+  ), val as materialized (
+    select l.player_id, mo.ord, l.value_after
+      from public.market_ledger(null) l join mo on mo.match_id = l.match_id
+     where (p_metrics is null or 'valor' = any(p_metrics)) and l.player_id = any(p_players)
+  ), pm as materialized (  -- por jugador y partido: elegible (desde su alta) y falta por lesión
+    select p.id player_id, mo.ord, m.played_on >= pl.created_at::date elig,
+           exists (select 1 from public.match_signups s
+                    where s.player_id = p.id and s.match_id = mo.match_id and s.absence_reason = 'lesion') les
+      from unnest(p_players) p(id) join public.players pl on pl.id = p.id
+      cross join mo join public.matches m on m.id = mo.match_id
   )
-  select p.id, '_played', (select count(*) from att where att.player_id = p.id)::numeric
-    from unnest(p_players) p(id)
+  select p.id, k.k, cut.c,
+         case k.k when '_played' then (select count(*) from att where att.player_id = p.id and att.ord <= cut.c)
+                  when '_reports' then (select count(*) from att where att.player_id = p.id and att.ord <= cut.c and att.has_rep)
+                  when '_eligible' then (select count(*) from pm where pm.player_id = p.id and pm.ord <= cut.c and pm.elig)
+                  else (select count(*) from pm where pm.player_id = p.id and pm.ord <= cut.c and pm.les) end::numeric
+    from unnest(p_players) p(id) cross join cut
+    cross join (values ('_played'), ('_eligible'), ('_lesion'), ('_reports')) k(k)
   union all
-  select p.id, '_eligible', (select count(*) from public.matches m, public.players pl
-                              where m.id = any(p_matches) and pl.id = p.id and m.played_on >= pl.created_at::date)::numeric
-    from unnest(p_players) p(id)
-  union all
-  select p.id, '_lesion', (select count(*) from public.match_signups s
-                            where s.player_id = p.id and s.match_id = any(p_matches) and s.absence_reason = 'lesion')::numeric
-    from unnest(p_players) p(id)
-  union all
-  select p.id, '_reports', (select count(*) from att where att.player_id = p.id and att.has_rep)::numeric
-    from unnest(p_players) p(id)
-  union all
-  select att.player_id, v.k, sum(v.x)
-    from att
+  select att.player_id, v.k, cut.c, sum(v.x)
+    from att join cut on att.ord <= cut.c
     cross join lateral (values ('partidos', 1), ('titular', coalesce(att.starter, false)::int),
                                ('goles', coalesce(att.goals, 0)), ('asistencias', coalesce(att.assists, 0)),
                                ('ga', coalesce(att.goals, 0) + coalesce(att.assists, 0)),
                                ('rojas', coalesce(att.red_card::int, 0)), ('propia', coalesce(att.own_goals, 0))) v(k, x)
    where v.k in ('partidos', 'titular') or att.has_rep
-   group by 1, 2
+   group by 1, 2, 3
   union all
-  select fs.player_id, v.k, v.x
-    from (select fs.player_id, count(*) filter (where fs.mvp) mvp, count(*) filter (where fs.dandy) dandy,
+  select fs.player_id, v.k, fs.c, v.x
+    from (select fs.player_id, cut.c, count(*) filter (where fs.mvp) mvp, count(*) filter (where fs.dandy) dandy,
                  avg(fs.score) avg_score, sum(fs.n) n
-            from fs group by 1) fs
+            from fs join cut on fs.ord <= cut.c group by 1, 2) fs
     cross join lateral (values ('mvp', fs.mvp::numeric), ('dandy', fs.dandy::numeric),
                                ('nota_media', round(fs.avg_score, 2)), ('_ratings', fs.n::numeric)) v(k, x)
   union all
-  select t.player_id, chap.metric, round(coalesce(br.n, 0) / t.n, 4)
-    from (select fs.player_id, sum(fs.n)::numeric n from fs group by 1 having sum(fs.n) > 0) t
+  select t.player_id, chap.metric, t.c,
+         round(coalesce((select sum(br.n) from br where br.player_id = t.player_id and br.badge_key = chap.badge_key
+                           and br.ord <= t.c), 0) / t.n, 4)
+    from (select fs.player_id, cut.c, sum(fs.n)::numeric n from fs join cut on fs.ord <= cut.c
+           group by 1, 2 having sum(fs.n) > 0) t
     cross join chap
-    left join br on br.player_id = t.player_id and br.badge_key = chap.badge_key
   union all
-  select s.player_id, 'delta_sport', sum(s.delta)
-    from public.market_moves_sport(null) s
-   where (p_metrics is null or 'delta_sport' = any(p_metrics))
-     and s.match_id = any(p_matches) and s.player_id = any(p_players)
-   group by 1
+  select ev.player_id, ev.metric, cut.c, sum(ev.x) from ev join cut on ev.ord <= cut.c group by 1, 2, 3
   union all
-  select l.player_id, 'valor', max(l.value_after)
-    from public.market_ledger(null) l
-   where (p_metrics is null or 'valor' = any(p_metrics))
-     and l.match_id = any(p_matches) and l.player_id = any(p_players)
-   group by 1
-  union all
-  select r.winner_id, 'retos', count(*)::numeric
-    from public.challenge_results(null) r
-   where (p_metrics is null or 'retos' = any(p_metrics))
-     and r.state = 'win' and r.match_id = any(p_matches) and r.winner_id = any(p_players)
-   group by 1
-  union all
-  select r.player_id, v.k, count(*)::numeric
-    from public.mission_results(null) r
-    cross join lateral (values ('misiones'), ('misiones_leg')) v(k)
-   where (p_metrics is null or p_metrics && array['misiones', 'misiones_leg'])
-     and r.revealed and r.state = 'completed' and r.match_id = any(p_matches) and r.player_id = any(p_players)
-     and (v.k = 'misiones' or r.difficulty = 'legendaria')
-   group by 1, 2
+  select val.player_id, 'valor', cut.c, max(val.value_after) from val join cut on val.ord <= cut.c group by 1, 3
+$$;
+revoke execute on function public.goal_metrics_at(uuid[], uuid[], text[], int[]) from public, anon, authenticated;
+
+-- Todos los partidos de p_matches (un solo corte).
+create function public.goal_metrics(p_matches uuid[], p_players uuid[], p_metrics text[] default null)
+returns table (player_id uuid, metric text, value numeric)
+language sql stable security definer set search_path = '' as $$
+  select g.player_id, g.metric, g.value
+    from public.goal_metrics_at(p_matches, p_players, p_metrics, array[coalesce(cardinality(p_matches), 0)]) g
 $$;
 revoke execute on function public.goal_metrics(uuid[], uuid[], text[]) from public, anon, authenticated;
 
@@ -309,15 +326,28 @@ begin
      and (v_w.prev is not null or m.played_on < v_since::date)
      and public.results_visible(m.id);
 
-  with pl as (
-    select x.id, x.pp from (
-      select p.id, (select count(*) from public.matches m
-                     where not m.cancelled and m.played_on >= v_w.lo and m.played_on < v_w.hi
-                       and m.played_on >= greatest(v_since, p.created_at)::date)::int pp
+  -- planned (pp): partidos por jugar del calendario. Si el calendario aún está incompleto (menos que la temporada
+  -- anterior, o que planned_default en la primera), se usa ese total menos los ya pasados antes del corte/alta;
+  -- min_played se exige sobre el calendario REAL (sin partidos por jugar no hay objetivos).
+  with fb as (
+    select coalesce((select count(*)::int from public.matches m, public.season_windows() sw
+                      where sw.id = v_w.prev and not m.cancelled and m.played_on >= sw.lo and m.played_on < sw.hi),
+                    (prm->>'planned_default')::int) n
+  ), pl as (
+    select x.id, greatest(x.pp, fb.n - x.before) pp from fb, (
+      select p.id,
+             (select count(*) from public.matches m
+               where not m.cancelled and m.played_on >= v_w.lo and m.played_on < v_w.hi
+                 and m.played_on >= greatest(v_since, p.created_at)::date)::int pp,
+             (select count(*) from public.matches m
+               where not m.cancelled and m.played_on >= v_w.lo and m.played_on < v_w.hi
+                 and m.played_on < greatest(v_since, p.created_at)::date)::int before
         from public.players p where p.id = any(v_pl)) x
      where x.pp >= (prm->>'min_played')::int
   ), b as materialized (
-    select * from public.goal_metrics(v_base, array(select pl.id from pl), null)
+    -- Sin 'valor' (el objetivo de valor usa el valor actual de led): una sola pasada de market_ledger.
+    select * from public.goal_metrics(v_base, array(select pl.id from pl),
+                                      array(select distinct c.metric from public.goal_catalog() c where c.metric <> 'valor'))
   ), led as materialized (
     -- ponytail: valor actual al materializar (no al corte); la primera prensa tras la migración materializa a todos.
     select distinct on (l.player_id) l.player_id, l.value_after
@@ -481,7 +511,6 @@ declare
   v_last uuid;
   v_all uuid[];
   v_mid uuid[];
-  v_pre uuid[];
   v_pl uuid[];
   v_metrics text[];
   v_cnt int;
@@ -492,7 +521,7 @@ begin
   if not public.is_member() then return 0; end if;
   if not exists (select 1 from public.museum_certifications c where c.season_id = p_season) then return 0; end if;
   select * into v_w from public.season_window(p_season);
-  if not found or v_w.ends_on >= current_date or exists (
+  if not found or v_w.d_to = 'infinity'::date or v_w.d_to >= current_date or v_w.ends_on >= current_date or exists (
        select 1 from public.matches m
         where not m.cancelled and m.played_on between v_w.d_from and v_w.d_to
           and (not m.finished or m.voting_closes_at > now())) then
@@ -515,15 +544,16 @@ begin
   select coalesce(array_agg(s.match_id order by s.ord), '{}') into v_all from public.goal_scope(p_season) s;
   v_cnt := cardinality(v_all);
   v_mid := coalesce(v_all[1:v_cnt / 2], '{}');
-  v_pre := coalesce(v_all[1:v_cnt - 1], '{}');
   select array_agg(distinct g.player_id) into v_pl from public.season_goals g where g.season_id = p_season;
   select coalesce(array_agg(distinct c.metric), '{}') into v_metrics
     from public.season_goals g join public.goal_catalog() c on c.key = g.template_key
    where g.season_id = p_season and g.status in ('active', 'signed');
 
-  with ma as materialized (select * from public.goal_metrics(v_all, v_pl, v_metrics)),
-  mi as materialized (select * from public.goal_metrics(v_mid, v_pl, v_metrics)),
-  mp as materialized (select * from public.goal_metrics(v_pre, v_pl, v_metrics)),
+  -- UNA pasada: final (v_cnt), mitad (v_cnt / 2) y penúltimo (v_cnt - 1).
+  with mx as materialized (select * from public.goal_metrics_at(v_all, v_pl, v_metrics, array[v_cnt, v_cnt / 2, v_cnt - 1])),
+  ma as (select * from mx where mx.cut = v_cnt),
+  mi as (select * from mx where mx.cut = v_cnt / 2),
+  mp as (select * from mx where mx.cut = v_cnt - 1),
   e as (
     select g.player_id, g.slot, g.status, g.void_reason, c.kind, c.report,
            (g.params->>'t')::numeric t, coalesce(g.params->>'cmp', '>=') cmp,
@@ -744,3 +774,16 @@ begin
 end $$;
 revoke execute on function public.goal_resettle(int) from public, anon, authenticated;
 grant execute on function public.goal_resettle(int) to authenticated;
+
+-- M2: materializa YA los objetivos de la temporada vigente (sin ventaja de quien entre más tarde). goal_metrics y
+-- results_visible exigen miembro: se actúa como el primer admin activo SOLO en esta transacción (sin jugadores, nada).
+do $$
+declare v_uid uuid := (select p.user_id from public.players p
+                        where p.active and p.is_admin and p.profile_completed and p.user_id is not null
+                        order by p.created_at limit 1);
+begin
+  if v_uid is null then return; end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_uid, 'role', 'authenticated')::text, true);
+  perform public.goal_materialize(cs.id) from public.current_season() cs;
+  perform set_config('request.jwt.claims', '', true);
+end $$;

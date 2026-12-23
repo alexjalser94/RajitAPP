@@ -1,11 +1,20 @@
 import type { createClient } from "@/lib/supabase/server";
+import { rpcErrorMessage, safeMessage } from "@/lib/session";
 import { DIFFICULTY, GRADE_LABEL, STATE_LABEL, fmtReward, goalName, goalTarget, type GoalCommitment } from "@/lib/goals";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
 // Compromiso público de temporada y boletines de temporadas liquidadas (0102). Nunca los objetivos privados en curso.
 export async function GoalsCard({ supabase, playerId }: { supabase: Db; playerId: string }) {
-  const { data } = await supabase.rpc("player_goal_commitment", { p_player: playerId });
+  const { data, error } = await supabase.rpc("player_goal_commitment", { p_player: playerId });
+  if (error) {
+    return (
+      <section className="card space-y-2" data-testid="objetivos-jugador">
+        <h2 className="font-semibold">Objetivos de temporada</h2>
+        <p className="text-sm text-danger" role="alert">{safeMessage(rpcErrorMessage(error.message))}</p>
+      </section>
+    );
+  }
   const c = data as GoalCommitment | null;
   if (!c || (!c.current && !c.history.length)) return null;
   return (

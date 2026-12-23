@@ -7,7 +7,7 @@ export type Interview = { player_id: string; name: string; question_key: Award; 
 export type News = {
   id: string;
   event_key: string;
-  kind: "portada" | "mercado" | "reto" | "mision";
+  kind: "portada" | "mercado" | "reto" | "mision" | "mensual" | "museo" | "objetivo" | "gala";
   match_id: string | null;
   params: Record<string, unknown>;
   revision: number;
@@ -20,7 +20,10 @@ export type News = {
 };
 export type MyInterview = { id: string; match_id: string; opponent: string; played_on: string; question_key: Award; status: Interview["status"]; answer: string | null; deadline: string };
 
-export const SECTION: Record<News["kind"], string> = { portada: "Portada", mercado: "Mercado", reto: "Cara a cara", mision: "Misiones" };
+export const SECTION: Record<News["kind"], string> = {
+  portada: "Portada", mercado: "Mercado", reto: "Cara a cara", mision: "Misiones",
+  mensual: "Premios del mes", museo: "Museo", objetivo: "Objetivos", gala: "Gala",
+};
 
 export const QUESTION: Record<Award, string> = {
   mvp: "¿Qué se siente al ser el MVP de la jornada?",
@@ -85,6 +88,48 @@ export function headline(n: News, modalityLabel: (k: string) => string = (k) => 
       title: pick(n.event_key, [`${who(p.winner)} gana el cara a cara`, `${who(p.winner)} cobra la apuesta`, `Duelo resuelto: manda ${who(p.winner)}`]),
       body: [`${who(p.winner)} se impone a ${who(loser)} (${label}) y se embolsa ${eur(p.stake)}.`],
     };
+  }
+  if (n.kind === "mensual") {
+    type H = { player_id: string; display_name: string };
+    const aw = (p.awards ?? []) as { key: string; holders?: H[] }[];
+    const names = (k: string) => (aw.find((a) => a.key === k)?.holders ?? []).map((h) => n.players[h.player_id] ?? h.display_name).join(" y ");
+    const [y, m] = String(p.month ?? "").split("-");
+    const mes = m ? new Date(Number(y), Number(m) - 1, 1).toLocaleString("es-ES", { month: "long" }) : "el mes";
+    const best = names("mejor_puntuacion"), worst = names("paquete");
+    const body = [`Cerrado ${mes}${y ? ` de ${y}` : ""}: ${aw.length} premios repartidos.`];
+    if (best) body.push(`${best}, Jugador del mes.`);
+    if (worst) body.push(`${worst}, Paquete del mes.`);
+    return { title: pick(n.event_key, best ? [`${best}, el mejor de ${mes}`, `${mes}: manda ${best}`] : [`Premios de ${mes}`, `Así acabó ${mes}`]), body };
+  }
+  if (n.kind === "gala") {
+    const aw = (p.awards ?? {}) as Record<string, string[]>;
+    const names = (k: string) => (aw[k] ?? []).map((id) => who(id)).join(" y ");
+    const oro = names("balon_oro"), plomo = names("balon_plomo");
+    const body = [`Se celebró la gala de la temporada ${String(p.season ?? "")}.`];
+    if (oro) body.push(`${oro} levanta el Balón de Oro.`);
+    if (plomo) body.push(`${plomo} carga con el Balón de Plomo.`);
+    return { title: pick(n.event_key, oro ? [`${oro}, Balón de Oro`, `Noche de gala: triunfa ${oro}`] : ["Telón para la gala", "Así fue la gala"]), body };
+  }
+  if (n.kind === "museo") {
+    const id = Object.keys(n.players)[0];
+    const legend = String(p.legend ?? "").replaceAll("_", " ");
+    return p.shame
+      ? { title: pick(n.event_key, [`${who(id)} entra en el museo... por la puerta de atrás`, "Una leyenda que nadie quería"]), body: [`${who(id)} desbloquea «${legend}» en la Galería de leyendas.`] }
+      : { title: pick(n.event_key, [`${who(id)}, a la Galería de leyendas`, `Ya es historia del club: ${who(id)}`]), body: [`${who(id)} desbloquea «${legend}» en la Galería de leyendas.`] };
+  }
+  if (n.kind === "objetivo") {
+    const id = Object.keys(n.players)[0];
+    if (p.type === "resumen") {
+      return {
+        title: pick(n.event_key, ["Boletín de notas de la temporada", "Fin de curso en el vestuario"]),
+        body: [`${String(p.players ?? 0)} jugadores con objetivos: ${String(p.completed ?? 0)} de ${String(p.valid ?? 0)} cumplidos y ${String(p.matriculas ?? 0)} matrículas de honor.`],
+      };
+    }
+    if (p.type === "legendario") {
+      return { title: pick(n.event_key, [`${who(id)} cumple un objetivo legendario`, "Objetivo legendario conseguido"]), body: [`${who(id)} cumple su objetivo legendario de la temporada.`] };
+    }
+    const res = p.result === "completed" ? " Y lo cumplió." : p.result === "failed" ? " No lo cumplió." : "";
+    return { title: pick(n.event_key, [`${who(id)} firma su compromiso`, `Palabra de ${who(id)}`]), body: [`${who(id)} se compromete públicamente con un objetivo de temporada.${res}`] };
   }
   const id = Object.keys(n.players)[0];
   return {

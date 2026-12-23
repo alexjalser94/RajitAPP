@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(47);
+select plan(48);
 
 -- 0101 Gala. Temporada 902 certificada a mano; p1..p7 jugaron M1, p8 admin jugó, p9 sin participación.
 delete from public.seasons;
@@ -90,7 +90,7 @@ select ok(not exists (select 1 from jsonb_array_elements(public.gala_state()->'i
           'gala_state sin ganadores no revelados');
 select is((select array_agg(n->>'display_name' order by o) from jsonb_array_elements(
              (select i->'nominees' from jsonb_array_elements(public.gala_state()->'items') i where i->>'key' = 'companero_perfecto')) with ordinality t(n, o)),
-          array['GA08', 'GA09'], 'nominados por nombre');
+          null, 'nominados = ganadores (empate 3-3): ocultos');
 select throws_ok($$select public.gala_reveal('infravalorado')$$, '42501', null, 'no admin: gala_reveal 42501');
 select pg_temp.as_user(8);
 select throws_ok($$select public.gala_reveal('infravalorado')$$, 'No hay ninguna gala en directo.', 'revelar exige gala en directo');
@@ -112,8 +112,10 @@ select pg_temp.as_user(1);
 select public.gala_speech(902, 'infravalorado', '<b>Gracias</b>');
 select pg_temp.as_user(8);
 select public.gala_hide_speech(902, 'infravalorado', pg_temp.p(1), true);
-select pg_temp.as_user(1);
+select pg_temp.as_user(2);
 select is((select i->'speeches' from jsonb_array_elements(public.gala_state()->'items') i where i->>'key' = 'infravalorado'), '[]'::jsonb, 'discurso oculto no sale');
+select pg_temp.as_user(1);
+select is((select i->'speeches'->0->>'hidden' from jsonb_array_elements(public.gala_state()->'items') i where i->>'key' = 'infravalorado'), 'true', 'su autor lo ve marcado hidden');
 -- 5 ninguna salida con recuentos
 select ok((public.gala_state()::text || public.season_awards(902)::text) !~ '"(votes|count|ballots|n)":', 'sin claves de recuento');
 

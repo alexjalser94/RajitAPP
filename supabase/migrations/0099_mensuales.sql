@@ -6,6 +6,8 @@
 --   month_awards(p_month). El Jugador/Trozo del mes votados (0067) no cambian.
 -- * Se agrupa por played_on: un partido del 31/12 cuya votación cierra el 01/01 cuenta en diciembre.
 
+-- global_score_params/month_params: constantes sin datos; NO son security definer a propósito (sin grants: solo
+-- las llaman las funciones definer de abajo).
 create function public.global_score_params() returns jsonb
 language sql immutable set search_path = '' as $$
   select '{"version":1,"w_n":0.60,"w_p":0.25,"w_c":0.15,"p_mvp":3,"p_dandy":1,"p_vaya":3,"p_den":3,
@@ -48,6 +50,15 @@ language sql stable security definer set search_path = '' as $$
       end c) x
 $$;
 revoke execute on function public.global_score(date, date) from public, anon, authenticated;
+
+-- Gancho: dinero de objetivos de temporada (market_extras source 'goal') pagado en partidos de [p_from, p_to]
+-- (null = sin límite). Aquí vacío; 0103 lo redefine con season_goal_settlements a la vez que añade la rama 'goal'
+-- a market_extras, para que pelotazo/crack del mes y el_diamante/wallapop del Museo (0100) lo resten.
+create function public.goal_paid(p_from date, p_to date) returns table (player_id uuid, delta numeric)
+language sql stable security definer set search_path = '' as $$
+  select null::uuid, null::numeric where false
+$$;
+revoke execute on function public.goal_paid(date, date) from public, anon, authenticated;
 
 create function public.month_awards(p_month date) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -125,9 +136,12 @@ begin
      where r.red_card and r.red_reason = 'patada' group by r.player_id),
   accw as (select z.k, z.player_id, z.v from (select a.*, max(a.v) over (partition by a.k) top from acc a where a.v > 0) z
             where z.v = z.top),
-  -- Mercado (valor visible con extras).
-  mk as (select mm.player_id, sum(mm.delta) v from public.market_moves(null) mm join ok on ok.id = mm.player_id
-          where mm.played_on between v_from and v_to group by mm.player_id),
+  -- Mercado (valor visible con extras, sin el pago de objetivos: goal_paid).
+  mk as (select x.player_id, sum(x.v) v from (
+           select mm.player_id, mm.delta v from public.market_moves(null) mm where mm.played_on between v_from and v_to
+           union all
+           select gp.player_id, -gp.delta from public.goal_paid(v_from, v_to) gp) x
+          join ok on ok.id = x.player_id group by x.player_id),
   mkw as (select 'pelotazo' k, mk.player_id, mk.v from mk where mk.v > 0 and mk.v = (select max(q.v) from mk q)
           union all
           select 'crack', mk.player_id, mk.v from mk where mk.v < 0 and mk.v = (select min(q.v) from mk q)),

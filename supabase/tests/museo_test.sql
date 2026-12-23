@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(40);
+select plan(43);
 
 -- 0100 Museo. Temporadas propias: 901 (pasada) y 902 (actual, fin previsto ayer). p1..p7 jugadores, p8 admin,
 -- p9..p11 votantes. M1..M6 de 902 terminados y cerrados. Notas constantes: p1 9, p2 9, p3 7, p4 6, p5 4, p6 3; p7 juega 2.
@@ -53,14 +53,22 @@ select ok(not has_table_privilege('authenticated', 'public.museum_certifications
 select pg_temp.as_user(1);
 select throws_ok($$select public.certify_season(902)$$, '42501', null, 'no admin: 42501');
 select pg_temp.as_user(8);
+select throws_ok($$select public.certify_season(902)$$, 'Crea antes la temporada siguiente.', 'última temporada abierta: no certifica');
+reset role;
+insert into public.seasons (id, label, starts_on, ends_on) overriding system value values (903, '2026/27', date '2026-07-01', date '2027-06-30');
+select pg_temp.as_user(8);
 insert into public.matches (id, jornada, played_on, kickoff, opponent, published, finished, cancelled, voting_closes_at, created_by)
 values (pg_temp.m(20), 20, date '2026-06-01', '00:00', 'Pend', true, false, false, now() + interval '1 day', pg_temp.p(8));
 select throws_ok($$select public.certify_season(902)$$, 'La temporada aún no ha terminado.', 'partido sin terminar: no certifica');
 delete from public.matches where id = pg_temp.m(20);
-update public.seasons set ends_on = current_date + 10 where id = 902;
-select throws_ok($$select public.certify_season(902)$$, 'La temporada aún no ha terminado.', 'fin previsto futuro: no certifica');
-update public.seasons set ends_on = date '2026-06-30' where id = 902;
+-- (fin previsto futuro: imposible con la temporada siguiente ya creada; lo cubre 'Crea antes la temporada siguiente')
 select is(public.certify_season(902), 25, 'certifica 25 premios automáticos');
+select throws_ok($$select public.admin_upsert_season(902::smallint, '2025/26', date '2025-07-01', date '2026-06-29')$$,
+  'Esa temporada ya está certificada y no se puede editar.', 'temporada certificada: no se edita');
+select throws_ok($$select public.admin_upsert_season(903::smallint, '2026/27', date '2026-08-01', date '2027-06-30')$$,
+  'Ese inicio cambiaría partidos de una temporada certificada.', 'mover el inicio de la siguiente: rechazado');
+select lives_ok($$select public.admin_upsert_season(903::smallint, '2026/27', date '2026-07-01', date '2027-06-29')$$,
+  'la siguiente sí cambia fin/etiqueta sin mover su inicio');
 
 create function pg_temp.w(k text) returns uuid[] language sql as $$
   select winner_ids from public.season_award_results where season_id = 902 and award_key = k $$;

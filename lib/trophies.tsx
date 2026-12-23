@@ -1,4 +1,4 @@
-// Los 156 trofeos hasta 0096 tienen icono 3D en /public/trophies/<key>.webp; los de Fase B (0097) usan su emoji
+// Los 156 trofeos hasta 0096 tienen icono 3D en /public/trophies/<key>.webp; los de Fase B (0097) y Fase C (0103) usan su emoji
 // hasta que tengan icono (quitarlos de EMOJI_ONLY al añadir el .webp).
 const EMOJI_ONLY = new Set(
   ("romeo_julieta tom_jerry relaciones_publicas el_solitario triangulo_amoroso el_mediador rey_vestuario oveja_negra " +
@@ -6,7 +6,9 @@ const EMOJI_ONLY = new Set(
     "reciclable promesa_incumplida otra_epoca licencia_para_jugar agente_007 ethan_hunt mision_imposible infiltrado " +
     "agente_profesional agente_perfecto mortadelo filemon la_tia agente_expediente operacion_rescate agente_millonario " +
     "agente_elegido objetivo_cumplido agente_desautorizado su_majestad agente_todoterreno portadista el_tertuliano " +
-    "sin_comentarios censurado viral bufon_mediatico").split(" "),
+    "sin_comentarios censurado viral bufon_mediatico " +
+    // Fase C (0103)
+    "los_elegidos icono_club album_completo primera_alfombra noche_gloria noche_pesadilla alfombra_mia acaparador_gala triplete antitriplete coleccionista_estatuillas dinastia renacimiento decadencia amado_odiado primer_paso hombre_palabra vendedor_humo matricula_honor repite_curso obj_legendario alumno_aventajado ultimo_suspiro deberes_verano palabra_honor promesas_electorales currante perfeccionista coleccionista_excusas contra_pronostico remontada_academica rehabilitado primer_mes_gloria primer_mes_verguenza dueno_calendario trimestre_perfecto trimestre_terror empleado_mes funcionario_fracaso cambio_turno despido_improcedente mes_perfecto mes_maldito acaparador_mensual coleccionista_calendarios revelacion_permanente decepcion_permanente mesias_navidad grinch propositos_ano_nuevo dos_caras_mes").split(" "),
 );
 
 // Animación al pulsar el trofeo (keyframes en globals.css); por defecto "boing".

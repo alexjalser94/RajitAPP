@@ -123,6 +123,9 @@ language sql stable security definer set search_path = '' as $$
      where l.played_on <= w.d_to
      order by l.player_id, l.played_on desc, l.jornada desc nulls first, l.match_id desc
   ),
+  ge as materialized (  -- objetivos de temporada pagados hasta el cierre (gancho de 0099, real desde 0103): fuera
+    select g.player_id, sum(g.delta) d from w cross join lateral public.goal_paid(null, w.d_to) g group by g.player_id
+  ),
   dt as materialized (
     select t.target_id, avg(t.avg_score) av, count(*)::int nm
       from public.target_scores(null) t join tmw on tmw.id = t.match_id join ok on ok.id = t.target_id
@@ -173,11 +176,14 @@ language sql stable security definer set search_path = '' as $$
                                  + rep.red_card::int * (prm.p#>>'{cards,red}')::numeric pts) c
      group by gs.player_id, prm.p having count(*) >= (prm.p->>'min_matches')::int and sum(c.pts) > 0
     union all
-    select 'el_diamante', gs.player_id, coalesce(ml.value_after, 100), 0, coalesce(ml.value_after, 100)
-      from gs left join ml on ml.player_id = gs.player_id
+    -- ponytail: restar lo pagado es aproximado si el ledger tocó el suelo de 0 €.
+    select 'el_diamante', gs.player_id, v.x, 0, v.x
+      from gs left join ml on ml.player_id = gs.player_id left join ge on ge.player_id = gs.player_id
+      cross join lateral (select coalesce(ml.value_after, 100) - coalesce(ge.d, 0) x) v
     union all
-    select 'wallapop', gs.player_id, -coalesce(ml.value_after, 100), 0, coalesce(ml.value_after, 100)
-      from gs left join ml on ml.player_id = gs.player_id
+    select 'wallapop', gs.player_id, -v.x, 0, v.x
+      from gs left join ml on ml.player_id = gs.player_id left join ge on ge.player_id = gs.player_id
+      cross join lateral (select coalesce(ml.value_after, 100) - coalesce(ge.d, 0) x) v
     union all
     select 'pizarra_oro', dt.target_id, dt.av, dt.nm, round(dt.av, 2) from dt
     union all
@@ -201,8 +207,7 @@ language sql stable security definer set search_path = '' as $$
   res (k, w, nom, mv) as (
     select agg.k,
            case when agg.nw <= (prm.p->>'max_shared')::int then agg.w1 end,
-           case when agg.nn <= (prm.p->>'max_nominees')::int then agg.n3
-                when agg.nw <= (prm.p->>'max_shared')::int then agg.w1 end,
+           case when agg.nn <= (prm.p->>'max_nominees')::int then agg.n3 end,
            case when agg.nw <= (prm.p->>'max_shared')::int then agg.mv end
       from agg cross join prm
     union all  -- balones de la fama: posición 1/2/3 si cabe en el podio k (con 1,1,3 la plata queda desierta)
@@ -228,7 +233,10 @@ language sql stable security definer set search_path = '' as $$
     select 'los_7_jinetes', array_agg(jin.player_id order by jin.player_id), array_agg(jin.player_id order by jin.player_id), null::numeric
       from jin
   )
-  select k.key, coalesce(res.w, '{}'::uuid[]), coalesce(res.nom, '{}'::uuid[]),
+  -- Nominados que coinciden con los ganadores (o menos de 2) los adelantarían antes de la gala: '{}'.
+  select k.key, coalesce(res.w, '{}'::uuid[]),
+         case when cardinality(res.nom) >= 2 and res.nom is distinct from coalesce(res.w, '{}'::uuid[])
+              then res.nom else '{}'::uuid[] end,
          case when cardinality(coalesce(res.w, '{}'::uuid[])) > 0 then res.mv end
     from prm cross join lateral jsonb_array_elements_text((prm.p->'fame') || (prm.p->'shame')) k(key)
     left join res on res.k = k.key
@@ -375,6 +383,11 @@ begin
   perform 1 from public.seasons s where s.id = p_season for update;
   if not found then raise exception 'Esa temporada no existe.'; end if;
   select * into v_w from public.season_window(p_season);
+  -- La ventana debe estar cerrada: con la última temporada abierta (hasta infinity) los partidos futuros cambiarían
+  -- el palmarés certificado. goal_settle (0102) usa el mismo criterio.
+  if v_w.d_to = 'infinity'::date or v_w.d_to >= current_date then
+    raise exception 'Crea antes la temporada siguiente.';
+  end if;
   if v_w.ends_on >= current_date or exists (
        select 1 from public.matches m
         where not m.cancelled and m.played_on between v_w.d_from and v_w.d_to

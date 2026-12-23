@@ -103,10 +103,13 @@ revoke execute on function public.museum_nominees_visible(int) from public, anon
 
 create or replace function public.museum_speeches(p_season int, p_key text) returns jsonb
 language sql stable security definer set search_path = '' as $$
+  -- Ocultos: solo los ven el admin y su autor, marcados con hidden.
   select coalesce(jsonb_agg(jsonb_build_object('player_id', g.player_id, 'display_name', pl.display_name, 'body', g.body)
+                            || case when g.hidden then '{"hidden":true}'::jsonb else '{}'::jsonb end
                             order by pl.display_name), '[]'::jsonb)
     from public.gala_speeches g join public.players pl on pl.id = g.player_id
-   where g.season_id = p_season and g.award_key = p_key and not g.hidden
+   where g.season_id = p_season and g.award_key = p_key
+     and (not g.hidden or g.player_id = public.me() or public.is_admin())
 $$;
 revoke execute on function public.museum_speeches(int, text) from public, anon, authenticated;
 
@@ -183,6 +186,13 @@ declare
   v_open timestamptz;
 begin
   if not public.is_admin() then raise exception 'Solo el admin.' using errcode = '42501'; end if;
+  if p_action = 'publish' then  -- sin gala: abre y cierra la votación con now() de la BD y lo revela todo (una transacción)
+    if not exists (select 1 from public.gala_sessions s where s.season_id = p_season and s.votes_closed_at is not null) then
+      perform public.gala_session(p_season, 'schedule', now() - interval '1 minute', now(), p_order);
+      perform public.gala_session(p_season, 'close_votes');
+    end if;
+    return public.gala_session(p_season, 'finish');
+  end if;
   select * into v_s from public.gala_sessions s where s.season_id = p_season for update;
 
   if p_action = 'schedule' then
@@ -218,10 +228,9 @@ begin
       if v_total < (v_gp->>'min_votes')::int or v_nw > (v_gp->>'max_shared')::int then
         v_w := '{}';
       end if;
-      if v_total < (v_gp->>'min_votes')::int then
+      -- Nominados = ganadores (o menos de 2) adelantarían el resultado: sin nominados.
+      if v_total < (v_gp->>'min_votes')::int or v_nn > (v_gp->>'max_nominees')::int or v_nn < 2 or v_nn <= v_nw then
         v_nom := '{}';
-      elsif v_nn > (v_gp->>'max_nominees')::int then
-        v_nom := v_w;
       end if;
       insert into public.season_award_results (season_id, award_key, source, winner_ids, nominee_ids, metric, sort, shame)
       values (p_season, v_key, 'vote', coalesce(v_w, '{}'), coalesce(v_nom, '{}'), null, 500 + v_ord::int * 10,

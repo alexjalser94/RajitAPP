@@ -12,7 +12,7 @@ export type AwardItem = {
   winners?: Person[];
   deserted?: boolean;
   metric?: number;
-  speeches?: { player_id: string; display_name: string; body: string }[];
+  speeches?: { player_id: string; display_name: string; body: string; hidden?: boolean }[];
 };
 export type GalaStatus = "scheduled" | "voting" | "counting" | "ready" | "live" | "finished";
 export type MuseumSeason = { season_id: number; label: string; certified: boolean; published: boolean; gala_status: GalaStatus | null };
