@@ -1,7 +1,7 @@
 // Sincroniza public.matches con la web de la liga. Solo servidor (usa la service role key).
 import { createClient } from "@supabase/supabase-js";
 import { dispatchNotifications } from "@/lib/push";
-import { fetchCompetitionHtml, parseCompetitionCalendar, votingCloses, type WebMatch } from "@/lib/league";
+import { fetchCompetitionHtml, parseCompetitionCalendar, parseStandings, votingCloses, type WebMatch } from "@/lib/league";
 
 const FIELDS = ["played_on", "kickoff", "is_home", "opponent", "goals_for", "goals_against", "finished", "venue"] as const;
 type Row = Record<string, unknown> & { jornada: number };
@@ -30,6 +30,20 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
     const { data: dbRows, error: e1 } = await sb.from("matches").select("*").not("jornada", "is", null);
     if (e1) return fail(500, `leer matches: ${e1.message}`);
     const rows = new Map((dbRows as Row[]).map((r) => [r.jornada, r]));
+
+    // Snapshot de clasificación para Misiones v2 (0115). Un fallo aquí nunca rompe el sync de partidos.
+    if (!dry) {
+      try {
+        const st = parseStandings(html.data);
+        if (!st.ok) console.warn("[sync-calendario] clasificación:", st.error);
+        else {
+          const { error } = await sb.rpc("league_standings_save", { p_rows: st.data.map((r) => ({ pos: r.pos, name: r.name, pj: r.pj, isUs: r.isUs })) });
+          if (error) console.error("[sync-calendario] league_standings_save:", error.message);
+        }
+      } catch (e) {
+        console.error("[sync-calendario] clasificación:", e instanceof Error ? e.message : e);
+      }
+    }
 
     const todayMad = madridDate();
     const yesterdayMad = madridDate(-1);

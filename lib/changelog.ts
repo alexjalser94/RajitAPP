@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.13";
+export const APP_VERSION = "1.0.14";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -18,6 +18,18 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
 
+  {
+    version: "1.0.14",
+    date: "2026-12-24",
+    title: "Misiones v2",
+    summary: "La dificultad de tu misión se adapta a tu historial y al rival.",
+    items: [
+      ...h("24 dic · Misiones", [
+        ["Misiones v2: objetivos calculados con tu historial, la dificultad del rival según la clasificación y tu frecuencia habitual (solo la ves tú).", m(115)],
+        ["Las misiones ya asignadas siguen como estaban: la v2 solo se aplica a los partidos nuevos.", m(115)],
+      ]),
+    ],
+  },
 
   {
     version: "1.0.13",

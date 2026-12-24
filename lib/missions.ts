@@ -8,6 +8,11 @@ export const DIFFICULTY: Record<Difficulty, { label: string; emoji: string }> = 
   dificil: { label: "Difícil", emoji: "🟠" },
   legendaria: { label: "Legendaria", emoji: "🔴" },
 };
+export type RivalLevel = "muy_dificil" | "dificil" | "igualado" | "asequible" | "muy_asequible";
+export const RIVAL_LABEL: Record<RivalLevel, string> = {
+  muy_dificil: "Muy difícil", dificil: "Difícil", igualado: "Igualado", asequible: "Asequible", muy_asequible: "Muy asequible",
+};
+
 export const DIFFICULTIES = Object.keys(DIFFICULTY) as Difficulty[];
 
 export const STATE_LABEL: Record<MissionState, string> = {
@@ -39,6 +44,9 @@ export const rewardText = (reward: number, xp: number) => `+${Number(reward).toL
 export type Mission = {
   key: string; name: string; goal: string; difficulty: Difficulty; reward: number; xp: number;
   role: "player" | "coach"; state: MissionState;
+  /** Solo v2 y solo para el dueño (my_mission). habitual = % redondeado a 5 o null. */
+  rival?: { pos: number | null; reliable: boolean; level: RivalLevel | null } | null;
+  habitual?: number | null;
 };
 export type MissionFile = Mission & { player_id: string; display_name: string };
 export type MissionProfile = {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DIFFICULTY, rewardText, type Mission } from "@/lib/missions";
+import { DIFFICULTY, RIVAL_LABEL, rewardText, type Mission } from "@/lib/missions";
 
 // Sobre de la misión secreta (0095): solo llega la propia; se abre a demanda para no enseñarla por encima del hombro.
 export function MissionEnvelope({ mission }: { mission: Mission }) {
@@ -16,6 +16,13 @@ export function MissionEnvelope({ mission }: { mission: Mission }) {
           <p className="text-lg font-extrabold">{mission.name}</p>
           <p>{mission.goal}</p>
           <p className="text-sm text-muted">Dificultad: {d.emoji} {d.label} · Recompensa: {rewardText(mission.reward, mission.xp)}</p>
+          {mission.rival !== undefined && (
+            <p className="text-sm text-muted" data-testid="mision-rival">
+              {mission.rival?.reliable && mission.rival.pos ? `Rival: ${mission.rival.pos}.º clasificado${mission.rival.level ? ` · ${RIVAL_LABEL[mission.rival.level]}` : ""}` : "Clasificación no disponible"}
+            </p>
+          )}
+          {mission.habitual != null && <p className="text-sm text-muted">Tu frecuencia habitual: {mission.habitual} %</p>}
+          {mission.rival !== undefined && <p className="text-xs text-muted">La exigencia se adapta a tu historial.</p>}
           <p className="text-xs text-muted">No reveles tu objetivo. Se desclasifica al cerrar la votación.</p>
           <button type="button" className="btn-ghost min-h-11 w-full" onClick={() => setOpen(false)}>Cerrar el sobre</button>
         </div>

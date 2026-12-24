@@ -3,7 +3,7 @@ create extension if not exists pgtap with schema extensions;
 select plan(12);
 
 -- 0106: misiones de portero. p1 portero en 2 de sus 3 últimos, p2 nunca, p3 en 1 de 3. g1..g8 en el partido R.
-update private.mission_seed set since = '-infinity', gk_since = 'infinity'; -- portero apagado: foto «antes»
+update private.mission_seed set since = '-infinity', gk_since = 'infinity', v2_since = 'infinity'; -- portero apagado: foto «antes»; 0115: v1
 insert into auth.users (id, email)
 select ('a9610000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'gk' || n || '@rajitapp.vercel.app' from generate_series(1, 11) n;
 insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed, created_at)
