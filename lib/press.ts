@@ -17,14 +17,49 @@ export type News = {
   players: Record<string, string>;
   reactions: Reactions;
   interviews: Interview[] | null;
+  coach?: CoachQ[] | null;
+  issue?: { id: string; serial: number | null; issue_type: "ordinaria" | "extra"; backfill: boolean } | null;
 };
+export type Tone = "win" | "draw" | "loss";
+export type CoachQ = { slot: 1 | 2 | 3; tone: Tone; name: string; status: Interview["status"]; answer: string | null };
+export type Preview = { match_id: string; opponent: string; played_on: string; kickoff: string | null; venue: string | null };
+export type IssueHead = {
+  id: string; issue_type: "ordinaria" | "extra"; serial: number | null; season_label: string | null;
+  week_start: string | null; nominal_monday: string | null; published_at: string | null; partial: boolean; backfill: boolean;
+};
+export type Issue = IssueHead & { items: News[]; preview: Preview | null; pending: boolean };
+export type IssueRow = IssueHead & { cover: News | null };
+export type MyCoachQ = { id: string; match_id: string; opponent: string; played_on: string; slot: 1 | 2 | 3; tone: Tone; status: Interview["status"]; answer: string | null; deadline: string };
 export type MyInterview = { id: string; match_id: string; opponent: string; played_on: string; question_key: Award; status: Interview["status"]; answer: string | null; deadline: string };
 
 export const SECTION: Record<News["kind"], string> = {
-  portada: "Portada", mercado: "Mercado", reto: "Cara a cara", mision: "Misiones",
-  mensual: "Premios del mes", museo: "Museo", objetivo: "Objetivos", gala: "Gala", contrato: "Contratos",
-  record: "Récords", forma: "Termómetro", humo: "Humómetro",
+  portada: "La autopsia", mercado: "Wallapop FC", reto: "El octógono", mision: "El oasis",
+  mensual: "El oasis", museo: "El álbum del abuelo", objetivo: "La oficina deportiva", gala: "El álbum del abuelo",
+  contrato: "La oficina deportiva", record: "El álbum del abuelo", forma: "Hospital de egos", humo: "El oasis",
 };
+/** Etiqueta de sección: el Humómetro de promesas incumplidas va a «El VAR de la vergüenza». */
+export const sectionOf = (n: Pick<News, "kind" | "params">) =>
+  n.kind === "humo" && n.params?.type === "promesas" ? "El VAR de la vergüenza" : SECTION[n.kind];
+
+// Preguntas de la rueda de prensa del DT: de la redacción, sin atribuir hechos ni citas a nadie.
+export const COACH_QUESTION: Record<Tone, readonly [string, string, string]> = {
+  win: ["¿Qué ha funcionado hoy para llevarse los tres puntos?", "¿Qué mejoraría el equipo pese a ganar?", "¿Quién merece una mención especial tras esta victoria?"],
+  draw: ["¿Es un punto ganado o dos perdidos?", "¿Qué faltó para llevarse el partido?", "¿Qué cambiaría de cara al próximo encuentro?"],
+  loss: ["¿Qué ha fallado hoy para salir derrotados?", "¿Qué hay que corregir esta semana?", "¿Cómo se levanta el vestuario después de esto?"],
+};
+
+/** «Temp. 26/27 · N.º 008», «EX-001» o «Archivo» (histórico sin numerar). */
+export function issueLabel(i: Pick<IssueHead, "issue_type" | "serial" | "season_label">) {
+  if (i.serial == null) return "Archivo";
+  const n = String(i.serial).padStart(3, "0");
+  return i.issue_type === "extra" ? `EX-${n}` : `${i.season_label ? `Temp. ${i.season_label} · ` : ""}N.º ${n}`;
+}
+/** Fecha nominal de la edición: «Lunes 21 de diciembre». */
+export function editionDate(i: Pick<IssueHead, "nominal_monday">) {
+  if (!i.nominal_monday) return "";
+  const t = new Date(`${i.nominal_monday}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+  return t.charAt(0).toUpperCase() + t.slice(1).replace(",", "");
+}
 
 export const QUESTION: Record<Award, string> = {
   mvp: "¿Qué se siente al ser el MVP de la jornada?",

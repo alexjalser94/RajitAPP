@@ -7,7 +7,7 @@ import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingReports, pendingVotes,
 import type { MatchChallenges } from "@/lib/challenges";
 import { TEAM_STREAKS, formLevel, teamLevel, trendLabel, type PlayerForm, type TeamForm } from "@/lib/form";
 import { FormBadge } from "@/lib/form-ui";
-import { SECTION, headline, type MyInterview, type News } from "@/lib/press";
+import { editionDate, headline, issueLabel, sectionOf, type Issue, type MyCoachQ, type MyInterview } from "@/lib/press";
 import { modalityLabel } from "@/lib/challenges";
 import { recordLabel } from "@/lib/records";
 import { label as humoLabel } from "@/lib/humometro";
@@ -21,17 +21,19 @@ import { ProfileTicker, ProfileTickerSkeleton } from "./profile-ticker";
 export default async function Home() {
   const { supabase, player } = await requireMember();
   // Sin filtro published: la RLS limita a miembros a lo publicado; el admin ve todo.
-  const [pending, reports, { data }, { data: pf }, { data: press }, { data: ivs }, { data: tf }] = await Promise.all([
+  const [pending, reports, { data }, { data: pf }, { data: press }, { data: ivs }, { data: cqs }, { data: tf }] = await Promise.all([
     pendingVotes(supabase, player.id),
     pendingReports(supabase, player.id),
     supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
     supabase.rpc("player_form", { p_player: player.id }),
-    supabase.rpc("press_feed", { p_limit: 3 }),
+    supabase.rpc("press_issue", { p_id: null }),
     supabase.rpc("my_press_interviews"),
+    supabase.rpc("my_coach_questions"),
     supabase.rpc("team_form"),
   ]);
-  const news = (press ?? []) as News[];
-  const interviews = ((ivs ?? []) as MyInterview[]).filter((i) => i.status === "pending");
+  const issue = (press ?? null) as Issue | null;
+  const news = (issue?.items ?? []).slice(0, 3);
+  const interviews = [...((ivs ?? []) as MyInterview[]), ...((cqs ?? []) as MyCoachQ[])].filter((i) => i.status === "pending");
   const team = (tf ?? null) as TeamForm | null;
   const myForm = ((pf ?? []) as PlayerForm[])[0] ?? null;
   const all = (data ?? []) as Match[];
@@ -138,15 +140,16 @@ export default async function Home() {
       ) : (
         !next && <p className="card text-muted">Aún no hay partidos.</p>
       )}
-      {news.length > 0 && (
+      {(news.length > 0 || issue?.pending) && (
         <section className="card" data-testid="ultima-hora">
-          <p className="text-xs uppercase tracking-wide text-accent">Última hora · El Rajitas</p>
+          <p className="text-xs uppercase tracking-wide text-accent">El Rajitas · {issue ? `${issueLabel(issue)} · ${editionDate(issue)}` : ""}</p>
           {news.map((n, i) => (
             <Link key={n.id} href={`/prensa/${n.id}`} className={`block ${i === 0 ? "mt-1 font-serif text-lg font-extrabold" : "mt-2 text-sm"}`}>
-              {i > 0 && <span className="text-muted">{SECTION[n.kind]} · </span>}{headline(n, modalityLabel, recordLabel, humoLabel).title}
+              {i > 0 && <span className="text-muted">{sectionOf(n)} · </span>}{headline(n, modalityLabel, recordLabel, humoLabel).title}
             </Link>
           ))}
-          <Link href="/prensa" className="mt-2 block text-sm text-muted">Ver todas las noticias →</Link>
+          {issue?.pending && <p className="mt-2 text-sm text-muted">La redacción espera el cierre de votaciones.</p>}
+          <Link href="/prensa" className="mt-2 block text-sm text-muted">Leer El Rajitas →</Link>
         </section>
       )}
       <InstallButton />

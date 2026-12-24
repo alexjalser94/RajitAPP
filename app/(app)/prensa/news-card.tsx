@@ -2,20 +2,20 @@ import Link from "next/link";
 import { modalityLabel } from "@/lib/challenges";
 import { recordLabel } from "@/lib/records";
 import { label as humoLabel } from "@/lib/humometro";
-import { NO_COMMENT, QUESTION, SECTION, headline, type News } from "@/lib/press";
+import { COACH_QUESTION, NO_COMMENT, QUESTION, headline, sectionOf, type News } from "@/lib/press";
 import { NewsReactions } from "./press-ui";
 
 const fmt = (d: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : "");
 
 // Noticia de El Rajitas. full = con zona mixta (página de detalle).
-export function NewsCard({ n, full = false }: { n: News; full?: boolean }) {
+export function NewsCard({ n, full = false, cover = false }: { n: News; full?: boolean; cover?: boolean }) {
   const h = headline(n, modalityLabel, recordLabel, humoLabel);
   return (
-    <article className="card" data-testid="noticia">
+    <article className="card min-w-0 break-words" data-testid="noticia">
       <p className="text-xs uppercase tracking-wide text-accent">
-        {SECTION[n.kind]}{n.played_on ? ` · ${fmt(n.played_on)}` : ""}{n.revision > 1 ? " · Rectificada" : ""}
+        {sectionOf(n)}{n.played_on ? ` · ${fmt(n.played_on)}` : ""}{n.revision > 1 ? " · Rectificada" : ""}
       </p>
-      <h2 className="mt-1 font-serif text-xl font-extrabold">
+      <h2 className={`mt-1 font-serif font-extrabold ${cover ? "text-3xl" : "text-xl"}`}>
         {full ? h.title : <Link href={`/prensa/${n.id}`}>{h.title}</Link>}
       </h2>
       {h.body.map((b, i) => <p key={i} className="text-sm">{b}</p>)}
@@ -26,8 +26,22 @@ export function NewsCard({ n, full = false }: { n: News; full?: boolean }) {
             <div key={iv.player_id} className="text-sm">
               <p className="text-muted">{iv.name}: {QUESTION[iv.question_key]}</p>
               <p className={iv.status === "pending" ? "text-muted" : undefined} style={{ overflowWrap: "anywhere" }}>
-                {iv.status === "answered" ? (iv.answer ? `«${iv.answer}»` : "Respuesta retirada por moderación.")
-                  : iv.status === "pending" ? "Pendiente de respuesta." : iv.status === "declined" ? "Sin comentarios." : NO_COMMENT}
+                {iv.status === "answered" ? (iv.answer ? `«${iv.answer}»` : "Respuesta no disponible.")
+                  : iv.status === "pending" ? "Pendiente de respuesta." : iv.status === "declined" ? NO_COMMENT : "No ha respondido dentro del plazo."}
+              </p>
+            </div>
+          ))}
+        </section>
+      )}
+      {full && n.coach && n.coach.length > 0 && (
+        <section className="mt-3 space-y-2" data-testid="banquillo">
+          <h3 className="text-sm font-semibold">El banquillo eléctrico</h3>
+          {n.coach.map((c) => (
+            <div key={c.slot} className="min-w-0 text-sm">
+              <p className="text-muted">{c.name}: {COACH_QUESTION[c.tone][c.slot - 1]}</p>
+              <p className={c.status === "pending" ? "text-muted" : undefined} style={{ overflowWrap: "anywhere" }}>
+                {c.status === "answered" ? (c.answer ? `«${c.answer}»` : "Respuesta no disponible.")
+                  : c.status === "pending" ? "Pendiente de respuesta." : c.status === "declined" ? NO_COMMENT : "No ha respondido dentro del plazo."}
               </p>
             </div>
           ))}

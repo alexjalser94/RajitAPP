@@ -132,8 +132,9 @@ select throws_ok($$select public.answer_interview((select (j->>'id')::uuid from 
   'P0001', 'La respuesta debe tener entre 1 y 300 caracteres.', '<= 300');
 select lives_ok($$select public.answer_interview((select (j->>'id')::uuid from res where k = 'i1'), '<b>gracias</b><script>x</script>')$$,
   'responde con HTML');
-select throws_ok($$select public.answer_interview((select (j->>'id')::uuid from res where k = 'i1'), 'otra')$$,
-  'P0001', 'La entrevista ya no admite cambios.', 'no editable');
+-- 0114: editable hasta el plazo.
+select lives_ok($$select public.answer_interview((select (j->>'id')::uuid from res where k = 'i1'), '<b>gracias</b><script>x</script>')$$,
+  'editable hasta el plazo');
 select is((select i->>'answer' from jsonb_array_elements(public.press_news((select id from nid))->'interviews') i
             where i->>'question_key' = 'mvp'), '<b>gracias</b><script>x</script>', 'HTML guardado tal cual');
 reset role;

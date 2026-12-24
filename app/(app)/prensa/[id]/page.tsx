@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/session";
-import type { News } from "@/lib/press";
+import { issueLabel, type News } from "@/lib/press";
 import { NewsCard } from "../news-card";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,6 +16,7 @@ export default async function NoticiaPage({ params }: PageProps<"/prensa/[id]">)
     <>
       <Link href="/prensa" className="inline-flex min-h-11 items-center text-sm text-muted">← El Rajitas</Link>
       <NewsCard n={data as News} full />
+      {(data as News).issue && <Link href={`/prensa?n=${(data as News).issue!.id}`} className="inline-flex min-h-11 items-center text-sm text-accent">Ver el ejemplar · {issueLabel({ ...(data as News).issue!, season_label: null })}</Link>}
     </>
   );
 }
