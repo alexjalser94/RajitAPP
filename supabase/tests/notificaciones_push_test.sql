@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(78);
+select plan(91);
 
 -- 0113 notificaciones push. p1 admin, p2-p4 jugadores, p5 inactivo.
 -- M1 futuro publicado | M2 resuelto (3 recibos) | M3 cerrado sin recibos | M4 votación abierta | M5 cancelado hoy.
@@ -298,6 +298,43 @@ select ok(public.mark_all_notifications_read() > 0, 'marcar todas leídas');
 select is(public.my_inbox_count(), 0, 'contador a cero');
 set local role anon;
 select throws_ok($$select * from public.my_inbox()$$, '42501', null, 'anon no lee la bandeja');
+
+-- 0117: privilegios directos de service_role. Se simula producción (sin DML) y se ejecuta el SQL registrado de la
+-- migración; el rollback final lo deshace.
+reset role;
+revoke all on public.matches, public.players, public.push_subscriptions from service_role;
+select ok((select cardinality(statements) > 0 from supabase_migrations.schema_migrations where version = '0117'), '0117 registrada');
+do $$ declare s text; begin
+  foreach s in array (select statements from supabase_migrations.schema_migrations where version = '0117') loop execute s; end loop;
+end $$;
+update public.players set is_admin = true where id = pg_temp.p(1);
+insert into public.push_subscriptions (player_id, endpoint, p256dh, auth)
+values (pg_temp.p(1), pg_temp.ep('gone'), pg_temp.k(), pg_temp.a());
+set local role anon;
+select throws_ok($$delete from public.push_subscriptions where endpoint = pg_temp.ep('gone')$$, '42501', null, 'anon no borra suscripciones');
+set local role authenticated;
+select throws_ok($$delete from public.push_subscriptions where endpoint = pg_temp.ep('gone')$$, '42501', null, 'authenticated no borra suscripciones');
+set local role service_role;
+select lives_ok($$delete from public.push_subscriptions where endpoint = pg_temp.ep('gone') and player_id = pg_temp.p(1)$$,
+  'service_role borra por endpoint y jugador');
+reset role;
+select ok(not exists (select 1 from public.push_subscriptions where endpoint = pg_temp.ep('gone')), 'la caducada ya no está');
+
+-- lo que hace lib/sync-calendar.ts
+set local role service_role;
+select lives_ok($$select * from public.matches where jornada is not null$$, 'service_role lee matches');
+select isnt((select id from public.players where is_admin limit 1), null, 'service_role busca un admin');
+select lives_ok($$insert into public.matches (jornada, played_on, kickoff, is_home, opponent, goals_for, goals_against, finished, venue,
+  published, voting_closes_at, created_by) values (99, current_date + 7, '20:00', true, 'Liga', 0, 0, false, null,
+  false, now() + interval '9 days', (select id from public.players where is_admin limit 1))$$, 'service_role inserta una jornada');
+select lives_ok($$update public.matches set played_on = current_date + 8, kickoff = '21:00', venue = 'Campo',
+  goals_for = 1, finished = true where jornada = 99$$, 'service_role actualiza calendario y resultado');
+select results_eq($$select venue, goals_for, finished from public.matches where jornada = 99$$,
+  $$values ('Campo', 1::smallint, true)$$, 'el cambio queda guardado');
+select throws_ok($$delete from public.matches where jornada = 99$$, '42501', null, 'service_role no borra partidos');
+select throws_ok($$select positions from public.players$$, '42501', null, 'service_role solo lee id e is_admin');
+select throws_ok($$select p256dh, auth from public.push_subscriptions$$, '42501', null, 'service_role no lee las claves push');
+reset role;
 
 select * from finish();
 rollback;

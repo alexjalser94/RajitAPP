@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.16";
+export const APP_VERSION = "1.0.17";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -18,6 +18,20 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
 
+  {
+    version: "1.0.17",
+    date: "2026-12-24",
+    title: "Calendario automático y avisos",
+    summary: "Arregla la actualización de partidos desde la web de la liga y la limpieza de dispositivos caducados.",
+    items: [
+      ...h("24 dic · Calendario", [
+        ["Corrige la actualización automática del calendario y los resultados desde la web de la liga.", m(117)],
+      ]),
+      ...h("24 dic · Avisos", [
+        ["Corrige el aviso de prueba: si un dispositivo había caducado, no se borraba de tu lista. Ahora se elimina.", m(117)],
+      ]),
+    ],
+  },
   {
     version: "1.0.16",
     date: "2026-12-24",
