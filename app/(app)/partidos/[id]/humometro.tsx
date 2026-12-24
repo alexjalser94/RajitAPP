@@ -17,7 +17,8 @@ export async function Humometro({ supabase, matchId, names }: { supabase: Supaba
   const x = all.data as MatchExpectations | null;
   if (!e) return null;
   const list = x?.items.filter((i) => i.d_rating != null) ?? [];
-  const showForm = e.state === "open" && e.open && e.eligible;
+  // Sin pronóstico previo my_expectation devuelve state null: el formulario debe verse igualmente.
+  const showForm = (e.state === "open" || !e.mine) && e.open && e.eligible;
   if (!showForm && !e.mine && !list.length) return null;
   const c = e.calib;
   const name = (id: string) => names[id] ?? "Alguien";
