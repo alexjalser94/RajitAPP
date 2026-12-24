@@ -11,6 +11,7 @@ import { Convocatoria } from "./convocatoria";
 import { liveSignature } from "@/lib/live-signature";
 import { LiveRefresh } from "./live-refresh";
 import { Retos } from "./retos";
+import { Humometro } from "./humometro";
 import { MissionEnvelope } from "./mission-envelope";
 import { Expedientes } from "./expedientes";
 import type { Mission } from "@/lib/missions";
@@ -195,6 +196,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
       {mission?.state === "pending" && !m.cancelled && <MissionEnvelope mission={mission} />}
       {m.published && m.finished && <Expedientes supabase={supabase} matchId={id} />}
       {m.published && <Retos supabase={supabase} matchId={id} cancelled={m.cancelled} />}
+      {m.published && !m.cancelled && <Humometro supabase={supabase} matchId={id} names={names} />}
 
       <Convocatoria
         matchId={id}

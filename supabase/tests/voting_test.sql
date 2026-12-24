@@ -1,7 +1,7 @@
 begin;
 set local time zone 'UTC';
 create extension if not exists pgtap with schema extensions;
-select plan(242);
+select plan(244);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -953,6 +953,9 @@ select throws_ok($$select public.admin_add_signup('c0000000-0000-0000-0000-00000
 select throws_ok($$select public.submit_suggestion('hola')$$, '42501', null, 'anon no ejecuta submit_suggestion');
 select throws_ok($$select public.set_suggestion_done('c0000000-0000-0000-0000-000000000001', true)$$, '42501', null, 'anon no ejecuta set_suggestion_done');
 select throws_ok($$select * from public.suggestions$$, '42501', null, 'anon no lee suggestions');
+
+select ok(not has_table_privilege('authenticated', 'public.match_expectations', 'select'), 'Humómetro: authenticated sin acceso a match_expectations');
+select ok(not has_function_privilege('authenticated', 'public.humo_rows(uuid, uuid)', 'execute'), 'Humómetro: humo_rows interna');
 
 select * from finish();
 rollback;

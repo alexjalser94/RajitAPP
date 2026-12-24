@@ -6,7 +6,7 @@ const NOVAL = "—";
 const COMP: [keyof NonNullable<Contract["components"]>, string][] = [["n", "Notas"], ["f", "Forma"], ["m", "Mercado"], ["a", "Asistencia"]];
 
 // Contrato ficticio (0105): solo contract_state/contract_events vía player_contract; valor y cláusula en vivo desde el mercado.
-export function ContratoCard({ c, value }: { c: Contract | null; value?: number }) {
+export function ContratoCard({ c, value, humo }: { c: Contract | null; value?: number; humo?: string }) {
   if (!c) return null;
   const live = value ?? c.value_at_update; // puede faltar sin contract_state
   const trend = c.trend != null && Math.abs(c.trend) >= 2 ? c.trend : null;
@@ -21,6 +21,8 @@ export function ContratoCard({ c, value }: { c: Contract | null; value?: number 
         {c.confidence != null ? <>Confianza del club: <strong>{c.confidence}</strong>/100{trend != null && <> · {trend > 0 ? "▲ +" : "▼ "}{trend}</>}</> : "Confianza: en observación (faltan partidos)."}
       </p>}
       <p className="text-sm">{live != null ? <>Valor {eur(live)} · cláusula ficticia <strong>{eur(clause(live, c.clause_multiplier))}</strong> <span className="text-xs text-muted">(×{c.clause_multiplier})</span></> : "Valor y cláusula: pendientes de emisión."}</p>
+      {humo && <p className="text-sm"><span className="text-muted">Expectativas:</span> {humo}</p>}
+
       {c.goals && <p className="text-sm">Objetivos: {c.goals.completed} de {c.goals.valid} cumplidos</p>}
       {c.components && (
         <p className="flex flex-wrap gap-1 text-xs">

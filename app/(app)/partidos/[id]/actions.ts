@@ -77,3 +77,14 @@ export async function challengeWithdraw(id: string, challengeId: string): Promis
   revalidatePath("/");
   return { ok: "Reto retirado." };
 }
+
+// Humómetro (0111): el cierre al kickoff y la elegibilidad los decide la RPC (error tal cual, en español).
+export async function saveExpectation(id: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const [r, g, a] = ["rating", "goals", "assists"].map((k) => form.get(k));
+  if ([r, g, a].some((v) => typeof v !== "string" || v.trim() === "")) return { error: "Confirma la nota, los goles y las asistencias." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_my_expectation", { p_match: id, p_rating: Number(r), p_goals: Number(g), p_assists: Number(a) });
+  if (error) return { error: rpcErrorMessage(error.message) };
+  revalidatePath(`/partidos/${id}`);
+  return { ok: "Pronóstico guardado." };
+}

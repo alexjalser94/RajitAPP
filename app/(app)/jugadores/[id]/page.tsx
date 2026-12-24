@@ -14,6 +14,8 @@ import { FormCard } from "./form-card";
 import { QuimicaCard } from "./quimica-card";
 import { GoalsCard } from "./goals-card";
 import { ContratoCard } from "./contrato-card";
+import { HumometroCard } from "./humometro-card";
+import { contractNote, type PlayerHumometer } from "@/lib/humometro";
 import type { Contract } from "@/lib/contract";
 import { CartaCard } from "./carta-card";
 import type { PlayerCard } from "@/lib/cards";
@@ -34,7 +36,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
   const year = new Date().getFullYear();
   // Informe público del partido (match_reports: sin autor de voto), solo partidos publicados y terminados de la temporada (0078).
   const { data: ms } = await supabase.from("matches").select("id").eq("published", true).eq("finished", true);
-  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live, { data: retos }, { data: pf }, { data: fh }, { data: rb }, { data: pc }, { data: ct }] = await Promise.all([
+  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live, { data: retos }, { data: pf }, { data: fh }, { data: rb }, { data: pc }, { data: ct }, { data: hm }] = await Promise.all([
     supabase.from("players").select("id,display_name,positions,avatar_path,pending").eq("id", id).maybeSingle<Pick<Player, "id" | "display_name" | "positions" | "avatar_path" | "pending">>(),
     supabase.rpc("player_feedback", { p_player: id }),
     marketValues(supabase).catch(() => ({} as Awaited<ReturnType<typeof marketValues>>)),
@@ -47,8 +49,10 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
     supabase.rpc("records_book"),
     supabase.rpc("player_card", { p_player: id }),
     supabase.rpc("player_contract", { p_player: id }),
+    supabase.rpc("player_humometer", { p_player: id }),
   ]);
   if (!p) notFound();
+  const hum = hm as PlayerHumometer | null;
   const w = wrRes.error ? null : (wrRes.data as Wrapped | null);
   const rs = (reps ?? []) as unknown as MatchReport[];
   const sum = (k: keyof MatchReport) => rs.reduce((a, x) => a + (Number(x[k]) || 0), 0);
@@ -81,7 +85,8 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
       </header>
       <MarketCard supabase={supabase} playerId={p.id} mv={market[p.id]} />
       {!p.pending && <FormCard f={((pf ?? []) as PlayerForm[])[0] ?? null} hist={(fh ?? []) as FormPoint[]} />}
-      {!p.pending && <ContratoCard c={ct as Contract | null} value={market[p.id]?.value} />}
+      {!p.pending && <ContratoCard c={ct as Contract | null} value={market[p.id]?.value} humo={hum && hum.n > 0 ? contractNote(hum) : undefined} />}
+      {!p.pending && <HumometroCard h={hum} id={p.id} />}
       {!p.pending && <CartaCard c={pc as PlayerCard | null} name={p.display_name} position={pos[0] ?? null} self={p.id === me.id} photo={urls[p.avatar_path ?? ""]} />}
       {!!w && <StatsCard w={w} acts={acts} />}
       {(() => {

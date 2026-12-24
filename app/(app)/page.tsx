@@ -9,6 +9,7 @@ import { FormBadge } from "@/lib/form-ui";
 import { SECTION, headline, type MyInterview, type News } from "@/lib/press";
 import { modalityLabel } from "@/lib/challenges";
 import { recordLabel } from "@/lib/records";
+import { label as humoLabel } from "@/lib/humometro";
 import { TeamCrest } from "../ui";
 import { MatchWeather } from "./match-weather";
 import { InstallButton } from "./install-button";
@@ -138,7 +139,7 @@ export default async function Home() {
           <p className="text-xs uppercase tracking-wide text-accent">Última hora · El Rajitas</p>
           {news.map((n, i) => (
             <Link key={n.id} href={`/prensa/${n.id}`} className={`block ${i === 0 ? "mt-1 font-serif text-lg font-extrabold" : "mt-2 text-sm"}`}>
-              {i > 0 && <span className="text-muted">{SECTION[n.kind]} · </span>}{headline(n, modalityLabel, recordLabel).title}
+              {i > 0 && <span className="text-muted">{SECTION[n.kind]} · </span>}{headline(n, modalityLabel, recordLabel, humoLabel).title}
             </Link>
           ))}
           <Link href="/prensa" className="mt-2 block text-sm text-muted">Ver todas las noticias →</Link>

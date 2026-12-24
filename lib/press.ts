@@ -7,7 +7,7 @@ export type Interview = { player_id: string; name: string; question_key: Award; 
 export type News = {
   id: string;
   event_key: string;
-  kind: "portada" | "mercado" | "reto" | "mision" | "mensual" | "museo" | "objetivo" | "gala" | "contrato" | "record" | "forma";
+  kind: "portada" | "mercado" | "reto" | "mision" | "mensual" | "museo" | "objetivo" | "gala" | "contrato" | "record" | "forma" | "humo";
   match_id: string | null;
   params: Record<string, unknown>;
   revision: number;
@@ -23,7 +23,7 @@ export type MyInterview = { id: string; match_id: string; opponent: string; play
 export const SECTION: Record<News["kind"], string> = {
   portada: "Portada", mercado: "Mercado", reto: "Cara a cara", mision: "Misiones",
   mensual: "Premios del mes", museo: "Museo", objetivo: "Objetivos", gala: "Gala", contrato: "Contratos",
-  record: "Récords", forma: "Termómetro",
+  record: "Récords", forma: "Termómetro", humo: "Humómetro",
 };
 
 export const QUESTION: Record<Award, string> = {
@@ -51,7 +51,8 @@ type P = { id: string; avg?: number | null; delta?: number };
 // modalityLabel (lib/challenges.ts) y recordLabel (lib/records.ts) se inyectan para que este módulo no tenga imports
 // y lo cargue node --test.
 export function headline(n: News, modalityLabel: (k: string) => string = (k) => k,
-  recordLabel: (k: string) => string = (k) => k.replaceAll("_", " ")): { title: string; body: string[] } {
+  recordLabel: (k: string) => string = (k) => k.replaceAll("_", " "),
+  humoLabel: (k: string) => string = (k) => k): { title: string; body: string[] } {
   const p = n.params;
   const who = (id: unknown) => n.players[String(id)] ?? "Alguien";
   if (n.kind === "portada") {
@@ -153,6 +154,16 @@ export function headline(n: News, modalityLabel: (k: string) => string = (k) => 
     };
     const body = [`Cambio en el contrato ficticio de ${who(id)}${p.jornada ? ` tras la jornada ${String(p.jornada)}` : ""}.`, "Documento humorístico sin efectos reales."];
     return { title: pick(n.event_key, t[key]), body };
+  }
+  if (n.kind === "humo") {
+    // Solo cifras y etiqueta del sistema: nunca citas ni comentarios del jugador.
+    const id = Object.keys(n.players)[0];
+    const t = { promesas: "El archivo se vuelve a presentar como prueba", humilde: "Ni él mismo confiaba en su talento", plan: "Todo salió según el plan" }[String(p.type)] ?? "Expectativas contra realidad";
+    const d = Number(p.d);
+    return {
+      title: t,
+      body: [`${who(id)} esperaba conseguir un ${num(p.exp)} y su nota fue ${num(p.real)} (diferencia ${d > 0 ? "+" : d < 0 ? "−" : ""}${num(Math.abs(d))}) · ${humoLabel(String(p.label))}.`, "Etiqueta humorística, sin valoración personal."],
+    };
   }
   if (n.kind === "record") {
     const names = Object.values(n.players).join(" y ");

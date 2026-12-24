@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { modalityLabel } from "@/lib/challenges";
 import { recordLabel } from "@/lib/records";
+import { label as humoLabel } from "@/lib/humometro";
 import { NO_COMMENT, QUESTION, SECTION, headline, type News } from "@/lib/press";
 import { NewsReactions } from "./press-ui";
 
@@ -8,7 +9,7 @@ const fmt = (d: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateStr
 
 // Noticia de El Rajitas. full = con zona mixta (página de detalle).
 export function NewsCard({ n, full = false }: { n: News; full?: boolean }) {
-  const h = headline(n, modalityLabel, recordLabel);
+  const h = headline(n, modalityLabel, recordLabel, humoLabel);
   return (
     <article className="card" data-testid="noticia">
       <p className="text-xs uppercase tracking-wide text-accent">
