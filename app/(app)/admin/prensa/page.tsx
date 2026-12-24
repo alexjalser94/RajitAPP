@@ -60,6 +60,7 @@ export default async function AdminPrensaPage() {
                 <input type="hidden" name="id" value={i.id} />
                 <input type="hidden" name="state" value={i.state === "hidden" ? "published" : "hidden"} />
                 <button className="btn-ghost min-h-11">{i.state === "hidden" ? "Restaurar ejemplar" : "Ocultar ejemplar"}</button>
+                <p className="mt-1 text-xs text-muted">Ocultar solo lo quita del listado de ediciones: sus noticias siguen visibles; modéralas una a una.</p>
               </form>
             )}
             <ul className="mt-2 space-y-1">
