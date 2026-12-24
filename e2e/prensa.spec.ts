@@ -26,7 +26,11 @@ async function login(page: Page, username: string) {
 }
 
 function cleanup() {
-  psql(`delete from public.matches where opponent like 'e2e\\_Prensa%';
+  // El ejemplar no cuelga del partido (solo sus items): se borra antes de quitar las noticias; el Archivo e2e no tiene items.
+  psql(`delete from public.press_issues where id in (select it.issue_id from public.press_issue_items it join public.news n on n.id = it.news_id
+                                                         join public.matches m on m.id = n.match_id where m.opponent like 'e2e\\_Prensa%')
+          or (backfill and issue_type = 'extra' and published_at = '2000-01-01');
+        delete from public.matches where opponent like 'e2e\\_Prensa%';
         delete from public.players where username like 'e2e\\_p%';
         delete from auth.users where email like 'e2e\\_p%@rajitapp.vercel.app';`);
 }
@@ -42,10 +46,10 @@ test.beforeAll(async () => {
           values ('${data.user.id}', '${u}', '@${u}', '{MC}', 'x/a.png', true, now() - interval '400 days')`);
   }
   // Partido cerrado con 4 recibos: cada uno valora a los otros dos; a es MVP por los votos de b y c.
-  // Stack local: partidos de prueba anteriores al corte de misiones (0095) y TTL de prensa (0096) a cero.
-  psql(`update private.mission_seed set since = '-infinity'; update public.press_state set last_run = '-infinity';`);
+  // Dos semanas atrás: el seed local tiene un partido sin cerrar la semana pasada y bloquearía el número. Stack local: partidos de prueba anteriores al corte de misiones (0095) y TTL de prensa (0096) a cero.
+  psql(`update private.mission_seed set since = '-infinity'; update public.press_state set last_run = '-infinity', weekly_run = '-infinity', complete_run = '-infinity';`);
   psql(`insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
-        values ('${MID}', current_date - 1, '20:00', 'e2e_Prensa', true, true, 1, 9, now() - interval '1 minute');
+        values ('${MID}', (date_trunc('week', now() at time zone 'Europe/Madrid'))::date - 12, '20:00', 'e2e_Prensa', true, true, 1, 9, now() - interval '1 minute');
         insert into public.attendance (match_id, player_id, role) select '${MID}', id, 'played' from public.players where username like 'e2e\\_p%';
         insert into public.ballots (match_id, voter_id) select '${MID}', id from public.players where username like 'e2e\\_p%';
         insert into public.ratings (match_id, target_id, kind, score)
@@ -63,6 +67,7 @@ test("portada, reacción y entrevista del MVP", async ({ page }) => {
   await login(page, U("a"));
   // press_generate usa try-lock: si otra carga está generando, esta lee lo ya generado; reintenta con recarga.
   await expect(async () => {
+    psql("update public.press_state set last_run = '-infinity', weekly_run = '-infinity', complete_run = '-infinity'"); // TTL de generación: cada reintento es completo
     await page.goto("/");
     await expect(page.getByTestId("ultima-hora")).toBeVisible({ timeout: 3000 });
     await expect(page.getByTestId("entrevista-pendiente")).toBeVisible({ timeout: 3000 });
@@ -77,7 +82,8 @@ test("portada, reacción y entrevista del MVP", async ({ page }) => {
   await iv.getByRole("button", { name: "Publicar declaración" }).click();
   await expect(page.getByText("Declaración publicada.")).toBeVisible();
 
-  await card.getByRole("link").first().click();
+  // La portada se muestra completa en /prensa (sin enlace): el detalle se abre por id.
+  await page.goto(`/prensa/${psql(`select id from public.news where event_key = 'portada:${MID}'`).trim()}`);
   await expect(page).toHaveURL(/\/prensa\/[0-9a-f-]{36}$/);
   await expect(page.getByText("«<b>Gracias</b> a la afición»")).toBeVisible();
   await expect(page.getByRole("button", { name: "Me parto" })).toContainText("1");
@@ -85,4 +91,48 @@ test("portada, reacción y entrevista del MVP", async ({ page }) => {
   await login(page, U("b"));
   await page.goto("/prensa");
   await expect(page.getByTestId("entrevista")).toHaveCount(0);
+});
+
+test("el ejemplar de la semana: número, portada en la home y sin parcial", async ({ page }) => {
+  await login(page, U("c"));
+  await page.goto("/");
+  const uh = page.getByTestId("ultima-hora");
+  await expect(uh).toContainText("El Rajitas · Temp.");
+  await expect(uh).toContainText("N.º 001");
+  await uh.getByRole("link", { name: /Leer El Rajitas/ }).click();
+  await expect(page).toHaveURL(/\/prensa$/);
+  const num = page.getByTestId("prensa-numero");
+  await expect(num).toContainText("N.º 001");
+  await expect(num).not.toContainText("Edición parcial");
+  await expect(num).not.toContainText("Archivo");
+  await expect(page.getByTestId("prensa-vacia")).toHaveCount(0);
+});
+
+test("hemeroteca: ejemplar ordinario, Archivo, filtros y estado vacío", async ({ page }) => {
+  // Histórico sin numerar (como el backfill de 0114): extraordinario sin items para no alterar la numeración semanal.
+  psql(`insert into public.press_issues (issue_type, state, backfill, published_at) values ('extra', 'published', true, '2000-01-01')`);
+  await login(page, U("c"));
+  await page.goto("/prensa/hemeroteca");
+  const ord = page.getByTestId("ejemplar").filter({ hasText: "N.º 001" });
+  await expect(ord).toHaveCount(1);
+  await expect(page.getByTestId("ejemplar").filter({ hasText: "Archivo" })).toHaveCount(1);
+
+  await page.getByLabel("Tipo").selectOption("extra");
+  await page.getByRole("button", { name: "Filtrar" }).click();
+  await expect(page).toHaveURL(/t=extra/);
+  await expect(page.getByTestId("ejemplar").filter({ hasText: "N.º 001" })).toHaveCount(0);
+  const arch = page.getByTestId("ejemplar").filter({ hasText: "Archivo" });
+  await expect(arch).toBeVisible();
+
+  await arch.click();
+  await expect(page).toHaveURL(/\/prensa\?n=[0-9a-f-]{36}$/);
+  await expect(page.getByTestId("prensa-numero")).toContainText("Archivo");
+  await expect(page.getByTestId("prensa-vacia")).toBeVisible(); // sin noticias: estado vacío
+
+  await page.goto("/prensa/hemeroteca?p=9");
+  await expect(page.getByText("No hay ejemplares.")).toBeVisible();
+  await page.goto("/prensa/hemeroteca");
+  await ord.click();
+  await expect(page.getByTestId("noticia").filter({ hasText: "e2e_Prensa" })).toBeVisible();
+  await page.screenshot({ path: "test-results/prensa-hemeroteca.png", fullPage: true });
 });
