@@ -153,11 +153,13 @@ language sql immutable set search_path = '' as $$
 $$;
 revoke execute on function public.mission_templates() from public, anon, authenticated;
 
--- Predicado único (estimación e evaluación). NULL si falta cualquier dato requerido (nunca ausencia = 0).
+-- Predicado único (estimación e evaluación). AND de tres valores: false si alguna condición falla; si no, NULL si falta
+-- cualquier dato requerido (nunca ausencia = 0).
 -- Chapas en enteros: negativa c*10000 <= bp*n, positiva c*10000 >= bp*n; n < badge_min_n => NULL.
 create function public.mission_check(p_cond jsonb, p_params jsonb, p_f jsonb) returns boolean
 language sql immutable set search_path = '' as $$
-  select case when count(*) = 0 or bool_or(z.v is null) then null else bool_and(z.v) end
+  select case when count(*) = 0 then null when bool_or(z.v is false) then false
+              when bool_or(z.v is null) then null else true end
     from (select case e.key
       when 'score_ge' then (p_f->>'s')::numeric >= (p_params->>(e.value#>>'{}'))::numeric
       when 'not_vaya' then case when p_f ? 's' then not coalesce((p_f->>'vaya')::boolean, false) end
@@ -599,7 +601,11 @@ language sql stable security definer set search_path = '' as $$
            when a.gkm and fp.rclass is distinct from 'gk' then 'void' -- ese día no fue portero
            when a.role = 'coach' and (a.coach_player_id is distinct from a.player_id
                                       or not coalesce((fc.f->>'ck')::boolean, false)) then 'void'
-           when e.ok is null then case when a.due then 'void' else 'pending' end
+           when e.ok is null and a.due is not true then 'pending'
+           -- Como v1: «no hacer» sin informe pasado el plazo, fallida; «hacer» sin informe, anulada.
+           when e.ok is null and a.role = 'player' and a.cond ?| array['cards_eq0', 'no_pen_og']
+                and not coalesce((fp.f->>'rep')::boolean, false) then 'failed'
+           when e.ok is null then 'void'
            when e.ok then 'completed'
            else 'failed' end
     from a

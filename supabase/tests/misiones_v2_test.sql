@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 update private.mission_seed set since = '-infinity', v2_since = '-infinity';
-select plan(42);
+select plan(48);
 
 -- 0115: misiones v2. p1..p6 jugadores; W en 12 h (ventana), F terminado, H01..H10 historial, A/B futuros (rival).
 insert into auth.users (id, email)
@@ -40,6 +40,11 @@ select is(public.mission_check('{"badge_le":"escopeta"}', '{"bp":3000}', '{}'), 
 select is(public.mission_check('{"goals_ge":"g","cards_eq0":true}', '{"g":1}', '{"rep":false}'), null, 'sin informe: NULL');
 select is(public.mission_check('{"badge_le":"escopeta","goals_ge":"g"}', '{"g":1,"bp":0}', '{"rep":true,"g":2,"n":5,"b":{"escopeta":1}}'),
   false, 'compuesta: AND');
+select is(public.mission_check('{"badge_le":"mecha_corta","cards_eq0":true}', '{"bp":0}', '{"rep":false,"n":5,"b":{"mecha_corta":1}}'),
+  false, 'compuesta: una falsa y otra desconocida => false');
+select is(public.mission_check('{"badge_le":"mecha_corta","cards_eq0":true}', '{"bp":0}', '{"rep":false,"n":5,"b":{}}'),
+  null, 'compuesta: una cierta y otra desconocida => NULL');
+select is(public.mission_check('{}', '{}', '{"rep":true}'), null, 'sin condiciones: NULL');
 
 -- Rival en odds, pesos y tasa adaptativa.
 select is(round(public.mission_rival_adjust(0.5, 2, 1), 4), 0.4194, 'p=0,5, k=+2: 0,4194');
@@ -157,6 +162,34 @@ select ok((select count(*) > 0 from public.mission_assignments where match_id = 
                 and match_id = 'c9700000-0000-0000-0000-000000000002')
             = (select sum(reward) from public.mission_assignments where match_id = 'c9700000-0000-0000-0000-000000000002'
                 and settled_status = 'completed'), 'v2 cumplida: paga el reward congelado una vez');
+
+-- Informe ausente (p1, p2, p3, p5, p6) y compuestas: p3 chapa ya fallida, p4 todo cierto, p5/p6 falta el informe.
+insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at) values
+  ('c9700000-0000-0000-0000-000000000005', current_date - 3, '20:00', 'Informes', true, true, 2, 1, now() - interval '1 day');
+insert into public.attendance (match_id, player_id, role)
+select 'c9700000-0000-0000-0000-000000000005', ('b9700000-0000-0000-0000-00000000000' || n)::uuid, 'played' from generate_series(1, 6) n;
+insert into public.ballots (match_id, voter_id)
+select 'c9700000-0000-0000-0000-000000000005', ('b9700000-0000-0000-0000-00000000000' || n)::uuid from generate_series(1, 3) n;
+insert into public.ratings (match_id, target_id, kind, score, badges)
+select 'c9700000-0000-0000-0000-000000000005', ('b9700000-0000-0000-0000-00000000000' || t)::uuid, 'player', 7,
+       case when t = 3 then '{mecha_corta}'::text[] else '{}'::text[] end
+  from generate_series(1, 6) t, generate_series(1, 3);
+insert into public.match_reports (match_id, player_id, goals)
+values ('c9700000-0000-0000-0000-000000000005', 'b9700000-0000-0000-0000-000000000004', 1);
+insert into public.mission_assignments (match_id, player_id, role, mission_key, difficulty, params, reward, xp)
+select 'c9700000-0000-0000-0000-000000000005', ('b9700000-0000-0000-0000-00000000000' || v.n)::uuid, 'player', v.k, 'facil',
+       v.p || '{"_v":"2"}', 1, 10
+  from (values (1, 'sin_tarjetas', '{}'::jsonb), (2, 'goles_min', '{"g":1}'), (3, 'impulsos', '{"bp":0}'),
+               (4, 'mirilla', '{"g":1,"bp":0}'), (5, 'mirilla', '{"g":1,"bp":0}'), (6, 'impulsos', '{"bp":0}')) v(n, k, p);
+select is((select array_agg(state order by player_id) from public.mission_results_calc('c9700000-0000-0000-0000-000000000005')),
+  array['pending', 'pending', 'failed', 'completed', 'pending', 'pending'], 'antes del plazo: solo lo ya decidido');
+update public.matches set voting_closes_at = now() - interval '60 days' where id = 'c9700000-0000-0000-0000-000000000005'; -- plazo vencido
+select is((select array_agg(state order by player_id) from public.mission_results_calc('c9700000-0000-0000-0000-000000000005')),
+  array['failed', 'void', 'failed', 'completed', 'void', 'failed'], 'tras el plazo sin informe: «no hacer» fallida, «hacer» anulada');
+update public.mission_assignments set mission_key = 'sin_lios'
+ where match_id = 'c9700000-0000-0000-0000-000000000005' and player_id = 'b9700000-0000-0000-0000-000000000001';
+select is((select state from public.mission_results_calc('c9700000-0000-0000-0000-000000000005')
+            where player_id = 'b9700000-0000-0000-0000-000000000001'), 'failed', 'sin_lios sin informe tras el plazo: fallida');
 
 select * from finish();
 rollback;
