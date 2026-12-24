@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(72);
+select plan(86);
 
 -- 0111 Humómetro. Temporada propia 911 (actual). M1..M5 resueltos (votación cerrada, 3 recibos de p10-p12).
 -- p1 M1-M3 (8/4/6 vs 4/8/6; M1 sin informe) | p2 M1 8,5 vs 3,20 | p3 M1 con 2 notas, 2 goles + 1 en propia |
@@ -69,8 +69,8 @@ select ok(not has_function_privilege('authenticated', 'public.humo_label(numeric
 select ok(not has_function_privilege('authenticated', 'public.humo_rows(uuid, uuid)', 'execute'), 'humo_rows interna');
 select ok(not has_function_privilege('authenticated', 'public.humo_stats(smallint)', 'execute'), 'humo_stats interna');
 select ok(not has_function_privilege('authenticated', 'public.contract_confidence(numeric, numeric, numeric, numeric, numeric)', 'execute'), 'confianza(5) interna');
-select ok(has_function_privilege('authenticated', 'public.set_my_expectation(uuid, numeric, int, int)', 'execute')
-          and not has_function_privilege('anon', 'public.set_my_expectation(uuid, numeric, int, int)', 'execute'), 'set_my_expectation: solo authenticated');
+select ok(has_function_privilege('authenticated', 'public.set_my_expectation(uuid, numeric, int, int, boolean)', 'execute')
+          and not has_function_privilege('anon', 'public.set_my_expectation(uuid, numeric, int, int, boolean)', 'execute'), 'set_my_expectation: solo authenticated');
 select ok(has_function_privilege('authenticated', 'public.my_expectation(uuid)', 'execute')
           and not has_function_privilege('anon', 'public.my_expectation(uuid)', 'execute'), 'my_expectation: solo authenticated');
 select ok(has_function_privilege('authenticated', 'public.match_expectations(uuid)', 'execute')
@@ -97,8 +97,16 @@ set local role authenticated;
 select pg_temp.as_user(1);
 select lives_ok($$select public.set_my_expectation(pg_temp.m(10), 7.5, 1, 0)$$, 'p1 pronostica');
 select lives_ok($$select public.set_my_expectation(pg_temp.m(10), 0, 0, 0)$$, '0/0/0 válido y re-guardar sustituye');
-select is(public.my_expectation(pg_temp.m(10))->'mine', '{"rating":0.0,"goals":0,"assists":0}'::jsonb, 'una sola fila: la última');
+select is(public.my_expectation(pg_temp.m(10))->'mine', '{"rating":0.0,"goals":0,"assists":0,"mvp":null}'::jsonb, 'una sola fila: la última');
 select is(public.my_expectation(pg_temp.m(10))->>'state', 'open', 'abierto antes del kickoff');
+-- MVP (0118): opcional en la RPC (cliente anterior), sin borrar lo declarado
+select lives_ok($$select public.set_my_expectation(pg_temp.m(10), 7, 0, 0, true)$$, 'declara MVP sí');
+select is(public.my_expectation(pg_temp.m(10))->'mine'->'mvp', 'true'::jsonb, 'MVP sí guardado');
+select is(public.my_expectation(pg_temp.m(10))->'result', 'null'::jsonb, 'sin resultado (ni MVP real) antes del cierre');
+select lives_ok($$select public.set_my_expectation(pg_temp.m(10), 7, 0, 0)$$, 'cliente anterior: sin p_mvp');
+select is(public.my_expectation(pg_temp.m(10))->'mine'->'mvp', 'true'::jsonb, 'omitirlo conserva lo declarado');
+select lives_ok($$select public.set_my_expectation(pg_temp.m(10), 7, 0, 0, false)$$, 'cambia a MVP no');
+select is(public.my_expectation(pg_temp.m(10))->'mine'->'mvp', 'false'::jsonb, 'MVP no guardado');
 select throws_ok($$select public.set_my_expectation(pg_temp.m(10), 10.5, 0, 0)$$, 'La nota debe estar entre -2 y 10 en pasos de 0,5.', 'nota 10,5');
 select throws_ok($$select public.set_my_expectation(pg_temp.m(10), -2.5, 0, 0)$$, 'La nota debe estar entre -2 y 10 en pasos de 0,5.', 'nota -2,5');
 select throws_ok($$select public.set_my_expectation(pg_temp.m(10), 7.3, 0, 0)$$, 'La nota debe estar entre -2 y 10 en pasos de 0,5.', 'nota 7,3');
@@ -136,7 +144,7 @@ select is(public.match_expectations(pg_temp.m(10)), null, 'nadie ve pronósticos
 select is(public.my_expectation(pg_temp.m(10))->'mine', 'null'::jsonb, 'my_expectation solo devuelve lo propio');
 
 -- 5 resolución (M1)
-select is(public.my_expectation(pg_temp.m(1))->'result', '{"real_rating":3.20,"real_goals":0,"real_assists":1,"d_rating":-5.30,"d_goals":0,"d_assists":1,"label":"promesas"}'::jsonb,
+select is(public.my_expectation(pg_temp.m(1))->'result', '{"real_rating":3.20,"real_goals":0,"real_assists":1,"d_rating":-5.30,"d_goals":0,"d_assists":1,"label":"promesas","real_mvp":false}'::jsonb,
   'p2: 8,5 vs 3,20 = -5,30 promesas');
 select pg_temp.as_user(3);
 select is(public.my_expectation(pg_temp.m(1))->'result'->>'real_rating', null, 'k = 2: sin nota real');
@@ -154,6 +162,31 @@ select is(public.match_expectations(pg_temp.m(2))->'best', jsonb_build_array(pg_
 select ok(not exists (select 1 from jsonb_array_elements(public.match_expectations(pg_temp.m(1))->'items') x
                        where x->>'player_id' in (pg_temp.p(4)::text, pg_temp.p(5)::text)), 'anulados fuera de la tabla');
 select ok(public.match_expectations(pg_temp.m(1))::text !~ '(n_ratings|comment|ballot|"id")', 'sin claves de votos ni recibos');
+
+-- 5b MVP (0118): p6 lo declara y lo gana en M1; p7 lo declara y no; el resto no declaró
+reset role;
+insert into public.award_votes (match_id, target_id, award)
+select pg_temp.m(1), pg_temp.p(6), 'mvp'::public.award from generate_series(1, 3);
+update public.match_expectations set mvp = true where match_id = pg_temp.m(1) and player_id in (pg_temp.p(6), pg_temp.p(7));
+create function pg_temp.item(n int) returns jsonb language sql as $$
+  select jsonb_build_object('exp', x->'exp_mvp', 'real', x->'real_mvp')
+    from jsonb_array_elements(public.match_expectations(pg_temp.m(1))->'items') x where x->>'player_id' = pg_temp.p(n)::text $$;
+set local role authenticated;
+select is(pg_temp.item(6), '{"exp":true,"real":true}'::jsonb, 'p6: dijo sí y fue MVP');
+select is(pg_temp.item(7), '{"exp":true,"real":false}'::jsonb, 'p7: dijo sí y no lo fue');
+select is(pg_temp.item(1), '{"exp":null,"real":false}'::jsonb, 'p1: fila antigua sin declarar');
+select pg_temp.as_user(6);
+select is(public.my_expectation(pg_temp.m(1))->'result'->'real_mvp', 'true'::jsonb, 'my_expectation: p6 fue MVP');
+reset role;
+update public.matches set voting_closes_at = now() + interval '1 day' where id = pg_temp.m(1);
+set local role authenticated;
+select is(public.match_expectations(pg_temp.m(1)), null, 'votación abierta: ni declaración ni MVP');
+select is(public.my_expectation(pg_temp.m(1))->'result', 'null'::jsonb, 'votación abierta: el ganador tampoco se entera');
+reset role;
+update public.matches set voting_closes_at = now() - interval '1 minute' where id = pg_temp.m(1);
+delete from public.award_votes where match_id = pg_temp.m(1);
+set local role authenticated;
+select is(public.my_expectation(gen_random_uuid())->'mine', 'null'::jsonb, 'sin fila: mine null, sin error');
 
 -- 6 estadísticas y premios
 select is((select jsonb_build_object('n', j->'n', 'bias', j->'bias', 'mae', j->'mae', 'precision', j->'precision',

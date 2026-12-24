@@ -36,11 +36,12 @@ export type Calib = { last_scores: number[]; season_avg: number | null; goals_pm
 export type MyExpectation = {
   state: "open" | "locked" | "pending" | "void" | "resolved" | null;
   eligible: boolean; open: boolean;
-  mine: { rating: number; goals: number; assists: number } | null;
-  result: { real_rating: number | null; real_goals: number | null; real_assists: number | null; d_rating: number | null; d_goals: number | null; d_assists: number | null; label: HumoLabel | null } | null;
+  /** mvp null = no declarado (pronósticos anteriores a 0118). */
+  mine: { rating: number; goals: number; assists: number; mvp: boolean | null } | null;
+  result: { real_rating: number | null; real_goals: number | null; real_assists: number | null; d_rating: number | null; d_goals: number | null; d_assists: number | null; label: HumoLabel | null; real_mvp: boolean } | null;
   calib: Calib;
 };
-export type ExpItem = { player_id: string; exp_rating: number; exp_goals: number; exp_assists: number; real_rating: number | null; real_goals: number | null; real_assists: number | null; d_rating: number | null; d_goals: number | null; d_assists: number | null; label: HumoLabel | null };
+export type ExpItem = { player_id: string; exp_rating: number; exp_goals: number; exp_assists: number; real_rating: number | null; real_goals: number | null; real_assists: number | null; d_rating: number | null; d_goals: number | null; d_assists: number | null; label: HumoLabel | null; exp_mvp: boolean | null; real_mvp: boolean };
 export type MatchExpectations = { items: ExpItem[]; worst: string[]; best: string[] };
 type Stat = { n: number; exact_pct: number | null; mae: number | null; pred: number | null; real: number | null } | null;
 type Pick = { match_id: string; jornada: number | null; d_rating: number; label: HumoLabel };

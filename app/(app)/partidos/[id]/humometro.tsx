@@ -16,7 +16,8 @@ export async function Humometro({ supabase, matchId, names }: { supabase: Supaba
   const e = mine.data as MyExpectation | null;
   const x = all.data as MatchExpectations | null;
   if (!e) return null;
-  const list = x?.items.filter((i) => i.d_rating != null) ?? [];
+  // Sin nota suficiente no hay diferencia, pero el MVP declarado sí se muestra.
+  const list = x?.items.filter((i) => i.d_rating != null || i.exp_mvp != null) ?? [];
   // Sin pronóstico previo my_expectation devuelve state null: el formulario debe verse igualmente.
   const showForm = (e.state === "open" || !e.mine) && e.open && e.eligible;
   if (!showForm && !e.mine && !list.length) return null;
@@ -57,6 +58,7 @@ export async function Humometro({ supabase, matchId, names }: { supabase: Supaba
                 Esperaba {n1(i.exp_rating)} · {i.exp_goals} g · {i.exp_assists} a
                 {i.real_rating != null ? <> · Real {n1(i.real_rating)}{i.real_goals != null && ` · ${i.real_goals} g`}{i.real_assists != null && ` · ${i.real_assists} a`}</> : " · Sin nota suficiente"}
               </p>
+              {i.exp_mvp != null && <p className="text-muted">¿MVP? Dijo que {i.exp_mvp ? "sí" : "no"} · {i.real_mvp ? "Fue MVP" : "No fue MVP"}</p>}
               {i.d_rating != null && <p>Diferencia {fmt2(i.d_rating, true)} · {label(i.label)}</p>}
             </div>
           ))}

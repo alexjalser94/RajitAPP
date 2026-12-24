@@ -86,8 +86,10 @@ export async function challengeWithdraw(id: string, challengeId: string): Promis
 export async function saveExpectation(id: string, _: ActionState, form: FormData): Promise<ActionState> {
   const [r, g, a] = ["rating", "goals", "assists"].map((k) => form.get(k));
   if ([r, g, a].some((v) => typeof v !== "string" || v.trim() === "")) return { error: "Confirma la nota, los goles y las asistencias." };
+  const mvp = form.get("mvp");
+  if (mvp !== "si" && mvp !== "no") return { error: "Confirma si serás MVP." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("set_my_expectation", { p_match: id, p_rating: Number(r), p_goals: Number(g), p_assists: Number(a) });
+  const { error } = await supabase.rpc("set_my_expectation", { p_match: id, p_rating: Number(r), p_goals: Number(g), p_assists: Number(a), p_mvp: mvp === "si" });
   if (error) return { error: rpcErrorMessage(error.message) };
   revalidatePath(`/partidos/${id}`);
   return { ok: "Pronóstico guardado." };

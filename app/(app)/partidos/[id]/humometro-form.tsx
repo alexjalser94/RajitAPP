@@ -3,15 +3,16 @@
 import { useState } from "react";
 import { ActionForm, type ActionState } from "../../../ui";
 
-type Saved = { rating: number; goals: number; assists: number } | null;
+type Saved = { rating: number; goals: number; assists: number; mvp: boolean | null } | null;
 
-// Pronóstico (0111). Sin valor por defecto: hay que tocar la nota y los contadores (o partir del pronóstico guardado).
+// Pronóstico (0111). Sin valor por defecto: hay que tocar la nota, los contadores y el MVP (o partir del pronóstico guardado).
 // La validación real (kickoff, elegibilidad, rangos) es de la RPC.
 export function HumometroForm({ action, saved }: { action: (s: ActionState, f: FormData) => Promise<ActionState>; saved: Saved }) {
   const [rating, setRating] = useState<number | null>(saved?.rating ?? null);
   const [goals, setGoals] = useState<number | null>(saved?.goals ?? null);
   const [assists, setAssists] = useState<number | null>(saved?.assists ?? null);
-  const ready = rating != null && goals != null && assists != null;
+  const [mvp, setMvp] = useState<boolean | null>(saved?.mvp ?? null);
+  const ready = rating != null && goals != null && assists != null && mvp != null;
   const step = (set: (n: number) => void, v: number | null, d: number) => set(Math.min(20, Math.max(0, (v ?? 0) + d)));
   const counter = (id: string, name: string, text: string, v: number | null, set: (n: number) => void) => (
     <div>
@@ -34,6 +35,14 @@ export function HumometroForm({ action, saved }: { action: (s: ActionState, f: F
       <div className="grid grid-cols-2 gap-3">
         {counter("humo-goals", "goals", "Goles", goals, setGoals)}
         {counter("humo-assists", "assists", "Asistencias", assists, setAssists)}
+      </div>
+      <div role="group" aria-labelledby="humo-mvp">
+        <p id="humo-mvp" className="label">¿Seré MVP?</p>
+        <input type="hidden" name="mvp" value={mvp == null ? "" : mvp ? "si" : "no"} />
+        <div className="flex gap-2">
+          <button type="button" className="chip" aria-pressed={mvp === true} onClick={() => setMvp(true)}>Sí</button>
+          <button type="button" className="chip" aria-pressed={mvp === false} onClick={() => setMvp(false)}>No</button>
+        </div>
       </div>
       <button className="btn min-h-11 w-full" disabled={!ready}>{saved ? "Actualizar pronóstico" : "Confirmar mi pronóstico"}</button>
     </ActionForm>

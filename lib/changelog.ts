@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.17";
+export const APP_VERSION = "1.0.18";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,18 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+
+  {
+    version: "1.0.18",
+    date: "2026-12-25",
+    title: "Humómetro: ¿seré MVP?",
+    summary: "Tu pronóstico incluye si crees que serás el MVP del partido.",
+    items: [
+      ...h("25 dic · Humómetro", [
+        ["Al hacer tu pronóstico dices también si serás MVP. Se revela, junto a si lo fuiste, tras cerrar la votación. No cambia tu precisión ni tu contrato, y los pronósticos anteriores se quedan sin declarar.", m(118)],
+      ]),
+    ],
+  },
 
   {
     version: "1.0.17",
