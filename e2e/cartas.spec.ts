@@ -84,7 +84,7 @@ test("b) álbum: ediciones, filtro por rareza y siluetas", async ({ page }) => {
   await page.goto("/perfil/cartas");
   const album = page.getByTestId("album");
   await expect(album.getByTestId("edicion").first()).toBeVisible();
-  await expect(album).toContainText("MVP");
+  await expect(album).toContainText("TOTW");
   await expect(album).toContainText("Modo Dios");
   await expect(album.getByTestId("silueta").first()).toBeVisible();
   await expect(album).toContainText("próximamente");

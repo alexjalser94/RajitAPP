@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.10";
+export const APP_VERSION = "1.0.11";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -19,6 +19,19 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
 export const CHANGELOG: readonly ChangelogEntry[] = [
 
 
+  {
+    version: "1.0.11",
+    date: "2026-12-24",
+    title: "Cartas v2",
+    summary: "Tu carta nace de la valoración de tus compañeros y evoluciona con tus partidos.",
+    items: [
+      ...h("24 dic · Cartas", [
+        ["Valoración inicial de las cartas: cada jugador puntúa a sus compañeros atributo a atributo (o dice «No tengo criterio»). El envío es definitivo y anónimo; tu borrador se guarda solo en tu dispositivo.", m(112)],
+        ["Las cartas evolucionan con tus notas, chapas y estadísticas de cada partido. Sin datos suficientes se muestra «Sin datos» o «provisional», nunca un 60 inventado.", m(112)],
+        ["Elige qué carta se ve en tu perfil desde tu álbum, que ahora separa las ediciones FIFA (TOTW, Moments, Winter...) de las Originals.", m(112)],
+      ]),
+    ],
+  },
 
   {
     version: "1.0.10",

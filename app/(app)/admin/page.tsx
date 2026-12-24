@@ -57,6 +57,7 @@ export default async function AdminPage() {
         </dl>
         <Link href="/admin/prensa" className="btn-ghost">📰 Moderar El Rajitas</Link>
         <Link href="/admin/temporadas" className="btn-ghost">📅 Temporadas</Link>
+        <Link href="/admin/cartas" className="btn-ghost">🃏 Cartas</Link>
       </header>
 
       {!!pend.length && (

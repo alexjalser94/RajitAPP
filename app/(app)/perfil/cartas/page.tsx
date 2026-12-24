@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { requireMember, signAvatars } from "@/lib/session";
 import { normalizePositions } from "@/lib/positions";
-import { ATTR_LABELS, EDITIONS, RARITIES, compareCards, editionBackground, editionInfo, type CardAlbum, type PlayerCard } from "@/lib/cards";
+import { ATTR_LABELS, EDITIONS, RARITIES, SOON_EDITIONS, compareCards, editionBackground, editionFamily, editionInfo, type CardAlbum, type PlayerCard } from "@/lib/cards";
 import { PlayerCardView } from "@/lib/player-card";
+import { ActionForm } from "../../../ui";
+import { setCardDisplay } from "./actions";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
@@ -12,18 +14,29 @@ export default async function CartasPage({ searchParams }: PageProps<"/perfil/ca
   const sp = await searchParams;
   const rar = typeof sp.r === "string" && RARITIES.some((r) => r.key === sp.r) ? sp.r : null;
   const vs = typeof sp.vs === "string" && UUID.test(sp.vs) ? sp.vs : null;
+  const fam = sp.f === "fifa" || sp.f === "originals" ? sp.f : null;
+  const season = typeof sp.t === "string" ? sp.t : null;
   const { supabase, player } = await requireMember();
-  const [{ data: mine }, { data: album }, other] = await Promise.all([
+  const [{ data: mine }, { data: album }, other, { data: camp }] = await Promise.all([
     supabase.rpc("player_card", { p_player: player.id }),
     supabase.rpc("card_album", { p_player: player.id }),
     vs ? Promise.all([
       supabase.rpc("player_card", { p_player: vs }),
       supabase.from("players").select("display_name,positions,avatar_path").eq("id", vs).maybeSingle<{ display_name: string; positions: string[] | null; avatar_path: string | null }>(),
     ]) : null,
+    supabase.rpc("my_card_campaign"),
   ]);
+  const pendingVotes = ((camp as { targets: { done: boolean }[] } | null)?.targets ?? []).some((t) => !t.done);
   const me = mine as PlayerCard | null;
   const a = (album as CardAlbum | null) ?? { editions: [], pending: [] };
-  const eds = rar ? a.editions.filter((e) => e.rarity === rar) : a.editions;
+  const seasons = [...new Set(a.editions.map((e) => e.season))];
+  const eds = a.editions.filter((e) => (!rar || e.rarity === rar) && (!fam || (e.family ?? editionFamily(e.edition)) === fam) && (!season || e.season === season));
+  const href = (o: { r?: string | null; f?: string | null; t?: string | null }) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries({ r: rar, f: fam, t: season, ...o })) if (v) q.set(k, v);
+    return `/perfil/cartas${q.size ? `?${q}` : ""}`;
+  };
+  const shown = a.editions.some((e) => e.visible);
   const myPos = normalizePositions(player.positions)[0] ?? null;
   const oc = other?.[0].data as PlayerCard | null | undefined;
   const op = other?.[1].data;
@@ -35,8 +48,10 @@ export default async function CartasPage({ searchParams }: PageProps<"/perfil/ca
       <header>
         <h1>Mis cartas</h1>
         <p className="text-sm text-muted">Media y atributos salen de tus notas, chapas, premios y forma (solo votaciones cerradas).</p>
+        {pendingVotes && <Link href="/cartas/valorar" className="btn inline-flex min-h-11 items-center">Valorar a tus compañeros</Link>}
         <Link href="/perfil/objetivos" className="inline-flex min-h-11 items-center text-sm text-accent underline">Mis objetivos de temporada</Link>
       </header>
+      {me?.display_invalid && <p role="status" className="card border-brand text-sm">Tu carta visible ya no está en tu colección: se muestra la carta base.</p>}
       {me && <PlayerCardView name={player.display_name} position={myPos} card={me} photo={myPhoto} />}
 
       {vs && (
@@ -67,16 +82,37 @@ export default async function CartasPage({ searchParams }: PageProps<"/perfil/ca
 
       <section className="card space-y-3" data-testid="album">
         <h2 className="font-semibold">Álbum · {new Set(a.editions.map((e) => e.edition)).size} de {EDITIONS.filter((e) => !e.soon).length} tipos</h2>
-        <nav className="flex flex-wrap gap-1 text-xs" aria-label="Filtrar por rareza">
-          <Link href="/perfil/cartas" className={`chip ${!rar ? "font-bold" : ""}`}>Todas</Link>
-          {RARITIES.map((r) => <Link key={r.key} href={`/perfil/cartas?r=${r.key}`} className={`chip ${rar === r.key ? "font-bold" : ""}`}>{r.label}</Link>)}
+        <nav className="flex flex-wrap gap-1 text-xs" aria-label="Filtrar por familia">
+          <Link href={href({ f: null })} className={`chip ${!fam ? "font-bold" : ""}`}>Todas</Link>
+          <Link href={href({ f: "fifa" })} className={`chip ${fam === "fifa" ? "font-bold" : ""}`}>Especiales</Link>
+          <Link href={href({ f: "originals" })} className={`chip ${fam === "originals" ? "font-bold" : ""}`}>RajitAPP Originals</Link>
         </nav>
+        {seasons.length > 1 && (
+          <nav className="flex flex-wrap gap-1 text-xs" aria-label="Filtrar por temporada">
+            <Link href={href({ t: null })} className={`chip ${!season ? "font-bold" : ""}`}>Todas las temporadas</Link>
+            {seasons.map((t) => <Link key={t} href={href({ t })} className={`chip ${season === t ? "font-bold" : ""}`}>{t}</Link>)}
+          </nav>
+        )}
+        <nav className="flex flex-wrap gap-1 text-xs" aria-label="Filtrar por rareza">
+          <Link href={href({ r: null })} className={`chip ${!rar ? "font-bold" : ""}`}>Cualquier rareza</Link>
+          {RARITIES.map((r) => <Link key={r.key} href={href({ r: r.key })} className={`chip ${rar === r.key ? "font-bold" : ""}`}>{r.label}</Link>)}
+        </nav>
+        {shown && (
+          <ActionForm action={setCardDisplay.bind(null, null, null)}>
+            <button className="btn-ghost min-h-11">Mostrar carta base</button>
+          </ActionForm>
+        )}
         {eds.length === 0 ? <p className="text-sm text-muted">Aún no hay cartas especiales{rar ? " de esa rareza" : ""}.</p> : (
           <ul className="grid grid-cols-2 justify-items-center gap-3">
             {eds.map((e) => (
               <li key={`${e.edition}-${e.match_id}`} className="space-y-1 text-center" data-testid="edicion">
-                <PlayerCardView small name={player.display_name} position={myPos} card={e} edition={e.edition} photo={myPhoto} />
-                <p className="text-[11px] text-muted">{e.jornada ? `J${e.jornada} · ` : ""}{fmtDate(e.played_on)} · {e.season}</p>
+                <PlayerCardView small name={player.display_name} position={myPos} card={{ ...e, version: me?.version }} edition={e.edition} photo={myPhoto} />
+                <p className="text-[11px] text-muted">{e.visible && <strong>★ Visible · </strong>}{e.jornada ? `J${e.jornada} · ` : ""}{fmtDate(e.played_on)} · {e.season}{e.legacy && " · Carta anterior a v2"}</p>
+                {!e.visible && (
+                  <ActionForm action={setCardDisplay.bind(null, e.edition, e.match_id)}>
+                    <button className="btn-ghost min-h-11 text-xs">Mostrar en mi perfil</button>
+                  </ActionForm>
+                )}
               </li>
             ))}
           </ul>
@@ -94,6 +130,7 @@ export default async function CartasPage({ searchParams }: PageProps<"/perfil/ca
             </li>
           ))}
         </ul>
+        <p className="text-xs text-muted">Próximamente: {SOON_EDITIONS.join(", ")}.</p>
       </section>
     </>
   );
