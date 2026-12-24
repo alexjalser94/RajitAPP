@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(73);
+select plan(78);
 
 -- 0113 notificaciones push. p1 admin, p2-p4 jugadores, p5 inactivo.
 -- M1 futuro publicado | M2 resuelto (3 recibos) | M3 cerrado sin recibos | M4 votación abierta | M5 cancelado hoy.
@@ -257,6 +257,27 @@ select public.push_report(jsonb_build_array(jsonb_build_object('subscription_id'
 select ok(not exists (select 1 from public.push_subscriptions where player_id = pg_temp.p(2))
           and not exists (select 1 from public.push_deliveries d join public.notifications n on n.id = d.notification_id
                            where n.player_id = pg_temp.p(2)), 'gone: borra la suscripción y sus entregas');
+
+-- Control y barrido (0116). safeupdate no se puede cargar aquí: se comprueba el WHERE en el cuerpo; la API real la cubre el E2E.
+select ok((select bool_and(prosrc ~ 'update public\.push_control set [^;]*where id = true;') from pg_proc
+            where oid in ('public.admin_push_control(boolean, boolean)'::regprocedure, 'public.notif_sweep(boolean)'::regprocedure)),
+  'los UPDATE de push_control llevan WHERE');
+set local role authenticated;
+select pg_temp.as_user(1);
+select public.admin_push_control(true, true);
+reset role;
+select results_eq($$select paused, admin_only, updated_by from public.push_control$$,
+  $$values (true, true, pg_temp.p(1))$$, 'admin_push_control cambia ambos y guarda quién');
+set local role authenticated;
+select public.admin_push_control(false, null);
+reset role;
+select results_eq($$select paused, admin_only from public.push_control$$, $$values (false, true)$$, 'null conserva el valor');
+update public.push_control set admin_only = false, last_sweep_at = null;
+select set_config('request.jwt.claims', '', true);
+set local role service_role;
+select lives_ok($$select * from public.notif_sweep()$$, 'service_role ejecuta el barrido');
+reset role;
+select is((select last_sweep_at from public.push_control), now(), 'notif_sweep actualiza last_sweep_at');
 
 -- Sweep y bandeja
 select ok((select derived >= 0 and cap = 200 from public.notif_sweep(true)), 'notif_sweep con recordatorios');
