@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { rpcErrorMessage, safeMessage } from "@/lib/session";
 import { readReport } from "@/lib/matches";
+import { notifyLater } from "@/lib/push";
 import type { ActionState } from "../../ui";
 
 // RLS ya exige is_admin(); esto da un error claro y protege la parte con service_role.
@@ -71,6 +72,7 @@ export async function createMatch(_: ActionState, fd: FormData): Promise<ActionS
   } catch (e) {
     return fail(e);
   }
+  notifyLater();
   redirect(`/admin/partidos/${id}`);
 }
 
@@ -91,6 +93,7 @@ export async function updateMatch(id: string, _: ActionState, fd: FormData): Pro
   } catch (e) {
     return fail(e);
   }
+  notifyLater();
   revalidatePath(`/admin/partidos/${id}`);
   revalidatePath(`/partidos/${id}`);
   revalidatePath(`/partidos/${id}/votar`);
@@ -146,6 +149,7 @@ export async function setVoting(id: string, op: "publish" | "unpublish" | "close
   } catch (e) {
     return fail(e);
   }
+  notifyLater();
   revalidatePath(`/admin/partidos/${id}`);
   return { ok: "Hecho." };
 }
@@ -158,6 +162,7 @@ export async function setCancelled(id: string, cancelled: boolean): Promise<Acti
   } catch (e) {
     return fail(e);
   }
+  notifyLater();
   revalidatePath(`/admin/partidos/${id}`);
   revalidatePath("/partidos");
   revalidatePath("/");
@@ -389,6 +394,7 @@ export async function applyWhatsapp(match: string, _: ActionState, fd: FormData)
     const { supabase } = await admin();
     const { data, error } = await supabase.rpc("apply_whatsapp_roster", { p_match: match, p_entries: e, p_aliases: a });
     if (error) throw new Error(rpcErrorMessage(error.message));
+    notifyLater();
     revalidatePath("/admin");
     revalidatePath(`/admin/partidos/${match}`);
     revalidatePath(`/partidos/${match}`);
@@ -415,6 +421,7 @@ export async function saveLineup(match: string, slots: { player_id: string; x: n
     const { supabase } = await admin();
     const { error } = await supabase.rpc("set_match_lineup", { p_match: match, p_slots: s });
     if (error) throw new Error(rpcErrorMessage(error.message));
+    notifyLater();
     revalidatePath(`/partidos/${match}`);
     revalidatePath(`/admin/partidos/${match}`);
     return { ok: "Alineación guardada." };
@@ -444,4 +451,39 @@ export async function saveSeason(_: ActionState, fd: FormData): Promise<ActionSt
   } catch (e) {
     return fail(e);
   }
+}
+
+// Comunicado a los jugadores (0113): vista previa con p_dry; el envio push lo hace notifyLater.
+export async function announce(_: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    const { supabase } = await admin();
+    const dry = str(fd, "dry") === "1";
+    const players = fd.getAll("players").map(String).filter((x) => UUID.test(x));
+    const { data, error } = await supabase.rpc("admin_announce", {
+      p_title: str(fd, "title"),
+      p_body: str(fd, "body"),
+      p_players: str(fd, "target") === "selection" ? players : null,
+      p_dry: dry,
+    });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+    if (dry) return { ok: `Se enviará a ${data ?? 0} jugadores.` };
+    notifyLater();
+    revalidatePath("/admin/notificaciones");
+    return { ok: `Comunicado enviado a ${data ?? 0} jugadores.` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// Pausa global de push y modo "solo admins"; null = sin cambio.
+export async function pushControl(paused: boolean | null, adminOnly: boolean | null): Promise<ActionState> {
+  try {
+    const { supabase } = await admin();
+    const { error } = await supabase.rpc("admin_push_control", { p_paused: paused, p_admin_only: adminOnly });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/admin/notificaciones");
+  return { ok: "Hecho." };
 }

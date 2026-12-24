@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireMember } from "@/lib/session";
 import { MATCH_COLS, ResultChip, VOTING_STATUS_LABEL, fmtDate, fmtTime, seasonSummary, votingStatus, type Match } from "@/lib/matches";
 import { lazyResultSync } from "@/lib/lazy-sync";
+import { lazyNotify } from "@/lib/push";
 import { Suspense } from "react";
 import { TeamCrest } from "../../ui";
 import { MatchWeather } from "../match-weather";
@@ -18,6 +19,7 @@ export default async function PartidosPage() {
   const upcoming = allMatches.filter((m) => !m.finished).sort((a, b) => dateKey(a).localeCompare(dateKey(b)));
   const played = allMatches.filter((m) => m.finished).sort(byRecent);
   lazyResultSync(matches);
+  lazyNotify();
   const s = seasonSummary(matches);
   // Ids con resumen disponible (final, o en vivo con >= 3 votos si ya voté: 0069), sin conteos.
   const { data: withSummary } = await supabase.rpc("matches_with_summary");

@@ -43,7 +43,10 @@ export function NotifToast() {
         .rpc("my_notifications_v2")
         .then(({ data, error }) => {
           if (error) console.error("my_notifications_v2:", error.message);
-          else if (alive && !open.current && !marking.current) setQueue((data ?? []) as Notif[]);
+          else if (alive && !open.current && !marking.current) {
+            setQueue((data ?? []) as Notif[]);
+            window.dispatchEvent(new Event("rajit:notif"));
+          }
         });
     }
     check();
@@ -62,6 +65,7 @@ export function NotifToast() {
     setQueue((q) => q.slice(1));
     const { error } = await createClient().rpc("mark_notification_read", { p_id: n.id });
     if (error) console.error("mark_notification_read:", error.message);
+    window.dispatchEvent(new Event("rajit:notif"));
     marking.current = false;
   }
 

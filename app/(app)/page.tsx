@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireMember } from "@/lib/session";
 import { lazyResultSync } from "@/lib/lazy-sync";
+import { lazyNotify } from "@/lib/push";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import type { MatchChallenges } from "@/lib/challenges";
 import { TEAM_STREAKS, formLevel, teamLevel, trendLabel, type PlayerForm, type TeamForm } from "@/lib/form";
@@ -12,6 +13,7 @@ import { recordLabel } from "@/lib/records";
 import { label as humoLabel } from "@/lib/humometro";
 import { TeamCrest } from "../ui";
 import { MatchWeather } from "./match-weather";
+import { PushCard } from "./push-card";
 import { InstallButton } from "./install-button";
 import { StandingsChip, StandingsChipSkeleton } from "./standings-chip";
 import { ProfileTicker, ProfileTickerSkeleton } from "./profile-ticker";
@@ -34,6 +36,7 @@ export default async function Home() {
   const myForm = ((pf ?? []) as PlayerForm[])[0] ?? null;
   const all = (data ?? []) as Match[];
   lazyResultSync(all);
+  lazyNotify();
   const today = todayMadrid();
   const next = all.find((m) => !m.finished && !m.cancelled && m.played_on >= today);
   // Retos recibidos pendientes de los próximos partidos (0090): solo el remitente y el enlace.
@@ -46,6 +49,7 @@ export default async function Home() {
   return (
     <>
       <h1 className="sr-only">Inicio</h1>
+      <PushCard />
       <div className="flex flex-wrap items-center gap-2">
         <Suspense fallback={<StandingsChipSkeleton />}>
           <StandingsChip />

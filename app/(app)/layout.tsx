@@ -7,6 +7,7 @@ import { InstallPrompt } from "./install-button";
 import { MusicToggle } from "./music-toggle";
 import { OtroDiaPopup } from "./otro-dia-popup";
 import { RajadaAlert } from "./rajada-alert";
+import { NotifBell } from "./notif-bell";
 import { NotifToast } from "./notif-toast";
 import { TrophyEnvelope } from "./trophy-envelope";
 import { UpdateWatcher } from "./update-watcher";
@@ -19,6 +20,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <header className="flex items-center justify-between gap-x-2">
           <Link href="/" aria-label="Ir al inicio" className="min-w-0 overflow-hidden"><Brand size={24} /></Link>
           <div className="flex-1" />
+          <NotifBell />
           <ThemeToggle compact />
           <MusicToggle />
           <ProfileLink />

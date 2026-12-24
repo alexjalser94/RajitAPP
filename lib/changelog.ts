@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.11";
+export const APP_VERSION = "1.0.12";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -18,6 +18,18 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
 
+  {
+    version: "1.0.12",
+    date: "2026-12-24",
+    title: "Notificaciones",
+    summary: "Avisos push opcionales y bandeja interna.",
+    items: [
+      ...h("24 dic · Notificaciones", [
+        ["Notificaciones push opcionales (al principio solo para admins) y bandeja en /notificaciones, con preferencias y gestión de dispositivos.", m(113)],
+        ["Comunicados del admin y avisos de partido, votación, resultados, retos, misiones y Humómetro.", m(113)],
+      ]),
+    ],
+  },
 
   {
     version: "1.0.11",

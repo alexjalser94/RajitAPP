@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSession, signAvatars } from "@/lib/session";
-import { signOut } from "../../actions";
+import { LogoutForm } from "../../(app)/logout-form";
 import { ProfileForm } from "../../profile-form";
 import { ClaimStep } from "./claim-step";
 
@@ -33,9 +33,9 @@ export default async function CompletarPage({ searchParams }: PageProps<"/perfil
       ) : (
         <p className="card text-muted">Tu cuenta no tiene un jugador activo. Usa el enlace de invitación que te dio el admin.</p>
       )}
-      <form action={signOut}>
+      <LogoutForm>
         <button className="btn-ghost w-full">Cerrar sesión</button>
-      </form>
+      </LogoutForm>
     </main>
   );
 }

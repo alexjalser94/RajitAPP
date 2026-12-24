@@ -153,7 +153,8 @@ export function TeamCrest({ name, size = 28 }: { name: string; size?: number }) 
 export function SwRegister() {
   useEffect(() => {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      // La clave publica VAPID llega al SW por la URL (pushsubscriptionchange la necesita).
+      navigator.serviceWorker.register(`/sw.js?k=${process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""}`).catch(() => {});
     }
   }, []);
   return null;

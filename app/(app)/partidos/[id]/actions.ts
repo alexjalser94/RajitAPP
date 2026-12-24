@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { rpcErrorMessage } from "@/lib/session";
 import { readReport } from "@/lib/matches";
+import { notifyLater } from "@/lib/push";
 import type { ActionState } from "../../../ui";
 
 export async function signupMatch(id: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -57,6 +58,7 @@ export async function challengeSend(id: string, _: ActionState, form: FormData):
   if (error) return { error: rpcErrorMessage(error.message) };
   revalidatePath(`/partidos/${id}`);
   revalidatePath("/");
+  notifyLater();
   return { ok: "Reto enviado." };
 }
 
@@ -66,6 +68,7 @@ export async function challengeRespond(id: string, challengeId: string, accept: 
   if (error) return { error: rpcErrorMessage(error.message) };
   revalidatePath(`/partidos/${id}`);
   revalidatePath("/");
+  notifyLater();
   return { ok: accept ? "Reto aceptado." : "Reto rechazado." };
 }
 
@@ -75,6 +78,7 @@ export async function challengeWithdraw(id: string, challengeId: string): Promis
   if (error) return { error: rpcErrorMessage(error.message) };
   revalidatePath(`/partidos/${id}`);
   revalidatePath("/");
+  notifyLater();
   return { ok: "Reto retirado." };
 }
 

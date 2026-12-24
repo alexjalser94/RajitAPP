@@ -94,3 +94,11 @@ export function installSteps(env: InstallEnv, hasNativePrompt = false): InstallG
     native: false,
   };
 }
+
+export type PushCaps = { sw: boolean; push: boolean; notification: boolean; standalone: boolean };
+
+/** Detecta por capacidades; en iOS el push solo existe con la PWA instalada (standalone). */
+export function pushSupport(env: InstallEnv, caps: PushCaps): "ok" | "install" | "unsupported" {
+  if (env.os === "ios" && !caps.standalone) return "install";
+  return caps.sw && caps.push && caps.notification ? "ok" : "unsupported";
+}

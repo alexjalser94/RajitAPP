@@ -1,5 +1,6 @@
 // Sincroniza public.matches con la web de la liga. Solo servidor (usa la service role key).
 import { createClient } from "@supabase/supabase-js";
+import { dispatchNotifications } from "@/lib/push";
 import { fetchCompetitionHtml, parseCompetitionCalendar, votingCloses, type WebMatch } from "@/lib/league";
 
 const FIELDS = ["played_on", "kickoff", "is_home", "opponent", "goals_for", "goals_against", "finished", "venue"] as const;
@@ -78,5 +79,14 @@ export async function cronResponse(req: Request, today: boolean): Promise<Respon
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ error: "unauthorized" }, { status: 401 });
   const dry = new URL(req.url).searchParams.get("dry") === "1";
   const r = await syncCalendar({ today, dry });
+  // Despacho de notificaciones (bandeja + push); un fallo aqui nunca cambia la respuesta del sync.
+  if (!dry) {
+    try {
+      const p = await dispatchNotifications();
+      if ("error" in p) console.error("[push]", p.error);
+    } catch (e) {
+      console.error("[push]", e instanceof Error ? e.message : e);
+    }
+  }
   return Response.json(r, { status: r.status });
 }
