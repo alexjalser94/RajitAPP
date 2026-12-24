@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { APP_VERSION, CHANGELOG, type ChangelogEntry } from "@/lib/changelog";
 
 function Entry({ e }: { e: ChangelogEntry }) {
@@ -28,7 +28,12 @@ function Entry({ e }: { e: ChangelogEntry }) {
 export function ChangelogButton() {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const supported = typeof HTMLDialogElement !== "undefined" && typeof HTMLDialogElement.prototype.showModal === "function";
+  // Servidor y primera hidratación = false (sin desajuste); luego el cliente lee la capacidad real del navegador.
+  const supported = useSyncExternalStore(
+    () => () => {},
+    () => typeof HTMLDialogElement !== "undefined" && typeof HTMLDialogElement.prototype.showModal === "function",
+    () => false,
+  );
 
   useEffect(() => {
     const d = ref.current;
