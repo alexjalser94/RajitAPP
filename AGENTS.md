@@ -197,6 +197,7 @@ npm run test:e2e          # Playwright (e2e/): solo contra Supabase LOCAL y app 
 | 0133_cartas_ediciones | Ediciones de carta Headliners y Record Breaker; corte sin retroactividad private.edition_since (sin grants); redefine card_params y card_editions_from |
 | 0134_misiones_especiales | Claves sp_* (family 'especial') activadas en mission_pick_v2 (un candidato por especial; las de rival exigen clasificación fiable); dt_autobus solo con k>0; mission_pick pasa rival_pos/own_pos/n; trofeos secretos 336-339 desde mission_assignments cumplidas; contra_viento fuera de Colón |
 | 0135 | Jornada única por temporada: triggers en matches y seasons (sustituyen a matches_jornada_key); season_windows() para service_role |
+| 0136 | Arreglos objetivos v2 (v1.0.36): `goal2_pay` reconcilia los pagos de temporada no liquidada con las actas (mueve o retira) y `goal2_close` decide con el valor medido; metas según la foto de posiciones `private.goal2_positions` (sin foto = posición actual) |
 `match_signups` (0011): inscripción del jugador a un partido (`pending` → `approved`/`rejected` por el admin → tras jugarse `attended`/`absent` con `confirm_attendance`, que escribe en `attendance`). Solo lectura directa (propias o admin); escritura solo por RPC. No se relaciona con `ballots` ni votos. Con el primer recibo del partido la alineación (`attendance`) queda congelada.
 
 Posiciones en BD: `POR`, `DFC`, `MC`, `DEL` (las antiguas `LD`, `LI`, `MCD`, `MCO`, `MP`, `ED`, `EI` se muestran agrupadas, ver `lib/positions.ts`).

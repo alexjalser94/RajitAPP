@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(20);
+select plan(26);
 
 update private.goal_state set since = '-infinity';
 delete from public.seasons;
@@ -46,6 +46,15 @@ select 901, pg_temp.p(1), v.slot, v.k, v.d, v.p::jsonb, 'active', now() - interv
 insert into public.season_goals (season_id, player_id, slot, template_key, difficulty, params, status)
 values (901, pg_temp.p(3), 1, 'partidos', 'facil', '{"t":1,"cmp":">="}', 'active');
 
+-- Foto de posiciones: cambiar la posición después no cambia las opciones.
+insert into private.goal2_positions (player_id, pos) values (pg_temp.p(4), 'MED');
+create temp table antes as select option from public.goal2_options(901, pg_temp.p(4));
+update public.players set positions = '{DEL}' where id = pg_temp.p(4);
+select set_eq($$select option from public.goal2_options(901, pg_temp.p(4))$$, 'select option from antes',
+              'mismas opciones tras cambiar de posición');
+select pg_temp.as_user(4);
+select is(public.goal_options()->>'position', 'MED', 'posición de la foto');
+
 set local role authenticated;
 select pg_temp.as_user(2);
 select ok((public.goal_options()->>'open')::boolean, 'ventana abierta');
@@ -69,6 +78,20 @@ select is((select sum(delta) from public.market_extras(null) where source = 'goa
 select is((select sum(delta) from public.goal_paid(null, null) where player_id = pg_temp.p(1)), 15::numeric, 'goal_paid');
 select is((select count(*) from public.season_goals where player_id = pg_temp.p(3) and rules_version = 1), 1::bigint, 'v1 intacto');
 
+-- Actas corregidas: el pago se mueve o se retira.
+update public.match_reports set goals = 0 where player_id = pg_temp.p(1) and match_id = 'c1280000-0000-0000-0000-000000000003';
+select public.goal_materialize(901);
+select is((select match_id from public.season_goal_payments where player_id = pg_temp.p(1)),
+          'c1280000-0000-0000-0000-000000000004'::uuid, 'el pago se mueve al partido que ahora cumple');
+update public.match_reports set goals = 0 where player_id = pg_temp.p(1) and match_id <> 'c1280000-0000-0000-0000-000000000001';
+select public.goal_materialize(901);
+select is((select count(*) from public.season_goal_payments where player_id = pg_temp.p(1)), 0::bigint, 'acta corregida retira el pago');
+select is((select state from public.goal_progress(901, pg_temp.p(1)) where slot = 1), 'en_progreso', 'progreso sin completar');
+-- Vuelve a cumplirse y se corrige justo antes del cierre, sin materializar entre medias.
+update public.match_reports set goals = 1 where player_id = pg_temp.p(1);
+select public.goal_materialize(901);
+update public.match_reports set goals = 0 where player_id = pg_temp.p(1) and match_id <> 'c1280000-0000-0000-0000-000000000001';
+
 -- Cierre.
 update public.seasons set ends_on = current_date - 1 where id = 901;
 delete from public.matches where not finished;
@@ -76,15 +99,19 @@ insert into public.seasons (id, label, starts_on, ends_on) overriding system val
 insert into public.museum_certifications (season_id) values (901);
 select public.goal_settle(901);
 select is((select array_agg(result order by slot) from public.season_goals where player_id = pg_temp.p(1)),
-          array['completed', 'completed', 'completed', 'failed', 'completed'], 'cierre v2');
-select is((select sum(delta) from public.goal_extras() where player_id = pg_temp.p(1)), 48::numeric, '15+3+30, sin bonus');
+          array['failed', 'completed', 'completed', 'failed', 'completed'], 'cierre v2');
+select is((select sum(delta) from public.goal_extras() where player_id = pg_temp.p(1)), 33::numeric, '3+30, sin bonus ni el pago retirado');
 select is((select total || '/' || completed || '/' || paid_separately from public.season_goal_settlements where player_id = pg_temp.p(1)),
-          '48.00/4/true', 'boletín informativo');
+          '33.00/3/true', 'boletín informativo');
 select is((select total from public.season_goal_settlements where player_id = pg_temp.p(3) and not paid_separately), 3::numeric, 'v1 liquida igual');
 select is(public.goal_settle(901), 0, 'segunda liquidación no hace nada');
+update public.match_reports set goals = 1 where player_id = pg_temp.p(1);
+select public.goal_materialize(901);
+select public.goal2_pay(901);
+select is((select sum(delta) from public.goal_extras() where player_id = pg_temp.p(1)), 33::numeric, 'temporada liquidada no cambia');
 select pg_temp.as_user(4);
 select public.goal_resettle(901);
-select is((select sum(delta) from public.goal_extras() where player_id = pg_temp.p(1)), 48::numeric, 'reliquidar no duplica');
+select is((select sum(delta) from public.goal_extras() where player_id = pg_temp.p(1)), 48::numeric, 'reliquidar aplica el acta sin duplicar');
 select is((select sum(delta) from public.market_extras(null) where source = 'goal' and player_id = pg_temp.p(1)), 48::numeric, 'mercado sin doble pago');
 
 select * from finish();
