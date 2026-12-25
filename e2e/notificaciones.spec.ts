@@ -159,3 +159,27 @@ test("d) estado de push sin pedir permisos", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   expect(await page.evaluate(() => Notification.permission)).toBe(perm);
 });
+
+// CRON_SECRET debe ser el mismo con el que arranca la app. Pasa por la API (safeupdate): detecta UPDATE/DELETE sin WHERE.
+test("e) cron: genera la prensa y avisa de El Rajitas; silenciable en ajustes", async ({ page, request }) => {
+  const secret = process.env.CRON_SECRET;
+  test.skip(!secret, "falta CRON_SECRET");
+  const before = psql("select weekly_run from public.press_state");
+  const id = psql(`insert into public.press_issues (issue_type, serial, state, published_at) values ('extra', 990120, 'published', now()) returning id`).split("\n")[0];
+  try {
+    const r = await request.get("/api/cron/notificaciones?dry=1", { headers: { authorization: `Bearer ${secret}` } });
+    expect(r.status()).toBe(200);
+    expect(psql("select weekly_run from public.press_state")).not.toBe(before); // press_cron llegó a press_weekly
+    expect(psql(`select count(*) from public.notifications where kind = 'prensa_edicion' and ref_id = '${id}' and player_id = ${pid(B)}`)).toBe("1");
+    await login(page, B);
+    await page.goto("/notificaciones");
+    await page.getByLabel("Categoría").selectOption("prensa");
+    await expect(items(page).filter({ hasText: "El Rajitas ya está en los quioscos" }).first()).toBeVisible();
+    await page.goto("/perfil/notificaciones");
+    await page.getByLabel("El Rajitas", { exact: true }).uncheck();
+    await expect.poll(() => psql(`select push_off::text from public.notification_prefs where player_id = ${pid(B)}`)).toBe("{prensa}");
+  } finally {
+    psql(`delete from public.notifications where kind = 'prensa_edicion' and ref_id = '${id}'`);
+    psql(`delete from public.press_issues where id = '${id}'`);
+  }
+});

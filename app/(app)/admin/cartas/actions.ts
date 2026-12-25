@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { notifyLater } from "@/lib/push";
 import { requireMember, rpcErrorMessage, safeMessage } from "@/lib/session";
 import type { ActionState } from "../../../ui";
 
@@ -45,6 +46,7 @@ export async function cardCampaignSession(campaign: string, action: "open" | "cl
       p_campaign: campaign, p_action: action, p_closes_at: closes ? madridIso(closes) : null,
     });
     if (error) throw new Error(rpcErrorMessage(error.message));
+    if (action === "open" || action === "reopen") notifyLater();
     revalidatePath("/admin/cartas");
     return { ok: "Hecho." };
   } catch (e) {

@@ -1,4 +1,5 @@
 import { dispatchNotifications } from "@/lib/push";
+import { adminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
 
@@ -6,6 +7,16 @@ export const maxDuration = 60;
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ error: "unauthorized" }, { status: 401 });
+  // Genera y publica El Rajitas antes del barrido; si falla o tarda, los avisos salen igual. Limite propio: press_generate
+  // captura el statement_timeout y sigue, y el despacho necesita sus 20 s dentro de maxDuration.
+  try {
+    const t0 = Date.now();
+    const p = await adminClient()?.rpc("press_cron").abortSignal(AbortSignal.timeout(25_000));
+    if (p?.error) console.error("[prensa] cron", p.error.message);
+    else console.info("[prensa] cron", JSON.stringify({ ok: p?.data ?? false, ms: Date.now() - t0 }));
+  } catch (e) {
+    console.error("[prensa] cron", e instanceof Error ? e.message : e);
+  }
   const q = new URL(req.url).searchParams;
   const r = await dispatchNotifications({ dry: q.get("dry") === "1", reminders: q.get("reminders") !== "0" });
   return Response.json(r, { status: "error" in r ? 500 : 200 });

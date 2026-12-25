@@ -1,9 +1,9 @@
 // Catalogo y plantillas de notificaciones. Puro (sin DOM ni Supabase) para poder probarlo con node --test.
-// El catalogo vive TAMBIEN en SQL (notif_params, 0113): lo vigilan lib/notifications.test.mjs y notificaciones_push_test.sql.
+// El catalogo vive TAMBIEN en SQL (notif_params, 0120): lo vigilan lib/notifications.test.mjs y notificaciones_push_test.sql.
 // Privacidad: el texto de PUSH (pantalla bloqueada) es generico: nunca notas, marcador, ganador de reto,
 // contenido de mision, votos ni resultados. Los params solo se usan para rival, titulo y cuerpo de comunicados.
 
-export type NotifCategory = "partidos" | "votaciones" | "retos" | "misiones" | "humometro" | "logros" | "comunicados";
+export type NotifCategory = "partidos" | "votaciones" | "retos" | "misiones" | "humometro" | "prensa" | "logros" | "comunicados";
 
 export const CATEGORIES: readonly { key: NotifCategory; label: string; short: string }[] = [
   { key: "partidos", label: "Partidos y convocatorias", short: "partidos" },
@@ -11,6 +11,7 @@ export const CATEGORIES: readonly { key: NotifCategory; label: string; short: st
   { key: "retos", label: "Retos", short: "retos" },
   { key: "misiones", label: "Misiones secretas", short: "misiones" },
   { key: "humometro", label: "Humómetro", short: "humómetro" },
+  { key: "prensa", label: "El Rajitas", short: "prensa" },
   { key: "logros", label: "Trofeos y logros", short: "logros" },
   { key: "comunicados", label: "Comunicados del administrador", short: "comunicados" },
 ];
@@ -29,6 +30,10 @@ export const KINDS: Record<string, { cat: NotifCategory; push: boolean; urgent?:
   mision_asignada: { cat: "misiones", push: true, icon: "🎯" },
   mision_resultado: { cat: "misiones", push: true, icon: "🎯" },
   humometro: { cat: "humometro", push: true, icon: "🔥" },
+  humometro_pendiente: { cat: "humometro", push: true, icon: "🔥" },
+  cartas_campana: { cat: "votaciones", push: true, icon: "🃏" },
+  prensa_edicion: { cat: "prensa", push: true, icon: "📰" },
+  prensa_entrevista: { cat: "prensa", push: true, icon: "🎙️" },
   comunicado: { cat: "comunicados", push: true, icon: "📣" },
   rajada: { cat: "logros", push: false, icon: "🗣️" },
 };
@@ -71,6 +76,10 @@ function texts(n: NotifRow, forPush: boolean): { title: string; body: string; pa
     case "mision_asignada":
     case "mision_resultado": return { title: "🎯 Tienes novedades en tus misiones", body: "Entra en RajitAPP para consultarlas.", path: m };
     case "humometro": return { title: `🔥 Tu Humómetro de ${J}`, body: "Ya puedes ver si ibas sobrado o te quedaste corto.", path: m };
+    case "humometro_pendiente": return { title: "🔥 ¿Cuánto humo vendes?", body: `Aún no has hecho tu pronóstico para ${J}.`, path: m };
+    case "cartas_campana": return { title: "🃏 Valora a tus compañeros", body: n.params?.fase === "ultimas" ? "Última llamada: la campaña de cartas se cierra pronto. Si te falta alguien, es ahora." : "Hay una campaña de cartas abierta.", path: "/cartas/valorar" };
+    case "prensa_edicion": return { title: "📰 El Rajitas ya está en los quioscos", body: "Descubre a quién le ha tocado salir en portada.", path: n.ref_id ? `/prensa?n=${n.ref_id}` : "/prensa" };
+    case "prensa_entrevista": return { title: "🎙️ La prensa te reclama", body: n.params?.dt === true ? "El banquillo tiene cita con la prensa." : "Tienes preguntas pendientes.", path: "/prensa" };
     case "comunicado": {
       const t = str(n.params?.title, 60) || "Comunicado";
       return { title: `📣 ${t}`, body: str(n.params?.body, forPush ? 120 : 200), path: n.ref_id ? `/notificaciones?id=${n.ref_id}` : "/notificaciones" };
