@@ -33,14 +33,14 @@ insert into public.challenges (match_id, sender_id, receiver_id, modality, stake
 select pg_temp.m(i), pg_temp.p(8), pg_temp.p(7), 'paquetes', 1, 'rejected' from generate_series(1, 10) i;
 
 -- Catálogo y permisos.
-select is((select count(*)::int from public.trophies), 286, 'catálogo de 286 trofeos');
+select is((select count(*)::int from public.trophies), 312, 'catálogo de 312 trofeos');
 select is((select count(*)::int from public.trophies where sort between 250 and 286), 37, '37 trofeos nuevos (250-286)');
 select ok((select bool_and(secret and not season) from public.trophies where sort between 250 and 286), 'todos secretos');
 select is((select count(*)::int from public.trophies where sort between 250 and 286 and negative), 13, '13 negativos nuevos');
 select is((select array_agg(key order by sort) from public.trophies where sort between 250 and 286 and revocable),
           array['hombre_record', 'dueno_historia', 'orgullo_libros', 'verguenza_libros', 'jekyll_libros'], 'solo récords revocables');
-select is((select count(*)::int from public.trophies where secret), 142, '142 secretos (105 + 37)');
-select is((select count(*)::int from public.trophies where negative), 103, '103 negativos (90 + 13)');
+select is((select count(*)::int from public.trophies where secret), 168, '168 secretos (105 + 37 + 26)');
+select is((select count(*)::int from public.trophies where negative), 112, '112 negativos (90 + 13 + 9)');
 select ok(not has_function_privilege('authenticated', 'public.trophy_status_a8(uuid)', 'execute'), 'authenticated no ejecuta a8');
 select ok(not has_function_privilege('authenticated', 'public.trophy_status_v5(uuid)', 'execute'), 'authenticated no ejecuta v5');
 select ok(not has_function_privilege('anon', 'public.trophy_status_v5(uuid)', 'execute'), 'anon no ejecuta v5');
@@ -53,7 +53,7 @@ select ok(pg_get_functiondef('public.trophy_status_a8(uuid)'::regprocedure) !~* 
           'a8 no lee votos, recibos ni private');
 select is((select count(*)::int from public.trophy_status_a8(pg_temp.p(1))), 37, 'a8 devuelve las 37 claves');
 select is((select count(*)::int from public.trophy_status_v5(pg_temp.p(1))),
-          (select count(*)::int from public.trophy_status_v4(pg_temp.p(1))) + 37, 'v5 = v4 + 37');
+          (select count(*)::int from public.trophy_status_v4(pg_temp.p(1))) + 63, 'v5 = v4 + 37 + 26');
 
 -- Stubs.
 create or replace function public.challenge_results(p_match uuid default null)
@@ -182,7 +182,7 @@ select ok(pg_temp.t(1, 'hombre_record'), 'caché vigente: no recalcula');
 -- my_trophies: concede y revoca récords (TTL caducado), retos/forma no se revocan.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a1070000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-select is((select count(*)::int from public.my_trophies(2001)), 286, 'my_trophies devuelve 286 filas');
+select is((select count(*)::int from public.my_trophies(2001)), 312, 'my_trophies devuelve 312 filas');
 reset role;
 set local role authenticated;
 select isnt((select unlocked_at from public.my_trophies(2001) where key = 'hombre_record'), null, 'p1 consigue hombre récord');

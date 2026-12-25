@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.18";
+export const APP_VERSION = "1.0.19";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -18,6 +18,18 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
 
+  {
+    version: "1.0.19",
+    date: "2026-12-25",
+    title: "Trofeos del Humómetro y de El Rajitas",
+    summary: "26 trofeos secretos nuevos.",
+    items: [
+      ...h("25 dic · Trofeos", [
+        ["26 trofeos secretos nuevos del Humómetro y de El Rajitas. Lo que ya habías conseguido aparece directamente en tu vitrina.", m(119)],
+        ["Corrige los trofeos que comparan medias de tu carta para que no mezclen la escala antigua con la nueva.", m(119)],
+      ]),
+    ],
+  },
   {
     version: "1.0.18",
     date: "2026-12-25",
