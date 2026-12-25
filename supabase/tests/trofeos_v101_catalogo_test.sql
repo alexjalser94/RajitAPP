@@ -3,10 +3,10 @@ create extension if not exists pgtap with schema extensions;
 select plan(17);
 
 -- Catálogo.
-select is((select count(*)::int from public.trophies), 312, 'catálogo de 312 trofeos');
+select is((select count(*)::int from public.trophies), 339, 'catálogo de 339 trofeos');
 select is((select count(distinct sort)::int from public.trophies where sort between 71 and 156), 86, 'sorts 71-156 únicos');
-select is((select count(*)::int from public.trophies where secret), 168, '168 trofeos secretos (12 + 42 + 51 + 37 + 26)');
-select is((select count(*)::int from public.trophies where negative), 112, '112 trofeos negativos (29 + 32 + 14 + 15 + 13 + 9)');
+select is((select count(*)::int from public.trophies where secret), 195, '195 trofeos secretos (12 + 42 + 51 + 37 + 26 + 23 + 4)');
+select is((select count(*)::int from public.trophies where negative), 115, '115 trofeos negativos (29 + 32 + 14 + 15 + 13 + 9 + 3)');
 select ok(not (select negative from public.trophies where key = 'el_antiheroe'), 'el antihéroe no es negativo');
 select is((select count(*) from public.trophies where coalesce(descripcion, '') = '' and not honorary), 0::bigint,
           'descripciones no vacías');
@@ -44,7 +44,7 @@ select is((select unlocked_at from public.my_trophies(2001) where key = 'cristob
 select is((select row(label, emoji, descripcion, unlocked_at)::text from public.my_trophies(2001) where key = 'secreto_145'),
           row('Trofeo secreto', '❓', '', null::timestamptz)::text, 'secreto no conseguido enmascarado');
 select is((select count(*)::int from public.my_trophies(2001) where key = 'club_27'), 0, 'la key del secreto no se filtra');
-select is((select count(*)::int from public.my_trophies(2001)), 312, 'my_trophies devuelve 312 filas');
+select is((select count(*)::int from public.my_trophies(2001)), 339, 'my_trophies devuelve 339 filas');
 
 select set_config('request.jwt.claims', '{"sub":"a8600000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select isnt((select unlocked_at from public.my_trophies(2001) where key = 'cristobal_colon'), null,

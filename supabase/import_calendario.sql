@@ -21,16 +21,26 @@ with admin as (
     (10, date '2027-01-17', time '15:15', false, 'Nilson FC',              0, 0, false),
     (11, date '2027-01-24', time '12:45', true,  'Sporting Monterozas',    0, 0, false),
     (12, date '2027-01-31', time '16:30', false, 'Real Matens',            0, 0, false)
+),
+-- La jornada solo es unica dentro de su temporada (0135): se actualiza la de la temporada de played_on y se inserta el resto.
+upd as (
+  update public.matches m
+     set played_on = v.played_on, kickoff = v.kickoff, is_home = v.is_home,
+         opponent = v.opponent, goals_for = v.goals_for, goals_against = v.goals_against, finished = v.finished,
+         venue = 'La Dehesa - F7 Norte Recinto Ferial'
+    from v
+   where m.jornada = v.jornada
+     and (select s.id from public.season_of(m.played_on) s) is not distinct from (select s.id from public.season_of(v.played_on) s)
+  returning m.jornada, m.played_on, m.opponent, m.goals_for, m.goals_against, m.finished
+), ins as (
+  insert into public.matches
+    (jornada, played_on, kickoff, is_home, opponent, goals_for, goals_against, finished,
+     venue, published, voting_closes_at, created_by)
+  select v.jornada, v.played_on, v.kickoff, v.is_home, v.opponent, v.goals_for, v.goals_against, v.finished,
+         'La Dehesa - F7 Norte Recinto Ferial', false,
+         ((v.played_on + 4)::timestamp at time zone 'Europe/Madrid'), admin.id
+    from v left join admin on true
+   where v.jornada not in (select jornada from upd)
+  returning jornada, played_on, opponent, goals_for, goals_against, finished
 )
-insert into public.matches
-  (jornada, played_on, kickoff, is_home, opponent, goals_for, goals_against, finished,
-   venue, published, voting_closes_at, created_by)
-select v.jornada, v.played_on, v.kickoff, v.is_home, v.opponent, v.goals_for, v.goals_against, v.finished,
-       'La Dehesa - F7 Norte Recinto Ferial', false,
-       ((v.played_on + 4)::timestamp at time zone 'Europe/Madrid'), admin.id
-  from v left join admin on true
-on conflict (jornada) do update
-  set played_on = excluded.played_on, kickoff = excluded.kickoff, is_home = excluded.is_home,
-      opponent = excluded.opponent, goals_for = excluded.goals_for,
-      goals_against = excluded.goals_against, finished = excluded.finished, venue = excluded.venue
-returning jornada, played_on, opponent, goals_for, goals_against, finished;
+select * from upd union all select * from ins order by jornada;

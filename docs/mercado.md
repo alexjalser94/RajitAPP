@@ -4,6 +4,26 @@ Cada jugador empieza con 100 € de valor de mercado: es el nivel de un futbolis
 
 Estado de las imágenes: las 31 tarjetas existen (una por estatus).
 
+## El Humómetro también mueve el valor (0123)
+
+Los pronósticos con las reglas v2 suman o restan según la diferencia, a 2 decimales y sin importar el signo, entre la nota esperada y la real:
+
+| Error de nota | Importe |
+|---|---|
+| hasta 0,25 | +2 € |
+| hasta 0,50 | +1 € |
+| hasta 1,00 | +0,50 € |
+| hasta 2,00 | 0 € |
+| hasta 3,00 | −0,50 € |
+| hasta 4,00 | −1 € |
+| más de 4,00 | −2 € |
+
+Se aplica al cerrar la votación (`humo_delta` y rama `humo` de `market_extras`). Las dos categorías elegidas no cambian el importe. No pagan los pronósticos anteriores a 0123, los de partidos cancelados, los de quien no jugó ni los que no tienen nota real. No cuenta como movimiento deportivo (`market_moves_sport`), así que no entra en el Duelo de millonarios.
+
+## Retos v2 y el suelo de 0 € (0124)
+
+El valor nunca baja de 0 €. En los partidos con un reto de reglas v2 se aplica primero la variación deportiva, después el reto y al final misiones, objetivos y Humómetro. El perdedor paga como mucho lo que le queda tras el deporte y el ganador cobra exactamente eso (también 0 €): con 20 € y −10 € deportivos, un reto de 20 € mueve 10 €. Los retos con las reglas antiguas siguen moviendo la apuesta completa.
+
 ## Brief para Codex: 31 tarjetas
 
 **Objetivo:** una tarjeta 3D por estatus, todas con el mismo sistema de marcos para que se lea la progresión de nivel de un vistazo, y con el humor de vestuario de fútbol 7 amateur.

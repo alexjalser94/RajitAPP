@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(66);
+select plan(70);
 
 -- 0119: trofeos del Humómetro, de El Rajitas y corrección de cartas v2. humo_rows, premios, results_visible y las series de
 -- cartas se sustituyen por stubs SOLO en esta transacción; noticias, ejemplares y ruedas son filas reales.
@@ -11,10 +11,10 @@ insert into public.seasons (id, label, starts_on, ends_on) overriding system val
   (982, '2002/03', date '2002-08-01', date '2003-06-30'),
   (983, '2026/27', current_date - 100, current_date + 100);
 insert into auth.users (id, email)
-select ('a1190000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'hp' || n || '@rajitapp.vercel.app' from generate_series(1, 50) n;
+select ('a1190000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'hp' || n || '@rajitapp.vercel.app' from generate_series(1, 54) n;
 insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed)
 select ('b1190000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, ('a1190000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid,
-       'hp' || n, 'HP' || n, '{MC}'::public.player_position[], 'x/a.png', true from generate_series(1, 50) n;
+       'hp' || n, 'HP' || n, '{MC}'::public.player_position[], 'x/a.png', true from generate_series(1, 54) n;
 create function pg_temp.p(n int) returns uuid language sql immutable as $$ select ('b1190000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.m(n int) returns uuid language sql immutable as $$ select ('c1190000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $$;
 insert into public.matches (id, played_on, opponent, goals_for, goals_against, published, finished, voting_closes_at)
@@ -41,15 +41,15 @@ select is((select array_agg(k order by k) from (select key k from public.trophy_
 
 -- Humómetro. d = real - pronóstico; d null = partido sin nota real.
 create temp table hr (p int, o int, d numeric, e numeric default 7, eg int default 0, rg int default 1, ea int default 0, ra int default 0,
-                      sid smallint default 981, state text default 'resolved');
+                      sid smallint default 981, state text default 'resolved', rv smallint default 1, x_ok int);
 create temp table aw (o int, award public.award, p int);
 create or replace function public.humo_rows(p_match uuid default null, p_player uuid default null)
 returns table (match_id uuid, player_id uuid, played_on date, jornada smallint, season_id smallint, state text, exp_rating numeric,
                exp_goals int, exp_assists int, real_rating numeric, real_goals int, real_assists int, d_rating numeric, d_goals int,
-               d_assists int, label text)
+               d_assists int, label text, rules_version smallint, "position" text, extras jsonb, x_n int, x_ok int, delta numeric)
 language sql stable set search_path = '' as $$
   select pg_temp.m(h.o), pg_temp.p(h.p), date '2001-09-01' + h.o, null::smallint, h.sid, h.state, h.e, h.eg, h.ea, h.e + h.d, h.rg, h.ra,
-         h.d, h.rg - h.eg, h.ra - h.ea, null::text
+         h.d, h.rg - h.eg, h.ra - h.ea, null::text, h.rv, null::text, null::jsonb, null::int, h.x_ok, null::numeric
     from pg_temp.hr h where p_player is null or pg_temp.p(h.p) = p_player $$;
 create or replace function public.match_award_winners(p_match uuid, p_live boolean)
 returns table (match_id uuid, award public.award, target_id uuid) language sql stable set search_path = '' as $$
@@ -77,6 +77,10 @@ insert into hr (p, o, d, e, eg, rg, ea, ra) values
   (17, 1, 1, 7, 2, 0, 1, 0), (17, 2, 1, 7, 3, 1, 2, 1), (17, 3, 1, 7, 3, null, 2, null),
   (30, 30, 1, 4.5, 0, 1, 0, 0), (31, 31, 1, 5, 0, 1, 0, 0),
   (32, 32, -1, 7, 0, 1, 0, 0), (33, 33, -1, 7, 0, 1, 0, 0), (34, 34, -1, 7, 0, 1, 0, 0), (35, 35, -1, 7, 0, 1, 0, 0);
+-- v2 (0123): cuentan las 2 categorías elegidas, no goles y asistencias (null si no se eligieron).
+insert into hr (p, o, d, eg, rg, ea, ra, rv, x_ok) values
+  (51, 1, 0.25, null, null, null, null, 2, 2), (52, 1, 0, 1, 1, null, null, 2, 1), (53, 1, 0.26, 1, 1, 0, 0, 2, 2),
+  (54, 1, 0, null, null, null, null, 2, 2), (54, 2, 0, null, null, null, null, 2, 2), (54, 3, 0, 0, 0, 0, 0, 1, null);
 insert into aw values (30, 'mvp', 30), (31, 'mvp', 31), (32, 'vaya_dia', 32), (33, 'vaya_dia', 33), (34, 'vaya_dia', 34), (35, 'mvp', 35);
 insert into public.match_expectations (match_id, player_id, rating, goals, assists, mvp)
 select pg_temp.m(n), pg_temp.p(n), 7, 0, 0, case when n <> 33 then true end from generate_series(32, 35) n;
@@ -84,6 +88,10 @@ select pg_temp.m(n), pg_temp.p(n), 7, 0, 0, case when n <> 33 then true end from
 select is((select string_agg(replace(h.key, 'humo_', ''), ' ' order by h.key) from public.trophy_status_humo(pg_temp.p(x.p)) h where h.ok), x.k, x.d)
   from (values
   (1, 'bola calculadora primera', 'p1: error 0,25 con goles y asistencias'),
+  (51, 'bola calculadora primera', 'p51: v2 con las 2 categorías'),
+  (52, 'calculadora primera', 'p52: v2 con 1 de 2'),
+  (53, 'primera', 'p53: v2 con las 2 pero error 0,26'),
+  (54, 'bola calculadora nostradamus primera', 'p54: 2 de v2 y 1 de v1'),
   (2, 'primera', 'p2: error 0,3 no es calculadora'),
   (3, 'bola calculadora nostradamus primera', 'p3: tres bolas'),
   (4, 'bola calculadora primera', 'p4: dos bolas no son Nostradamus'),

@@ -2,9 +2,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { dispatchNotifications } from "@/lib/push";
 import { fetchCompetitionHtml, parseCompetitionCalendar, parseStandings, votingCloses, type WebMatch } from "@/lib/league";
+import { seasonAt, type SeasonWindow } from "@/lib/seasons";
 
 const FIELDS = ["played_on", "kickoff", "is_home", "opponent", "goals_for", "goals_against", "finished", "venue"] as const;
-type Row = Record<string, unknown> & { jornada: number };
+type Row = Record<string, unknown> & { id: string; jornada: number; played_on: string; finished: boolean; cancelled: boolean };
 export type SyncResult = { ok: boolean; status: number; error?: string; dry: boolean; changes: string[] };
 
 const fmt = (m: WebMatch) =>
@@ -29,7 +30,12 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
     const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: dbRows, error: e1 } = await sb.from("matches").select("*").not("jornada", "is", null);
     if (e1) return fail(500, `leer matches: ${e1.message}`);
-    const rows = new Map((dbRows as Row[]).map((r) => [r.jornada, r]));
+    // La jornada solo es única dentro de su temporada (0135): se empareja por (temporada de played_on, jornada).
+    const { data: windows, error: e2 } = await sb.rpc("season_windows");
+    if (e2) return fail(500, `leer temporadas: ${e2.message}`);
+    const season = (date: string) => seasonAt(windows as SeasonWindow[], date);
+    const slot = (date: string, jornada: number) => `${season(date)?.id}:${jornada}`;
+    const rows = new Map((dbRows as Row[]).map((r) => [slot(r.played_on, r.jornada), r]));
 
     // Snapshot de clasificación para Misiones v2 (0115). Un fallo aquí nunca rompe el sync de partidos.
     if (!dry) {
@@ -50,7 +56,7 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
     let adminId: string | undefined;
     const changes: string[] = [];
     for (const m of cal.data) {
-      const row = rows.get(m.jornada);
+      const row = rows.get(slot(m.played_on, m.jornada));
       if (today && !((m.played_on === todayMad || m.played_on === yesterdayMad) && m.finished && row && !row.finished)) continue;
       if (!row) {
         adminId ??= (await sb.from("players").select("id").eq("is_admin", true).limit(1)).data?.[0]?.id;
@@ -62,6 +68,10 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
         }
         continue;
       }
+      // La web ya trae la temporada siguiente y el admin no la ha creado: no se pisa el partido ya jugado.
+      const s = season(row.played_on);
+      if (s && (row.finished || row.cancelled) && row.played_on <= s.ends_on && m.played_on > s.ends_on)
+        return { ...fail(409, `J${m.jornada} del ${m.played_on} es posterior al fin de la temporada ${s.label}: crea la temporada nueva en Admin antes de sincronizar`), changes };
       const patch: Record<string, unknown> = {};
       for (const k of FIELDS) {
         // Sin resultado en la web (league.ts pone 0-0): no se pisa el marcador del admin ni se baja finished.
@@ -75,7 +85,7 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
       if (!Object.keys(patch).length) continue;
       changes.push(`UPDATE ${fmt(m)} [${Object.keys(patch).join(",")}]`);
       if (!dry) {
-        const { error } = await sb.from("matches").update(patch).eq("jornada", m.jornada);
+        const { error } = await sb.from("matches").update(patch).eq("id", row.id);
         if (error) return { ...fail(500, `UPDATE J${m.jornada}: ${error.message}`), changes };
       }
     }

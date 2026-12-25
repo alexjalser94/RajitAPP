@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 update private.mission_seed set since = '-infinity', v2_since = '-infinity';
-select plan(48);
+select plan(81);
 
 -- 0115: misiones v2. p1..p6 jugadores; W en 12 h (ventana), F terminado, H01..H10 historial, A/B futuros (rival).
 insert into auth.users (id, email)
@@ -191,5 +191,72 @@ update public.mission_assignments set mission_key = 'sin_lios'
 select is((select state from public.mission_results_calc('c9700000-0000-0000-0000-000000000005')
             where player_id = 'b9700000-0000-0000-0000-000000000001'), 'failed', 'sin_lios sin informe tras el plazo: fallida');
 
+-- 0134: especiales. Catálogo filtrado a la clave de t.keys (solo en esta transacción): sale si activa, si no NULL.
+alter function public.mission_templates() rename to mission_templates_all;
+create function public.mission_templates()
+returns table (key text, role text, family text, semantic text, sens numeric, cond jsonb, grid jsonb, name text, goal text)
+language sql stable set search_path = '' as $$
+  select * from public.mission_templates_all() t where t.key = current_setting('t.keys')
+$$;
+insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at) values
+  ('c9700000-0000-0000-0000-000000000010', '2030-12-15', '20:00', 'D', true, false, 0, 0, '2030-12-20'),
+  ('c9700000-0000-0000-0000-000000000011', '2030-10-15', '20:00', 'O', true, false, 0, 0, '2030-10-20');
+create function pg_temp.ctx(p_vaya boolean, p_rc text default 'field') returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_object('m', gen_random_uuid(), 'p', ('b9700000-0000-0000-0000-00000000000' || p)::uuid,
+           'd', current_date - 100 + i, 'k', '20:00:00', 'rc', p_rc,
+           'f', jsonb_build_object('s', 5 + (i % 4), 'mvp', i % 7 = 0, 'dandy', false, 'vaya', p_vaya and i = 10, 'n', 10,
+                  'b', jsonb_build_object('escopeta', 5 - (i % 4), 'mecha_corta', i % 2, 'muro', i % 3, 'equipo', i % 4),
+                  'rep', true, 'g', i % 3, 'a', (i + 1) % 3, 'cards', 0, 'pen', 0, 'og', 0, 'd', 1, 'gf', 2, 'ga', case when p_rc = 'coach' then i % 4 else i % 3 end)))
+    from generate_series(2, 5) p, generate_series(1, 10) i
+$$;
+create function pg_temp.sp(p_key text, p_k int, p_pos int, p_own int, p_rel boolean, p_vaya boolean, p_match int)
+returns text language plpgsql as $$
+declare v text; v_role text := case when p_key in ('sp_numancia', 'dt_autobus') then 'coach' else 'player' end;
+begin
+  perform set_config('t.keys', p_key, true);
+  select mission_key into v from public.mission_pick_v2(('c9700000-0000-0000-0000-0000000000' || p_match)::uuid,
+    'b9700000-0000-0000-0000-000000000002', v_role, pg_temp.ctx(p_vaya, case when v_role = 'coach' then 'coach' else 'field' end),
+    jsonb_build_object('k', p_k, 'reliable', p_rel, 'rival_pos', p_pos, 'own_pos', p_own, 'n', 10));
+  return v;
+end $$;
+select is(pg_temp.sp(v.k, v.r, v.pos, v.own, v.rel, v.vaya, v.m), case when v.ok then v.k end, v.k || ': ' || v.why)
+  from (values
+    ('sp_leyenda', 0, 5, 5, true, false, 11, true, 'récord a tiro'),
+    ('sp_navidad', 0, 5, 5, true, false, 10, true, 'diciembre'),
+    ('sp_navidad', 0, 5, 5, true, false, 11, false, 'octubre no'),
+    ('sp_companeros', 0, 5, 5, true, false, 11, true, 'siempre'),
+    ('sp_david', 2, 2, 5, true, false, 11, true, 'muy difícil'),
+    ('sp_david', 1, 3, 5, true, false, 11, false, 'difícil no basta'),
+    ('sp_david', 2, 1, 5, false, false, 11, false, 'clasificación no fiable'),
+    ('sp_gigantes', 2, 1, 5, true, false, 11, true, 'líder'),
+    ('sp_gigantes', 2, 2, 5, true, false, 11, false, 'segundo no'),
+    ('sp_gigantes', 2, 1, 5, false, false, 11, false, 'no fiable'),
+    ('sp_supervivencia', 2, 1, 5, true, false, 11, true, 'muy difícil'),
+    ('sp_colista', -2, 10, 5, true, false, 11, true, 'último'),
+    ('sp_colista', -2, 9, 5, true, false, 11, false, 'penúltimo no'),
+    ('sp_contemplaciones', -1, 7, 5, true, false, 11, true, 'asequible'),
+    ('sp_contemplaciones', 0, 5, 6, true, false, 11, false, 'igualado no'),
+    ('sp_trampa', -1, 8, 5, true, false, 11, true, 'zona baja'),
+    ('sp_trampa', -2, 10, 5, true, false, 11, false, 'colista no'),
+    ('sp_barro', 1, 3, 5, true, false, 11, true, 'difícil'),
+    ('sp_barro', 0, 5, 6, true, false, 11, false, 'igualado no'),
+    ('sp_golpe', 0, 4, 5, true, false, 11, true, 'por encima'),
+    ('sp_golpe', 0, 6, 5, true, false, 11, false, 'por debajo no'),
+    ('sp_golpe', 0, 4, 5, false, false, 11, false, 'no fiable'),
+    ('sp_redencion_escopeta', 0, 5, 5, true, true, 11, true, 'tras ser ÑVP'),
+    ('sp_redencion_escopeta', 0, 5, 5, true, false, 11, false, 'sin actuación mala no'),
+    ('sp_redencion_mecha_corta', 0, 5, 5, true, true, 11, false, 'no es la más frecuente'),
+    ('sp_numancia', 2, 1, 5, true, false, 11, true, 'DT ante muy difícil'),
+    ('sp_numancia', 1, 3, 5, true, false, 11, false, 'DT difícil no basta'),
+    ('dt_autobus', 1, 3, 5, true, false, 11, true, 'DT difícil'),
+    ('dt_autobus', -1, 7, 5, true, false, 11, false, 'DT rival fácil no')
+  ) v(k, r, pos, own, rel, vaya, m, ok, why);
+select set_config('t.keys', 'sp_gigantes', true);
+create temp table gg as select * from public.mission_pick('c9700000-0000-0000-0000-000000000001',
+  'b9700000-0000-0000-0000-000000000002', 'player', jsonb_build_object('_v2', pg_temp.ctx(false)));
+select is((select mission_key from gg), 'sp_gigantes', 'despachador: rival_pos del snapshot');
+select is((select params->>'t' from gg), '6.5', 'umbral: habitual en múltiplos de 0,5');
+select is((select (params->>'_sk') || '/' || (params->>'_fam') from gg), 'gigantes/especial', 'semántica y familia');
+select is((select count(*)::int from public.mission_templates_all() where family = 'especial'), 19, '19 claves especiales');
 select * from finish();
 rollback;

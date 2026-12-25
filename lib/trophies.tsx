@@ -12,7 +12,11 @@ const EMOJI_ONLY = new Set(
     // A8 (0107)
     "gladiador espartaco maximo_decimo_meridio invicto_retos saco_retos tu_padre paternidad_confirmada complejo_inferioridad el_cobarde nadie_me_quiere el_pacificador el_atracador la_ruina coleccionista_retos la_venganza esta_pasando modo_dios forma_elegido perfeccion_forma codigo_rojo desahuciado ultimo_aliento resurreccion_divina heroe_villano ave_fenix titanic fuego_eterno edad_hielo incombustible cuesta_abajo mi_mejor_version termometro_roto hombre_record dueno_historia orgullo_libros verguenza_libros jekyll_libros " +
   // Humómetro y El Rajitas (0119)
-  "humo_primera humo_calculadora humo_bola humo_nostradamus humo_realista humo_promesas humo_vendedor humo_industrial humo_perfil_bajo humo_pinocho humo_mercadillo humo_discurso humo_silencio humo_resurreccion humo_personalidad humo_archivo humo_oraculo humo_bocas humo_globo prensa_momento prensa_rosa prensa_mourinho prensa_mala prensa_estrella prensa_protegido humo_bano").split(" "),
+  "humo_primera humo_calculadora humo_bola humo_nostradamus humo_realista humo_promesas humo_vendedor humo_industrial humo_perfil_bajo humo_pinocho humo_mercadillo humo_discurso humo_silencio humo_resurreccion humo_personalidad humo_archivo humo_oraculo humo_bocas humo_globo prensa_momento prensa_rosa prensa_mourinho prensa_mala prensa_estrella prensa_protegido humo_bano " +
+    // Retos, contrato y objetivos v2 (0131)
+    "sin_miedo_exito cobrador_frac hacienda_me_persigue john_wick verdugo mucho_ruido justicia_poetica contrato_primero contrato_negociador contrato_blindado contrato_intocable contrato_franquicia contrato_patrimonio contrato_expediente contrato_segunda contrato_resurreccion contrato_estable contrato_ascensor contrato_despacho contrato_coleccion contrato_abismo obj_galactico obj_sin_miedo " +
+    // Misiones (0134)
+    "agente_camaleon enemigo_rutina contra_viento especialista_redencion").split(" "),
 );
 
 // Animación al pulsar el trofeo (keyframes en globals.css); por defecto "boing".

@@ -1,5 +1,5 @@
 // Catalogo y plantillas de notificaciones. Puro (sin DOM ni Supabase) para poder probarlo con node --test.
-// El catalogo vive TAMBIEN en SQL (notif_params, 0120): lo vigilan lib/notifications.test.mjs y notificaciones_push_test.sql.
+// El catalogo vive TAMBIEN en SQL (notif_params, 0125): lo vigilan lib/notifications.test.mjs y notificaciones_push_test.sql.
 // Privacidad: el texto de PUSH (pantalla bloqueada) es generico: nunca notas, marcador, ganador de reto,
 // contenido de mision, votos ni resultados. Los params solo se usan para rival, titulo y cuerpo de comunicados.
 
@@ -26,6 +26,7 @@ export const KINDS: Record<string, { cat: NotifCategory; push: boolean; urgent?:
   resultados: { cat: "votaciones", push: true, icon: "📊" },
   reto_recibido: { cat: "retos", push: true, icon: "⚔️" },
   reto_respondido: { cat: "retos", push: true, icon: "⚔️" },
+  reto_cancelado: { cat: "retos", push: true, icon: "⚔️" },
   reto_resultado: { cat: "retos", push: true, icon: "⚔️" },
   mision_asignada: { cat: "misiones", push: true, icon: "🎯" },
   mision_resultado: { cat: "misiones", push: true, icon: "🎯" },
@@ -71,6 +72,7 @@ function texts(n: NotifRow, forPush: boolean): { title: string; body: string; pa
     case "resultados": return { title: "📊 Resultados disponibles", body: `Ya están los resultados y el Wrapped de ${J}.`, path: `${m}/wrapped` };
     case "reto_recibido": return { title: "⚔️ Tienes un nuevo reto", body: `@${rival} te ha retado para ${J}.`, path: "/retos" };
     case "reto_respondido": return { title: "⚔️ Respuesta a tu reto", body: `@${rival} ha respondido a tu reto.`, path: "/retos" };
+    case "reto_cancelado": return { title: "⚔️ Solicitud de reto cancelada", body: `@${rival} ya tiene otro reto confirmado para ${J}.`, path: m };
     // Sin rival ni ganador: en pantalla bloqueada no se adelanta nada del resultado.
     case "reto_resultado": return { title: "⚔️ Reto resuelto", body: "Tu reto ya tiene resultado.", path: "/retos" };
     case "mision_asignada":

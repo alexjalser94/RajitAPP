@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(22);
+select plan(32);
 
 -- 0093 Afinidades. p1,p2 juegan M1-M5 juntos (p2 falta a M6); p3 juega 4 con p1; p4 DT de M1-M3; M7 cancelado.
 insert into auth.users (id, email)
@@ -56,19 +56,56 @@ select ok(not ((select j from a1)::text ~ '"(n|assists|given|got|rate)"'), 'sin 
 
 create temp table rk as select public.affinity_rankings() j;
 select is((select jsonb_array_length(j->'pairs') from rk), 1, 'ranking: una pareja evaluable');
-select is((select j->'oliver_benji'->0->>'b' from rk)::uuid, pg_temp.p(2), 'Oliver y Benji');
+select is((select j->'oliver_benji' from rk), '[]'::jsonb, 'Oliver y Benji exige reciprocidad');
+select is((select j->'enchufados'->0->>'coach_id' from rk)::uuid, pg_temp.p(4), 'los enchufados');
+select is((select j->'mas_queridos' from rk), '[]'::jsonb, 'queridos: hacen falta 5 parejas');
+
+-- Reciprocidad, empates, temporadas y retos (R01-R05).
+insert into public.match_assists (match_id, assister_id, scorer_id, n, counted) values
+ (pg_temp.m(2), pg_temp.p(1), pg_temp.p(2), 1, 1), (pg_temp.m(2), pg_temp.p(3), pg_temp.p(1), 2, 2);
+select is((select array_agg((r->>'player_id')::uuid order by r->>'player_id')
+             from jsonb_array_elements(public.player_affinities(pg_temp.p(1))->'relations') r where r->>'key' = 'socio_favorito'),
+          array[pg_temp.p(2), pg_temp.p(3)], 'empate de socio: salen los dos');
+select is(public.affinity_rankings()->'oliver_benji'->0->>'b', pg_temp.p(2)::text, 'Oliver y Benji recíproco');
+
+-- Retos resueltos simulados: p1 pierde 2 con p2 (-6), empata 1; uno anulado no cuenta.
+create or replace function public.challenge_results_core(p_match uuid default null)
+returns table (challenge_id uuid, match_id uuid, sender_id uuid, receiver_id uuid, modality text, stake numeric,
+               state text, winner_id uuid, metric_a numeric, metric_b numeric)
+language sql stable security definer set search_path = '' as $$
+  select gen_random_uuid(), ('c9300000-0000-0000-0000-00000000000' || t.m)::uuid,
+         'b9300000-0000-0000-0000-000000000001'::uuid, 'b9300000-0000-0000-0000-000000000002'::uuid,
+         'killers', t.stake::numeric, t.state,
+         case when t.state = 'win' then 'b9300000-0000-0000-0000-000000000002'::uuid end, 0::numeric, 0::numeric
+    from (values (1, 'win', 5), (2, 'win', 1), (3, 'draw', 3), (4, 'void', 10)) t(m, state, stake)
+$$;
+create temp table c1 as select public.player_affinities(pg_temp.p(1)) j;
+create temp table c2 as select public.player_affinities(pg_temp.p(2)) j;
+select ok(pg_temp.rel((select j from c1), 'bestia_negra') = pg_temp.p(2)
+      and pg_temp.rel((select j from c2), 'victima_favorita') = pg_temp.p(1), 'R01/R02');
+select is(pg_temp.rel((select j from c1), 'archienemigo'), pg_temp.p(2), 'R03: 3 disputados con el empate');
+select ok(pg_temp.rel((select j from c1), 'tu_ruina') = pg_temp.p(2)
+      and pg_temp.rel((select j from c2), 'tu_cajero') = pg_temp.p(1)
+      and pg_temp.rel((select j from c1), 'tu_cajero') is null, 'R04/R05');
+select is(public.affinity_rankings()->'archienemigos'->0->>'a', pg_temp.p(1)::text, 'ranking de archienemigos');
+
+insert into public.seasons (label, starts_on, ends_on) values ('2090/91', '2090-09-01', '2091-06-30');
+select is(public.player_affinities(pg_temp.p(1), (select id from public.seasons where label = '2090/91'))->'relations',
+          '[]'::jsonb, 'temporada sin partidos: nada');
+select throws_ok($$select public.affinity_rankings((-1)::smallint)$$, 'P0001', 'Temporada no válida.', 'temporada inexistente');
 
 -- Permisos y fuentes
 select ok(not has_function_privilege('authenticated', 'public.affinity_pairs()', 'execute')
       and not has_function_privilege('authenticated', 'public.affinity_params()', 'execute'), 'internas sin grant');
-select ok(has_function_privilege('authenticated', 'public.player_affinities(uuid)', 'execute')
-      and not has_function_privilege('anon', 'public.player_affinities(uuid)', 'execute')
-      and has_function_privilege('authenticated', 'public.affinity_rankings()', 'execute')
-      and not has_function_privilege('anon', 'public.affinity_rankings()', 'execute'), 'RPC solo authenticated');
+select ok(has_function_privilege('authenticated', 'public.player_affinities(uuid,smallint)', 'execute')
+      and not has_function_privilege('anon', 'public.player_affinities(uuid,smallint)', 'execute')
+      and has_function_privilege('authenticated', 'public.affinity_rankings(smallint)', 'execute')
+      and not has_function_privilege('anon', 'public.affinity_rankings(smallint)', 'execute'), 'RPC solo authenticated');
 select ok((select bool_and(strpos(d, 'ratings') = 0 and strpos(d, 'award_votes') = 0 and strpos(d, 'ballots') = 0
                        and strpos(d, 'month_votes') = 0 and strpos(d, 'stat_rows') = 0)
              from (select pg_get_functiondef(f::regprocedure) d from unnest(array[
-               'public.affinity_pairs()', 'public.player_affinities(uuid)', 'public.affinity_rankings()']) f) t),
+               'public.affinity_pairs()', 'public.affinity_pairs_in(date,date)', 'public.player_affinities(uuid,smallint)',
+               'public.affinity_rankings(smallint)']) f) t),
           'no leen votos, notas ni recibos');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000000","role":"authenticated"}', true);
 select throws_ok($$select public.affinity_rankings()$$, '42501', 'sin permiso', 'no miembro: sin permiso');

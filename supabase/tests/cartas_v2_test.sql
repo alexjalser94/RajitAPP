@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(97);
+select plan(105);
 
 -- 0112 Cartas v2. p1 DEL (ejemplo §7.7), p2 POR, p3 admin, p4..p12 compañeros, p13 pendiente, u14 sin jugador.
 -- M1/M2 antes de publicar (h = 6,5); M3 ejemplo; M4 sin nota (2 valoraciones); M5 sin p1; M6 MVP de enero.
@@ -242,6 +242,48 @@ select throws_ok($$select public.set_card_display('mvp', pg_temp.m(3))$$, 'Esa c
 -- 10 (bis). Corrección: cambiar los goles de M3 recompone M4
 update public.match_reports set goals = 1 where match_id = pg_temp.m(3) and player_id = pg_temp.p(1);
 select ok((pg_temp.attrs(1, 2)->>'TIR')::numeric <> 85.35, 'corrección recompone los posteriores');
+
+-- 0133: Headliners y Record Breaker. Sin campaña (v1) y sin los partidos anteriores, para partir de cero.
+select ok((select bool_and(relrowsecurity) from pg_class where oid = 'private.edition_since'::regclass)
+  and not exists (select 1 from pg_policies where tablename = 'edition_since')
+  and not exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) r
+                   where has_table_privilege(r, 'private.edition_since', 'select,insert,update,delete')), 'corte sin políticas ni grants');
+update public.card_campaigns set status = 'cancelled' where true;
+update public.matches set published = false where true;
+insert into auth.users (id, email)
+select ('a9412000-0000-0000-0000-0000000000' || n)::uuid, 'cv' || n || '@rajitapp.vercel.app' from generate_series(21, 23) n;
+insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed)
+select pg_temp.p(n), ('a9412000-0000-0000-0000-0000000000' || n)::uuid, 'cv' || n, 'CV' || n, '{MC}', 'x/a.png', true
+  from generate_series(21, 23) n;
+insert into public.matches (id, jornada, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at, created_by)
+select pg_temp.m(20 + i), 20 + i, date '2026-12-31' + i, '20:00', 'ED' || i, true, true, 9, 1, now() - interval '1 minute', pg_temp.p(3)
+  from generate_series(1, 5) i;
+create temp table n133 as
+select pg_temp.m(20 + i) m, pg_temp.p(p) p, s from (values
+  (1, 21, 8), (2, 21, 8), (3, 21, 8), (4, 21, 8),
+  (1, 22, 7.5), (2, 22, 7.5), (3, 22, 8.5), (4, 22, 6), (5, 22, 8),
+  (1, 23, 8), (2, 23, 8), (3, 23, 7), (4, 23, 8), (5, 23, 8)) v(i, p, s);
+insert into public.attendance (match_id, player_id, role, goalkeeper) select m, p, 'played', false from n133;
+insert into public.ballots (match_id, voter_id) select pg_temp.m(20 + i), pg_temp.p(v) from generate_series(1, 5) i, generate_series(3, 5) v;
+insert into public.ratings (match_id, target_id, kind, score, badges) select m, p, 'player', s, '{}' from n133, generate_series(1, 3);
+insert into public.match_reports (match_id, player_id, goals, assists)
+select pg_temp.m(20 + i), pg_temp.p(p), g, a from (values (1, 21, 2, 0), (2, 22, 2, 0), (3, 21, 3, 0), (4, 23, 0, 1), (5, 22, 4, 0)) v(i, p, g, a);
+update private.edition_since set since = '2027-01-01' where true;
+select pg_temp.as_user(4);
+create function pg_temp.eds(e text) returns text language sql as $$
+  select coalesce(string_agg(right(x.player_id::text, 2) || '@' || right(x.match_id::text, 2), ',' order by x.player_id, x.match_id), '')
+    from public.card_editions_from(public.card_series_json()) x where x.edition = e $$;
+select is(pg_temp.eds('headliners'), '21@23', 'Headliners: con 3 (no con 2), 4.º no duplica, media 7,83 no, nota 7 corta la racha');
+select is(pg_temp.eds('record_breaker'), '21@23,22@23,22@25', 'Record: goles y nota; empate y primer registro no; el superado se conserva');
+update public.ratings set score = 7.5 where match_id = pg_temp.m(23) and target_id = pg_temp.p(21);
+select is(pg_temp.eds('headliners'), '', 'media 7,83: sin carta');
+update public.ratings set score = 8.5 where match_id = pg_temp.m(23) and target_id = pg_temp.p(21);
+update private.edition_since set since = '2027-01-04' where true;
+select is(pg_temp.eds('headliners'), '', 'antes del corte: nada (ni con el 4.º partido de la racha)');
+select is(pg_temp.eds('record_breaker'), '22@25', 'antes del corte no hay récords');
+update private.edition_since set since = '2027-01-03' where true;
+select is(pg_temp.eds('headliners'), '21@23', 'el día del corte cuenta, aunque la racha empezara antes');
+select ok(public.card_album(pg_temp.p(21))->'editions' @> '[{"edition":"headliners","family":"fifa"},{"edition":"record_breaker","family":"fifa"}]', 'en el álbum, familia FIFA');
 
 select * from finish();
 rollback;

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(47);
+select plan(50);
 
 -- 0105 Contrato del jugador. Temporadas propias: 901 (certificada) y 902 (actual). Notas constantes (3 votantes).
 -- p1 solo M1 | p2 M1-M5 nota 6, ÑVP en M4 y M5 | p3 M1-M5 nota -2 y M6-M8 nota 10 | p4 M1-M4 nota 6, ausente con
@@ -60,9 +60,10 @@ insert into public.season_award_results (season_id, award_key, source, winner_id
 select is(public.contract_clause(42.5), 85.00, 'cláusula = 2 x valor');
 select is(public.contract_clause(-10), 0.00, 'cláusula nunca negativa');
 select is(public.contract_clause(0), 0.00, 'cláusula de 0');
-select is(public.contract_confidence(79, 72, 65, 80), 74.68, 'confianza ponderada renormalizada (sin Humómetro)');
-select is(round(public.contract_confidence(79, 72, 65, 80))::int, 75, 'confianza mostrada 75');
-select is(public.contract_confidence(79, null, 65, 80), 75.92, 'F nulo: pesos renormalizados');
+select is(public.contract_confidence(79, 72, 65, 80), 74.3158, '§8.2 sin O: 70,60 / 0,95');
+select is(public.contract_confidence(79, 72, 65, 80, 50), 73.10, '§8.2 con O');
+select is(round(public.contract_confidence(79, 72, 65, 80))::int, 74, 'confianza mostrada 74');
+select is(public.contract_confidence(79, null, 65, 80), 75.6667, 'F nulo: pesos renormalizados');
 select is(public.contract_confidence(null, null, null, null), null, 'todo nulo: null');
 select is(public.contract_role(95), 'patrimonio', 'banda 95');
 select is(public.contract_role(94), 'franquicia', 'banda 94');
@@ -86,21 +87,27 @@ select is(pg_temp.ev(3, 'rehabilitado'), 1, 'rehabilitado una sola vez');
 select is((select match_id from public.contract_state where season_id = 902 and player_id = pg_temp.p(4)), pg_temp.m(4), '4 partidos sin jugar: estado intacto');
 select is((select count(*)::int from public.contract_events e join public.matches m on m.id = e.match_id
             where e.player_id = pg_temp.p(4) and m.jornada >= 5 and e.season_id = 902), 0, 'ausencias no generan eventos');
-select is((select status from public.contract_state where season_id = 902 and player_id = pg_temp.p(5)), 'intocable', 'F >= 85 en los 3 últimos: intocable');
+select is((select status from public.contract_state where season_id = 902 and player_id = pg_temp.p(5)), 'intransferible', 'C >= 90 y F >= 85 en los 3 últimos: intransferible');
 select is((select news from public.contract_events where player_id = pg_temp.p(5) and event_type = 'mejora'), true, 'mejora es noticia');
-select is((select news from public.contract_events where player_id = pg_temp.p(5) and event_type = 'estado' and new_status = 'intocable'), false,
+select is((select news from public.contract_events where player_id = pg_temp.p(5) and event_type = 'estado' and new_status = 'intransferible'), false,
           'cooldown: otra noticia en las 3 jornadas anteriores');
 select is(pg_temp.ev(5, 'balon_oro'), 0, 'balón de oro sin revelar: sin evento');
 select is(pg_temp.ev(5, 'renovado_objetivos'), 0, 'objetivos sin liquidar: nada');
 select is(pg_temp.ev(6, 'archivado'), 1, 'temporada certificada: archivado');
 select is((select status from public.contract_state where season_id = 902 and player_id = pg_temp.p(6)), 'observacion', 'nueva temporada: en observación');
 
+select is((select m from public.contract_series(902::smallint) where player_id = pg_temp.p(2) and ord = 1),
+          (select 50 * (100 + sum(delta)) / 100 from public.market_moves_sport(null)
+            where player_id = pg_temp.p(2) and match_id = pg_temp.m(1)), 'M: solo valor deportivo');
 -- 3 honoríficos desde tablas congeladas
 update public.season_award_results set revealed_at = now() where season_id = 902;
 insert into public.season_goal_settlements (season_id, player_id, match_id, total, completed, valid) values (902, pg_temp.p(5), pg_temp.m(8), 0, 3, 3);
 insert into public.legend_unlocks (player_id, legend_key, shame, match_id, played_on) values (pg_temp.p(5), 'leyenda_club', false, pg_temp.m(8), date '2026-10-27');
 select public.contract_sync();
 select is(pg_temp.ev(5, 'balon_oro'), 1, 'balón de oro revelado: evento');
+select is((select confidence from public.contract_series(902::smallint) where player_id = pg_temp.p(5) and ord = 8),
+          (select round(public.contract_confidence(n, f, m, a, 100), 4) from public.contract_series(902::smallint)
+            where player_id = pg_temp.p(5) and ord = 8), 'O liquidado entra en el último partido');
 select is(pg_temp.ev(5, 'renovado_objetivos'), 1, 'objetivos liquidados y completos: renovado');
 select is(pg_temp.ev(5, 'vitalicio'), 1, 'leyenda: vitalicio');
 

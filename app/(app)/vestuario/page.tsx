@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireMember } from "@/lib/session";
-import { affinityColor, affinityLabel, type AffinityPair, type AffinityRankings } from "@/lib/affinity";
+import { BANDS, affinityColor, affinityLabel, type AffinityPair, type AffinityRankings } from "@/lib/affinity";
+import { Gauge } from "../gauge";
 
 type P = { id: string; display_name: string };
 const R = 120; // radio del mapa (viewBox 300x300)
@@ -9,10 +10,18 @@ const R = 120; // radio del mapa (viewBox 300x300)
 export default async function VestuarioPage({ searchParams }: PageProps<"/vestuario">) {
   const sp = await searchParams;
   const { supabase, player: me } = await requireMember();
-  const [{ data }, { data: players }] = await Promise.all([
-    supabase.rpc("affinity_rankings"),
+  const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+  const { data: seasonRows } = await supabase.rpc("season_list");
+  const seasons = (seasonRows ?? []) as { id: number; label: string; is_current: boolean }[];
+  // ?t=id | all; por defecto la temporada en curso.
+  const t = one(sp.t);
+  const season = t === "all" ? null : (seasons.find((s) => String(s.id) === t) ?? seasons.find((s) => s.is_current))?.id ?? null;
+  const [{ data, error }, { data: players, error: playersError }] = await Promise.all([
+    supabase.rpc("affinity_rankings", { p_season: season }),
     supabase.from("players").select("id,display_name").eq("active", true).eq("pending", false).order("display_name"),
   ]);
+  if (error) console.error("affinity_rankings", error.message);
+  if (playersError) console.error("vestuario players", playersError.message);
   const rk = data as AffinityRankings | null;
   const ps = (players ?? []) as P[];
   const name = new Map(ps.map((p) => [p.id, p.display_name]));
@@ -22,7 +31,6 @@ export default async function VestuarioPage({ searchParams }: PageProps<"/vestua
     const t = (2 * Math.PI * i) / nodes.length - Math.PI / 2;
     return [p.id, { x: 150 + R * Math.cos(t), y: 150 + R * Math.sin(t) }];
   }));
-  const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
   const a = one(sp.a) ?? me.id;
   const vs = one(sp.vs);
   const cmp = vs ? pairs.find((x) => (x.a === a && x.b === vs) || (x.a === vs && x.b === a)) : undefined;
@@ -38,8 +46,34 @@ export default async function VestuarioPage({ searchParams }: PageProps<"/vestua
       <Link href="/clasificacion" className="inline-flex min-h-11 items-center text-sm text-muted">← Clasificación</Link>
       <h1>Vestuario</h1>
       <p className="text-sm text-muted">Química según asistencias, partidos jugados juntos, titularidades y retos. Nada de notas ni votos.</p>
-      {!pairs.length ? (
-        <p className="card text-muted" data-testid="vestuario-vacio">Sin datos suficientes: hacen falta 5 partidos jugados juntos.</p>
+      <form className="card space-y-2" data-testid="vestuario-comparador">
+        <h2 className="font-semibold">Química de una pareja</h2>
+        <div className="flex flex-wrap gap-2">
+          <select name="t" defaultValue={season ?? "all"} aria-label="Temporada" className="min-h-11 flex-1">
+            {seasons.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            <option value="all">Histórico</option>
+          </select>
+          <select name="a" defaultValue={a} aria-label="Jugador A" className="min-h-11 flex-1">
+            {ps.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
+          </select>
+          <select name="vs" defaultValue={vs ?? ""} aria-label="Jugador B" className="min-h-11 flex-1">
+            <option value="">Elige…</option>
+            {ps.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
+          </select>
+          <button className="btn min-h-11">Ver</button>
+        </div>
+        {vs && (
+          <div className="text-center" data-testid="vestuario-resultado">
+            <Gauge value={cmp?.index ?? null} text={affinityLabel(cmp?.index) ?? "Sin datos suficientes"} zones={BANDS} title="Química" />
+            <p className={cmp ? "font-semibold" : "text-sm text-muted"}>{affinityLabel(cmp?.index) ?? "Sin datos suficientes."}</p>
+          </div>
+        )}
+      </form>
+      {list("Archienemigos", (rk?.archienemigos ?? []).map(pairText), "rk-archienemigos")}
+      {error || playersError ? (
+        <p className="card text-muted" role="alert">No se ha podido cargar el vestuario. Inténtalo de nuevo.</p>
+      ) : !pairs.length ? (
+        <p className="card text-muted" data-testid="vestuario-vacio">Todavía faltan partidos para conocer las relaciones: hacen falta 5 jugados juntos.</p>
       ) : (
         <>
           <svg viewBox="0 0 300 300" className="card w-full" role="img" aria-label="Mapa de afinidades del vestuario" data-testid="vestuario-mapa">
@@ -60,26 +94,11 @@ export default async function VestuarioPage({ searchParams }: PageProps<"/vestua
           </svg>
           {list("Los inseparables", (rk?.inseparables ?? []).map(pairText), "rk-inseparables")}
           {list("Oliver y Benji", (rk?.oliver_benji ?? []).map(pairText), "rk-oliver")}
+          {list("Los enchufados", (rk?.enchufados ?? []).map((x) => `${name.get(x.player_id) ?? "?"} (con ${name.get(x.coach_id) ?? "?"} de DT)`), "rk-enchufados")}
           {list("Los más queridos", (rk?.mas_queridos ?? []).map((id) => name.get(id) ?? "?"), "rk-queridos")}
           {list("Los menos queridos", (rk?.menos_queridos ?? []).map((id) => name.get(id) ?? "?"), "rk-menos")}
         </>
       )}
-      <form className="card space-y-2" data-testid="vestuario-comparador">
-        <h2 className="font-semibold">Comparador</h2>
-        <div className="flex flex-wrap gap-2">
-          <select name="a" defaultValue={a} aria-label="Jugador A" className="min-h-11 flex-1">
-            {ps.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
-          </select>
-          <select name="vs" defaultValue={vs ?? ""} aria-label="Jugador B" className="min-h-11 flex-1">
-            <option value="">Elige…</option>
-            {ps.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
-          </select>
-          <button className="btn min-h-11">Comparar</button>
-        </div>
-        {vs && (cmp
-          ? <p data-testid="vestuario-resultado"><strong>{cmp.index}/100</strong> · {affinityLabel(cmp.index)}</p>
-          : <p className="text-sm text-muted" data-testid="vestuario-resultado">Sin datos suficientes.</p>)}
-      </form>
     </>
   );
 }

@@ -22,7 +22,7 @@ export async function GoalsCard({ supabase, playerId }: { supabase: Db; playerId
       <h2 className="font-semibold">Objetivos de temporada</h2>
       {c.current && (
         <p className="text-sm" data-testid="compromiso-publico">
-          🤝 Se compromete a: <strong>{goalName(c.current.key, c.current.t)}</strong> · {goalTarget(c.current.key, c.current.t)}
+          🤝 Se compromete a: <strong>{goalName(c.current.key, c.current.t)}</strong> · {goalTarget(c.current.key, c.current.t, c.current.x)}
           <span className="block text-xs text-muted">
             {DIFFICULTY[c.current.difficulty]?.label} · {STATE_LABEL[c.current.result ?? c.current.state ?? ""] ?? ""}
           </span>
@@ -36,7 +36,7 @@ export async function GoalsCard({ supabase, playerId }: { supabase: Db; playerId
           <ul className="space-y-1 text-sm">
             {(h.goals ?? []).map((g) => (
               <li key={g.slot} className="flex justify-between gap-2">
-                <span className="min-w-0">{g.slot === 5 ? "🤝 " : ""}{goalName(g.key, g.t)}</span>
+                <span className="min-w-0">{g.rules_version !== 2 && g.slot === 5 ? "🤝 " : ""}{goalName(g.key, g.t)}</span>
                 <span className="shrink-0 text-muted">{STATE_LABEL[g.result ?? ""] ?? ""}{g.reward ? ` ${fmtReward(g.reward)}` : ""}</span>
               </li>
             ))}

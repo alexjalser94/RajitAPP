@@ -94,6 +94,10 @@ test("a) A reta a B y B ve el pendiente en el partido y en la home", async ({ pa
   await login(page, U("a"));
   await page.goto(`/partidos/${M1}`);
   await retar(page, "b", "paquetes", "3");
+  // 0122: con rival elegido solo salen las modalidades posibles (ambos MC); protagonistas, nunca.
+  await expect(page.locator("#reto-modality option[value=pulpo]")).toHaveCount(1);
+  for (const k of ["muro", "protagonistas"]) await expect(page.locator(`#reto-modality option[value=${k}]`)).toHaveCount(0);
+  await expect(page.locator("#reto-stake option[value='20']")).toHaveCount(1);
   await expect(page.getByTestId("reto-preview")).toContainText("+3");
   await page.screenshot({ path: "test-results/retos-a-formulario.png", fullPage: true });
   await page.getByRole("button", { name: "Enviar reto" }).click();

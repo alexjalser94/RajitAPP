@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.21";
+export const APP_VERSION = "1.0.35";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,7 +17,189 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.35",
+    date: "2026-12-25",
+    title: "Jornadas por temporada",
+    summary: "La próxima temporada puede empezar de nuevo en J1.",
+    items: [
+      ...h("25 dic · Calendario", [
+        ["La jornada ahora es única por temporada: la próxima temporada puede empezar de nuevo en J1.", m(135)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.34",
+    date: "2026-12-25",
+    title: "Misiones especiales",
+    summary: "Misiones temáticas y trofeos secretos nuevos.",
+    items: [
+      ...h("25 dic · Misiones", [
+        ["Misiones especiales: según el rival, la fecha o tu último partido te puede tocar una misión temática.", m(134)],
+        ["4 trofeos secretos nuevos de misiones.", m(134)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.33",
+    date: "2026-12-25",
+    title: "Dos cartas nuevas",
+    summary: "Llegan las cartas Headliners y Record Breaker.",
+    items: [
+      ...h("25 dic · Cartas", [
+        ["Dos cartas nuevas: Headliners (3 partidos seguidos tuyos con 7,5 o más y media de 8) y Record Breaker (batir el récord de goles, asistencias, goles más asistencias o nota en un partido). Cuentan a partir de ahora.", m(133)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.32",
+    date: "2026-12-25",
+    title: "Trofeos más rápidos",
+    summary: "La pantalla de trofeos carga bastante antes.",
+    items: [
+      ...h("25 dic · Rendimiento", [
+        ["Los trofeos cargan bastante antes. Se conceden igual que antes.", m(132)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.31",
+    date: "2026-12-25",
+    title: "Más trofeos secretos",
+    summary: "Hay trofeos secretos nuevos de retos, contrato y objetivos.",
+    items: [
+      ...h("25 dic · Trofeos", [
+        ["Hay 23 trofeos secretos nuevos. Lo que ya habías conseguido aparece desbloqueado.", m(131)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.30",
+    date: "2026-12-25",
+    title: "Arreglos de retos, vestuario y objetivos",
+    summary: "Ajustes en la revancha, en la química y en los trofeos de objetivos.",
+    items: [
+      ...h("25 dic · Arreglos", [
+        ["La revancha es solo por tu último reto perdido contra ese rival y solo se puede aceptar una por reto.", m(130)],
+        ["El vestuario carga más ligero y avisa si algo falla.", m(130)],
+        ["Matrícula de honor y Perfeccionista ya no cuentan temporadas con algún objetivo trivial.", m(130)],
+        ["Las ofertas de renovación ya no se quedan sin generar en temporadas sin partidos que cuenten para objetivos, y el plazo se comprueba con la hora real.", m(130)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.29",
+    date: "2026-12-25",
+    title: "Ofertas de renovación",
+    summary: "Al certificarse la temporada y revelarse los premios recibirás tu informe anual y una oferta de contrato ficticia.",
+    items: [
+      ...h("25 dic · Oficina deportiva", [
+        ["Informe privado y oferta para la temporada siguiente: acéptala o recházala en 7 días. Es ficticio y rechazar no penaliza nada.", m(129)],
+        ["A los demás solo se les muestra el tipo de contrato cuando respondes o caduca.", m(129)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.28",
+    date: "2026-12-25",
+    title: "Objetivos de temporada v2",
+    summary: "Puedes renegociar tus objetivos una vez: cinco categorías a tu elección, con premio según la dificultad.",
+    items: [
+      ...h("25 dic · Operación Rajitas", [
+        ["Durante 7 días puedes cambiar tus objetivos por cinco de categorías distintas (0 a 30 € según dificultad). Si no haces nada, conservas los actuales con sus reglas.", m(128)],
+        ["Solo cuenta lo que hagas desde la firma. Los recuentos se cobran al cumplirlos; medias, asistencia y límites, al final de la temporada. Sin bonus ni penalización.", m(128)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.27",
+    date: "2026-12-25",
+    title: "Contrato del jugador v2",
+    summary: "Nueva fórmula de confianza y más situaciones contractuales. La temporada en curso se recalcula sin noticias ni avisos.",
+    items: [
+      ...h("25 dic · Oficina deportiva", [
+        ["La confianza del club pondera nota, forma, valor deportivo, asistencia y objetivos liquidados. El Humómetro ya no cuenta y retos, porra y misiones tampoco.", m(127)],
+        ["Nuevas situaciones: intransferible, plena confianza, última oportunidad y rescisión recomendada (de broma). Faltar a partidos no genera crisis.", m(127)],
+        ["Hemos recalculado la temporada en curso con las reglas nuevas: tu rol o situación pueden haber cambiado. No se publican noticias de prensa ni avisos por ello.", m(127)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.26",
+    date: "2026-12-25",
+    title: "Química de vestuario",
+    summary: "Comparador con velocímetro, filtro por temporada y nuevas conexiones y rankings.",
+    items: [
+      ...h("25 dic · Vestuario", [
+        ["Elige dos jugadores y verás su Química en un velocímetro de 0 a 100, con siete niveles. Puedes mirar una temporada o el histórico.", m(126)],
+        ["El perfil suma Oliver y Benji, archienemigo, tu ruina y tu cajero. Las conexiones por asistencias piden al menos dos y los empates salen todos.", m(126)],
+        ["Nuevos rankings: archienemigos y los enchufados. Todo sale de datos públicos, nunca de notas ni votos.", m(126)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.25",
+    date: "2026-12-25",
+    title: "La revancha",
+    summary: "Pide la revancha, compara antes de retar y descubre a tu bestia negra.",
+    items: [
+      ...h("25 dic · Retos", [
+        ["Si perdiste un reto, puedes pedirle la revancha a ese rival en el próximo partido, con la misma modalidad e importe o cambiándolos. El rival tiene que aceptarla.", m(125)],
+        ["Antes de retar ves tu media y la del rival en los últimos 5 partidos de la temporada. Con menos de 3 no hay comparativa.", m(125)],
+        ["Tu perfil suma lo ganado y lo perdido, la peor racha, tu víctima favorita y tu bestia negra.", m(125)],
+        ["El ranking de retos se puede ver por beneficio neto o por victorias.", m(125)],
+        ["Te avisamos si una solicitud se cancela porque el otro jugador ya ha cerrado otro reto.", m(125)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.24",
+    date: "2026-12-25",
+    title: "Cuentas claras",
+    summary: "En los retos nuevos se cobra justo lo que paga el rival, y el Humómetro afina.",
+    items: [
+      ...h("25 dic · Retos", [
+        ["En los retos nuevos, si tras el partido el perdedor no llega al importe, paga solo lo que le quede (nunca baja de 0 €) y el ganador cobra exactamente eso. El importe que ves es el que se movió. Los retos de antes no cambian.", m(124)],
+        ["El duelo de millonarios nuevo también necesita 5 valoraciones para cada jugador.", m(124)],
+        ["Ya no aparece como rival disponible quien ha recibido tus dos solicitudes en ese partido.", m(124)],
+      ]),
+      ...h("25 dic · Humómetro", [
+        ["Con algún voto ya emitido no se puede pronosticar ni retar, aunque cambie la hora del partido.", m(124)],
+        ["Sin ninguna nota real, la precisión y el medidor salen vacíos en vez de a 0, y la nota real se ve con dos decimales.", m(124)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.23",
+    date: "2026-12-25",
+    title: "Humómetro v2",
+    summary: "Acertar tu nota ya mueve tu valor de mercado, y eliges qué más pronosticas.",
+    items: [
+      ...h("25 dic · Humómetro", [
+        ["La precisión de tu nota mueve tu valor de mercado ficticio entre −2 € y +2 €: da igual fallar por arriba que por abajo. Tienes la tabla completa en el formulario.", m(123)],
+        ["Además de la nota eliges 2 categorías de 14 según tu posición (goles, asistencias, portería a cero, tarjetas, chapas, MVP, ÑVP, Dandy…). No cambian el importe.", m(123)],
+        ["Los pronósticos que ya tenías guardados siguen con las reglas de antes y no mueven dinero; si editas uno abierto, pasa a las nuevas.", m(123)],
+        ["Tu perfil estrena el medidor de humo de 0 a 100, las categorías acertadas y el balance de la temporada.", m(123)],
+      ]),
+    ],
+  },
 
+  {
+    version: "1.0.22",
+    date: "2026-12-25",
+    title: "Retos v2",
+    summary: "16 modalidades nuevas de reto y duelos de 20 €.",
+    items: [
+      ...h("25 dic · Retos", [
+        ["16 modalidades nuevas: Callando bocas y Ave Fénix (gana quien más mejora respecto a sí mismo), duelos de chapas concretas y duelos solo para porteros, defensas, medios o delanteros.", m(122)],
+        ["Nuevo importe de 20 €: «Todo o nada».", m(122)],
+        ["El duelo de leñadores puntúa las tarjetas: amarilla 1, doble amarilla 3 y roja directa 4. Los retos ya enviados se resuelven con las reglas de antes.", m(122)],
+        ["Los retos nuevos que dependen de votos necesitan al menos 5 valoraciones para cada jugador en el partido; si no llegan, se anulan. Los que ya estaban enviados siguen con 3.", m(122)],
+        ["El duelo de protagonistas ya no admite retos nuevos; los que había siguen en el historial.", m(122)],
+        ["El trofeo Coleccionista de retos pide ganar en 10 modalidades distintas, las que sean.", m(122)],
+      ]),
+    ],
+  },
   {
     version: "1.0.21",
     date: "2026-12-25",

@@ -17,3 +17,17 @@ export async function commitGoal(option: number): Promise<ActionState> {
     return { error: safeMessage(e instanceof Error ? e.message : String(e)) };
   }
 }
+
+// Firma v2 (0128): irreversible y sustituye las v1; la BD valida plazo, doble firma y familias distintas.
+export async function signGoals(options: string[]): Promise<ActionState> {
+  try {
+    if (!Array.isArray(options) || options.length !== 5 || !options.every((o) => typeof o === "string")) throw new Error("Elige cinco objetivos.");
+    const { supabase } = await requireMember();
+    const { error } = await supabase.rpc("goal_sign", { p_options: options });
+    if (error) throw new Error(rpcErrorMessage(error.message));
+    revalidatePath("/perfil/objetivos");
+    return { ok: "Objetivos firmados." };
+  } catch (e) {
+    return { error: safeMessage(e instanceof Error ? e.message : String(e)) };
+  }
+}

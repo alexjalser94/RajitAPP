@@ -1,6 +1,6 @@
-// Contrato ficticio del jugador (0105). Sin efectos reales; sin imports para que lo cargue node --test.
+// Contrato ficticio del jugador (0105, v2 en 0127). Sin efectos reales; sin imports para que lo cargue node --test.
 export type Role = "patrimonio" | "franquicia" | "titular" | "pieza" | "rotacion" | "fondo" | "parche" | "transferible" | "cedido" | "revision" | "rescision";
-export type Status = "observacion" | "vigente" | "intocable" | "vigilancia" | "revision" | "transferible" | "rehabilitado";
+export type Status = "observacion" | "vigente" | "intocable" | "vigilancia" | "revision" | "transferible" | "rehabilitado" | "intransferible" | "plena_confianza" | "ultima_oportunidad" | "rescision_recomendada";
 export type EventType = "emitido" | "rol" | "estado" | "rehabilitado" | "mejora" | "renovado_objetivos" | "balon_oro" | "balon_plomo" | "vitalicio" | "archivado";
 export type ContractEvent = { type: EventType; jornada: number | null; played_on: string | null; old_role: Role | null; new_role: Role | null; old_status: Status | null; new_status: Status | null; ref: string | null };
 export type Contract = {
@@ -16,13 +16,14 @@ export type Contract = {
 };
 
 export const ROLE: Record<Role, string> = {
-  patrimonio: "Patrimonio del club", franquicia: "Jugador franquicia", titular: "Titular indiscutible", pieza: "Pieza importante",
-  rotacion: "Jugador de rotación", fondo: "Fondo de armario", parche: "Parche de emergencia", transferible: "Transferible",
-  cedido: "Cedido a la grada", revision: "En revisión", rescision: "Rescisión simbólica",
+  patrimonio: "Patrimonio de la humanidad", franquicia: "Jugador franquicia", titular: "Titular indiscutible", pieza: "Pieza importante",
+  rotacion: "Jugador de rotación", fondo: "Fondo de armario", parche: "Parche de emergencia", transferible: "Proyecto en revisión",
+  cedido: "Cedido al municipal", revision: "Expediente deportivo crítico", rescision: "Milagro pendiente",
 };
 export const STATUS: Record<Status, string> = {
-  observacion: "En observación", vigente: "Contrato vigente", intocable: "Intocable", vigilancia: "En vigilancia",
-  revision: "En revisión", transferible: "Transferible", rehabilitado: "Rehabilitado",
+  observacion: "En evaluación inicial", vigente: "Contrato vigente", intransferible: "Intransferible", intocable: "Intocable",
+  plena_confianza: "Plena confianza", vigilancia: "En observación", revision: "Expediente abierto", ultima_oportunidad: "Última oportunidad",
+  transferible: "Transferible", rescision_recomendada: "Rescisión recomendada", rehabilitado: "Rehabilitado",
 };
 export const EVENT: Record<EventType, string> = {
   emitido: "Contrato emitido", rol: "Cambio de rol", estado: "Cambio de estado", rehabilitado: "Rehabilitación", mejora: "Mejora de contrato",
@@ -44,7 +45,11 @@ const REPORT: Partial<Record<Status, string[]>> & { _role: Partial<Record<Role, 
     cedido: "La grada lo acoge con los brazos abiertos.",
     rescision: "La oficina deportiva redacta el finiquito con pulso firme.",
   },
+  intransferible: ["Nota del club: ni se escuchan ofertas ni se coge el teléfono."],
   intocable: ["Nota del club: ni con una oferta imposible."],
+  plena_confianza: ["Nota del club: la directiva duerme tranquila."],
+  ultima_oportunidad: ["Nota del club: queda una bala en la recámara."],
+  rescision_recomendada: ["Nota del club: el informe recomienda rescindir, en broma y sin efectos."],
   vigilancia: ["Nota del club: la directiva sigue sus pasos con atención."],
   revision: ["Nota del club: el contrato pasa por la mesa de la oficina deportiva."],
   transferible: ["Nota del club: el despacho abre la puerta, por si acaso."],
@@ -55,4 +60,33 @@ const REPORT: Partial<Record<Status, string[]>> & { _role: Partial<Record<Role, 
 /** Nota humorística del club; solo del estado y el rol, sin referencias a salud ni a personas. */
 export function report(status: Status, role: Role | null): string {
   return (role && REPORT._role[role]) || REPORT[status]?.[0] || "";
+}
+
+// Renovación anual ficticia (0129). El catálogo de tipos se repite en el CHECK de contract_offers.
+export const OFFER = {
+  blindado: "Contrato blindado", estrella: "Contrato de estrella", confianza: "Contrato de confianza", estandar: "Contrato estándar",
+  observacion: "Contrato en observación", prueba: "Contrato de prueba", ultima_oportunidad: "Contrato de última oportunidad",
+  supervivencia: "Contrato de supervivencia", practicas: "Contrato en prácticas",
+} as const;
+export type OfferType = keyof typeof OFFER;
+export type ContractOffer = { season: string; next: string | null; signed: OfferType | null; active: boolean } & (
+  | { own: false }
+  | {
+      own: true; id: string; type: OfferType; r: number | null; status: "pending" | "accepted" | "rejected" | "expired"; expires_at: string;
+      components: { s: number | null; o: number | null; f: number | null; a: number | null; o_done: number | null; o_valid: number | null; reduced: boolean; awards: string[] };
+    }
+);
+const AWARD: Record<string, string> = { balon_oro: "Balón de Oro", balon_plata: "Balón de Plata", balon_bronce: "Balón de Bronce", revelacion: "Futbolista Revelación", balon_plomo: "Balón de Plomo" };
+
+/** Líneas del informe privado: indica también lo no evaluable. */
+export function offerReasons(o: Extract<ContractOffer, { own: true }>): string[] {
+  const c = o.components;
+  const n = (v: number | null) => (v == null ? "no evaluable" : String(Math.round(Number(v))));
+  return [
+    `Puntuación anual R: ${n(o.r)}`,
+    `Rendimiento: ${n(c.s)} · Forma: ${n(c.f)} · Asistencia: ${n(c.a)}`,
+    `Objetivos: ${c.o_valid ? `${c.o_done} de ${c.o_valid} cumplidos` : "no evaluables"}`,
+    ...(c.reduced ? ["Muestra reducida: sin partidos suficientes para un tipo extremo."] : []),
+    ...(c.awards.length ? [`Premios: ${c.awards.map((k) => AWARD[k] ?? k).join(", ")}`] : []),
+  ];
 }

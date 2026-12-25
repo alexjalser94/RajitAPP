@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(76);
+select plan(142);
 
 -- 0090: retos entre jugadores. p1..p5 convocados (player), p6 DT, p8 espectador, p9 sin inscripción.
 insert into auth.users (id, email)
@@ -32,7 +32,7 @@ select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-0000000
 select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000009', 'paquetes', 5)$$,
   'Ese jugador no está convocado para jugar este partido.', 'sin inscripción no elegible');
 select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000002', 'paquetes', 2)$$,
-  'El importe debe ser 1, 3, 5 o 10 €.', 'importe no válido');
+  'El importe debe ser 1, 3, 5, 10 o 20 €.', 'importe no válido');
 select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000002', 'fantasy', 5)$$,
   'Modalidad de reto no válida.', 'modalidad no válida');
 select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000002', 'paquetes', 5)$$,
@@ -104,11 +104,11 @@ select ok(not has_function_privilege('authenticated', 'public.challenge_results(
           and not has_function_privilege('authenticated', 'public.challenge_open(uuid)', 'execute')
           and not has_function_privilege('authenticated', 'public.challenge_player_rows()', 'execute')
           and not has_function_privilege('authenticated', 'public.market_extras(int)', 'execute'), 'internas sin grant');
-select ok(not has_function_privilege('anon', 'public.challenge_send(uuid, uuid, text, numeric)', 'execute')
+select ok(not has_function_privilege('anon', 'public.challenge_send(uuid, uuid, text, numeric, uuid)', 'execute')
           and not has_function_privilege('anon', 'public.challenge_respond(uuid, boolean)', 'execute')
           and not has_function_privilege('anon', 'public.match_challenges(uuid)', 'execute')
           and not has_function_privilege('anon', 'public.challenge_ranking()', 'execute')
-          and has_function_privilege('authenticated', 'public.challenge_send(uuid, uuid, text, numeric)', 'execute'), 'anon sin ejecución');
+          and has_function_privilege('authenticated', 'public.challenge_send(uuid, uuid, text, numeric, uuid)', 'execute'), 'anon sin ejecución');
 
 -- Tras el inicio: nada nuevo y el pendiente se ve caducado.
 reset role;
@@ -317,6 +317,8 @@ select set_config('t.cid', (select id::text from public.challenges where match_i
                              and sender_id = 'b9000000-0000-0000-0000-000000000010' and status = 'pending'), true);
 set local role authenticated;
 select lives_ok($$select public.challenge_withdraw(current_setting('t.cid')::uuid)$$, 'retira la primera');
+select ok(exists (select 1 from jsonb_array_elements(public.match_challenges('c9000000-0000-0000-0000-000000000005')->'rivals') x
+                       where x->>'id' = 'b9000000-0000-0000-0000-000000000011'), 'con una solicitud gastada sigue disponible');
 select lives_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000011', 'killers', 1)$$,
   'segunda solicitud a la misma pareja');
 reset role;
@@ -324,6 +326,9 @@ update public.challenges set status = 'withdrawn' where match_id = 'c9000000-000
 set local role authenticated;
 select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000005', 'b9000000-0000-0000-0000-000000000011', 'killers', 1)$$,
   'Ya has enviado dos solicitudes a ese jugador en este partido.', 'máximo dos solicitudes por pareja y partido');
+select ok((public.match_challenges('c9000000-0000-0000-0000-000000000005')->>'can_challenge')::boolean
+          and not exists (select 1 from jsonb_array_elements(public.match_challenges('c9000000-0000-0000-0000-000000000005')->'rivals') x
+                       where x->>'id' = 'b9000000-0000-0000-0000-000000000011'), 'con dos solicitudes ya no se ofrece como rival');
 
 -- Simetría: p12 vale 10 € (30 partidos sin venir). Un reto de 10 € aceptado sin resolver bloquea otro en otro partido.
 reset role;
@@ -364,6 +369,301 @@ reset role;
 -- 0088: la convocatoria de un cancelado no cambia (confirm_attendance, admin_add_signup, apply_whatsapp_roster, review_signup).
 select throws_ok($$update public.match_signups set status = 'rejected' where match_id = 'c9000000-0000-0000-0000-000000000005'$$,
   'El partido está cancelado: no admite cambios en la convocatoria.', 'convocatoria de un cancelado congelada');
+
+-- ===== 0122: retos v2 =====
+-- q1, q2, q5, q6 medios; q3 defensa; q4 medio con lateral antiguo de secundaria.
+-- Temporada actual desde hace 20 días; H0 es de la anterior y no entra en la media.
+delete from public.seasons;
+insert into public.seasons (id, label, starts_on, ends_on) overriding system value values
+  (981, '2001/02', current_date - 400, current_date - 21), (982, '2002/03', current_date - 20, current_date + 200);
+create function pg_temp.q(n int) returns uuid language sql immutable as $$ select ('b9220000-0000-0000-0000-00000000000' || n)::uuid $$;
+create function pg_temp.h(n int) returns uuid language sql immutable as $$ select ('c9220000-0000-0000-0000-00000000000' || n)::uuid $$;
+create function pg_temp.d(n int) returns uuid language sql immutable as $$ select ('d9220000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
+create function pg_temp.soy(n int) returns text language sql as
+$$ select set_config('request.jwt.claims', '{"sub":"a9220000-0000-0000-0000-00000000000' || n || '","role":"authenticated"}', true) $$;
+insert into auth.users (id, email)
+select ('a9220000-0000-0000-0000-00000000000' || n)::uuid, 'rv' || n || '@rajitapp.vercel.app' from generate_series(1, 6) n;
+insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed, created_at)
+select pg_temp.q(n), ('a9220000-0000-0000-0000-00000000000' || n)::uuid, 'rv' || n, '@rv' || n,
+       (case n when 3 then '{DFC}' when 4 then '{MC,LD}' else '{MC}' end)::public.player_position[], 'x/a.png', true, now() - interval '30 days'
+  from generate_series(1, 6) n;
+-- H0..H6 jugados; 7 = próximo (retos por RPC); 8 = de la temporada anterior, con el plazo de informes vencido.
+insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
+select pg_temp.h(n), case n when 0 then current_date - 25 when 8 then current_date - 26 else current_date - 16 + n end, '20:00', 'V2 ' || n,
+       true, true, 0, 0, now() - interval '4 days'
+  from unnest(array[0, 1, 2, 3, 4, 5, 6, 8]) n;
+insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
+values (pg_temp.h(7), current_date + 6, '20:00', 'V2 7', true, false, 0, 0, now() + interval '9 days');
+insert into public.match_signups (match_id, player_id, status, signup_role)
+select pg_temp.h(7), pg_temp.q(n), 'approved', 'player' from generate_series(1, 6) n;
+create temp table notas (m int, p int, s numeric);
+insert into notas values
+  (0, 1, 10), (0, 2, 10), (4, 1, 6), (5, 1, 7), (6, 1, 8), (4, 2, 4), (5, 2, 4), (6, 2, 5), (5, 5, 6), (6, 5, 7),
+  (1, 6, 1), (2, 6, 5), (3, 6, 5), (4, 6, 5), (5, 6, 5), (6, 6, 5), (8, 1, 7), (8, 2, 7), (8, 3, 7), (8, 5, 7);
+insert into public.attendance (match_id, player_id, role) select pg_temp.h(m), pg_temp.q(p), 'played' from notas;
+insert into public.ballots (match_id, voter_id) select pg_temp.h(m), pg_temp.q(p) from unnest(array[0, 1, 2, 3, 4, 5, 6, 8]) m, generate_series(1, 3) p;
+insert into public.ratings (match_id, target_id, kind, score, badges)
+select pg_temp.h(m), pg_temp.q(p), 'player', s,
+       case when m = 8 and p = 1 and i <= 2 then '{mago}'::text[] when m = 8 and p = 2 and i = 1 then '{mago,escopeta}' else '{}' end
+  from notas, generate_series(1, case when m = 8 then 5 else 3 end) i;
+
+-- Catálogo.
+select is((select array_agg(k[1] order by k[1]) from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') k
+            where c.conname = 'challenges_modality_check'),
+          (select array_agg(mo.key order by mo.key) from public.challenge_modalities() mo), 'CHECK y challenge_modalities() coinciden');
+select is((select count(*)::int from public.challenge_modalities()), 26, '26 modalidades (25 abiertas + protagonistas)');
+select ok(not exists (select 1 from public.challenge_modalities() mo where mo.badge is not null
+                       and not exists (select 1 from public.badges b where b.key = mo.badge
+                                         and b.kind::text = case when mo.low_wins then 'negative' else 'positive' end)), 'chapas reales y con su signo');
+select ok((select bool_and(p.prosecdef and p.proconfig @> array['search_path=""']
+                           and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'))
+             from pg_proc p where p.pronamespace = 'public'::regnamespace
+              and p.proname in ('challenge_modalities', 'challenge_has_pos', 'challenge_bases', 'challenge_check_modality')), 'internas v2 sin grant');
+select results_eq($$select player_id, modality, base from public.challenge_bases(pg_temp.h(7)) where player_id in (pg_temp.q(1), pg_temp.q(2), pg_temp.q(5), pg_temp.q(6)) order by 2, 1$$,
+  $$values (pg_temp.q(1), 'ave_fenix', 8::numeric), (pg_temp.q(2), 'ave_fenix', 5::numeric), (pg_temp.q(5), 'ave_fenix', 7::numeric), (pg_temp.q(6), 'ave_fenix', 5::numeric),
+           (pg_temp.q(1), 'callando', 7::numeric), (pg_temp.q(2), 'callando', 4.33::numeric), (pg_temp.q(6), 'callando', 5::numeric)$$,
+  'bases: temporada actual, 5 últimos, mínimo 3');
+
+-- Enviar.
+set local role authenticated;
+select pg_temp.soy(1);
+select ok((select x->'modalities' ? 'callando' and x->'modalities' ? 'pulpo' and not x->'modalities' ? 'muro' and not x->'modalities' ? 'protagonistas'
+             from jsonb_array_elements(public.match_challenges(pg_temp.h(7))->'rivals') x where x->>'id' = pg_temp.q(2)::text), 'modalidades con q2: medio e histórico');
+select ok((select x->'modalities' ? 'ave_fenix' and not x->'modalities' ? 'callando'
+             from jsonb_array_elements(public.match_challenges(pg_temp.h(7))->'rivals') x where x->>'id' = pg_temp.q(5)::text), 'modalidades con q5: sin callando');
+select throws_ok($$select public.challenge_send(pg_temp.h(7), pg_temp.q(2), 'protagonistas', 5)$$, 'Modalidad de reto no válida.', 'protagonistas cerrado');
+select throws_ok($$select public.challenge_send(pg_temp.h(7), pg_temp.q(2), 'muro', 5)$$,
+  'Los dos necesitáis tener registrada la posición de esa modalidad.', 'dos medios no juegan a murallas');
+select throws_ok($$select public.challenge_send(pg_temp.h(7), pg_temp.q(5), 'callando', 5)$$,
+  'Alguno de los dos no tiene suficientes partidos con nota para esa modalidad.', 'callando exige 3 partidos');
+select lives_ok($$select public.challenge_send(pg_temp.h(7), pg_temp.q(2), 'callando', 20)$$, 'callando por 20 €');
+select pg_temp.soy(3);
+select lives_ok($$select public.challenge_send(pg_temp.h(7), pg_temp.q(4), 'muro', 1)$$, 'defensa contra medio con LD de secundaria');
+reset role;
+select results_eq($$select modality, stake, rules_version::int, base_a from public.challenges where match_id = pg_temp.h(7) order by 1$$,
+  $$values ('callando', 20::numeric, 2, null::numeric), ('muro', 1::numeric, 2, null::numeric)$$, 'nacen con reglas v2 y sin base');
+-- q4 deja de ser defensa: no puede aceptar.
+update public.players set positions = '{MC}' where id = pg_temp.q(4);
+select set_config('t.muro', (select id::text from public.challenges where match_id = pg_temp.h(7) and modality = 'muro'), true),
+       set_config('t.call', (select id::text from public.challenges where match_id = pg_temp.h(7) and modality = 'callando'), true);
+set local role authenticated;
+select pg_temp.soy(4);
+select throws_ok($$select public.challenge_respond(current_setting('t.muro')::uuid, true)$$,
+  'Los dos necesitáis tener registrada la posición de esa modalidad.', 'la posición se revalida al aceptar');
+select pg_temp.soy(2);
+select lives_ok($$select public.challenge_respond(current_setting('t.call')::uuid, true)$$, 'q2 acepta callando');
+reset role;
+select results_eq($$select base_a, base_b from public.challenges where id = current_setting('t.call')::uuid$$,
+  $$values (7.00::numeric, 4.33::numeric)$$, 'bases congeladas al aceptar');
+-- Cambia el histórico y se juega: q1 8 (+1), q2 6 (+1,67).
+update public.ratings set score = 1 where match_id = pg_temp.h(6);
+update public.matches set played_on = current_date - 3, finished = true, voting_closes_at = now() - interval '1 day' where id = pg_temp.h(7);
+insert into public.attendance (match_id, player_id, role) select pg_temp.h(7), pg_temp.q(n), 'played' from generate_series(1, 2) n
+on conflict (match_id, player_id) do update set role = 'played';
+insert into public.ballots (match_id, voter_id) select pg_temp.h(7), pg_temp.q(n) from generate_series(3, 5) n;
+insert into public.ratings (match_id, target_id, kind, score)
+select pg_temp.h(7), pg_temp.q(p), 'player', case p when 1 then 8 else 6 end from generate_series(1, 2) p, generate_series(1, 5);
+select results_eq($$select state, winner_id, metric_a, metric_b from public.challenge_results(pg_temp.h(7))$$,
+  $$values ('win', pg_temp.q(2), 1.00::numeric, 1.67::numeric)$$, 'callando: gana la mejora sobre la base congelada, no la nota');
+select results_eq($$select player_id, delta from public.market_extras(null) where match_id = pg_temp.h(7) order by delta$$,
+  $$values (pg_temp.q(1), -20::numeric), (pg_temp.q(2), 20::numeric)$$, 'mueve 20 €');
+
+-- Con estadísticas de tablas vacías (autoanalyze entre tests) badge_rows tarda 25 s; con las reales, 5 ms.
+analyze public.ratings, public.matches, public.attendance, public.ballots, public.players;
+-- Resultados v1 y v2 sobre los mismos datos. q1 doble amarilla; q2 roja directa; q3 doble amarilla con roja; q5 doble amarilla.
+insert into public.match_reports (match_id, player_id, yellow_cards, red_card)
+values (pg_temp.h(8), pg_temp.q(1), 2, false), (pg_temp.h(8), pg_temp.q(2), 0, true),
+       (pg_temp.h(8), pg_temp.q(3), 2, true), (pg_temp.h(8), pg_temp.q(5), 2, false);
+insert into public.challenges (id, match_id, sender_id, receiver_id, modality, stake, status) values
+  (pg_temp.d(1), pg_temp.h(8), pg_temp.q(1), pg_temp.q(2), 'lenadores', 1, 'accepted');
+insert into public.challenges (id, match_id, sender_id, receiver_id, modality, stake, status, rules_version, base_a, base_b) values
+  (pg_temp.d(2), pg_temp.h(8), pg_temp.q(1), pg_temp.q(2), 'lenadores', 1, 'accepted', 2, null, null),
+  (pg_temp.d(3), pg_temp.h(8), pg_temp.q(3), pg_temp.q(5), 'lenadores', 1, 'accepted', 2, null, null),
+  (pg_temp.d(4), pg_temp.h(8), pg_temp.q(2), pg_temp.q(1), 'mago', 1, 'accepted', 2, null, null),
+  (pg_temp.d(5), pg_temp.h(8), pg_temp.q(1), pg_temp.q(2), 'escopeta', 1, 'accepted', 2, null, null),
+  (pg_temp.d(6), pg_temp.h(8), pg_temp.q(1), pg_temp.q(2), 'pulpo', 1, 'accepted', 2, null, null),
+  (pg_temp.d(7), pg_temp.h(8), pg_temp.q(1), pg_temp.q(2), 'ave_fenix', 1, 'accepted', 2, 8, 5),
+  (pg_temp.d(8), pg_temp.h(8), pg_temp.q(1), pg_temp.q(2), 'ave_fenix', 1, 'accepted', 2, 6, 6),
+  (pg_temp.d(9), pg_temp.h(8), pg_temp.q(1), pg_temp.q(2), 'ave_fenix', 1, 'accepted', 2, null, 6);
+select results_eq($$select state, winner_id, metric_a, metric_b from public.challenge_results(pg_temp.h(8)) order by challenge_id$$,
+  $$values ('win', pg_temp.q(2), 2::numeric, 1::numeric), ('win', pg_temp.q(1), 3::numeric, 4::numeric), ('draw', null::uuid, 3::numeric, 3::numeric),
+           ('win', pg_temp.q(1), 1::numeric, 2::numeric), ('win', pg_temp.q(1), 0::numeric, 1::numeric), ('draw', null::uuid, 0::numeric, 0::numeric),
+           ('win', pg_temp.q(2), -1::numeric, 2::numeric), ('draw', null::uuid, 1::numeric, 1::numeric), ('void', null::uuid, null::numeric, null::numeric)$$,
+  'leñadores v1/v2, chapas (sin chapa = 0), empates y ave fénix sin base');
+
+-- Mínimo de 5 valoraciones por retador: solo v2 y solo lo que depende de votos. q2 pasa de 5 a 4 y luego a 3.
+delete from public.challenges where match_id = pg_temp.h(8);
+insert into public.challenges (id, match_id, sender_id, receiver_id, modality, stake, status, rules_version, base_a, base_b)
+select pg_temp.d(20 + o::int), pg_temp.h(8), pg_temp.q(1), pg_temp.q(2), k, 1, 'accepted', v, 6, 5
+  from unnest(array['egos', 'egos', 'mago', 'ave_fenix', 'desgraciados', 'lenadores', 'millonarios', 'millonarios'], array[1, 2, 2, 2, 2, 2, 1, 2]) with ordinality u(k, v, o);
+create function pg_temp.estados() returns text[] language sql as
+$$ select array_agg(state order by challenge_id) from public.challenge_results(pg_temp.h(8)) $$;
+select is((select count(*)::int from unnest(pg_temp.estados()) e where e in ('win', 'draw')), 8, '5 valoraciones: todo resuelto');
+create function pg_temp.quita() returns void language sql as
+$$ delete from public.ratings where id = (select r.id from public.ratings r where r.match_id = pg_temp.h(8) and r.target_id = pg_temp.q(2)
+                                             and r.badges = '{}' limit 1) $$;
+select pg_temp.quita();
+select is(pg_temp.estados(), array['win', 'void', 'void', 'void', 'void', 'win', 'win', 'void'], '4 valoraciones: v2 de votos y millonarios void; v1 y leñadores v2 resueltos');
+select is((select count(*)::int from public.market_extras(null) where match_id = pg_temp.h(8)), 6, 'los void no mueven valor');
+select pg_temp.quita();
+select is(pg_temp.estados(), array['win', 'void', 'void', 'void', 'void', 'win', 'win', 'void'], '3 valoraciones: v1 sigue resuelto con k = 3');
+select is(public.challenge_report_locked(pg_temp.h(8), pg_temp.q(5)), true, 'millonarios v1 vivo: bloquea los informes de todos');
+delete from public.challenges where match_id = pg_temp.h(8) and modality = 'millonarios' and rules_version = 1;
+select is(public.challenge_report_locked(pg_temp.h(8), pg_temp.q(5)), false, 'millonarios v2 anulado: no bloquea');
+
+-- ===== 0124: suelo de 0 € en retos v2 =====
+-- Historial: s1, s3 = 20 €; s5 = 10 €; s7 = 9 €; el resto 100 €. Partido A: s1, s5 y s7 pierden 10 € deportivos y s3 (v1) también.
+-- Partido B: s7 pierde con lo que cobró en A. Notas de 5 y 6: 0 € deportivos.
+create function pg_temp.s(n int) returns uuid language sql immutable as $$ select ('b9240000-0000-0000-0000-00000000000' || n)::uuid $$;
+create function pg_temp.k(n int) returns uuid language sql immutable as $$ select ('c9240000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
+insert into auth.users (id, email)
+select ('a9240000-0000-0000-0000-00000000000' || n)::uuid, 'rs' || n || '@rajitapp.vercel.app' from generate_series(1, 8) n;
+insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed)
+select pg_temp.s(n), ('a9240000-0000-0000-0000-00000000000' || n)::uuid, 'rs' || n, '@rs' || n, '{MC}', 'x/a.png', true from generate_series(1, 8) n;
+insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
+select pg_temp.k(n), case n when 11 then current_date - 2 when 12 then current_date - 1 else current_date - 19 end, '00:00', 'Suelo ' || n,
+       true, true, 0, 0, now() - interval '1 minute' from generate_series(1, 12) n;
+insert into public.attendance (match_id, player_id, role)
+select pg_temp.k(i), pg_temp.s(n), 'played'::public.attendance_role from generate_series(1, 11) i, generate_series(1, 8) n
+union all select pg_temp.k(12), pg_temp.s(n), 'played' from unnest(array[2, 7]) n;
+insert into public.match_reports (match_id, player_id, red_card, red_reason)
+select pg_temp.k(i), pg_temp.s(n), true, 'hablar' from (values (1, 8), (3, 8), (5, 9), (7, 9)) v(n, veces), generate_series(1, 11) i where i <= v.veces or i = 11;
+insert into public.match_reports (match_id, player_id, yellow_cards) values (pg_temp.k(10), pg_temp.s(7), 1);
+insert into public.ballots (match_id, voter_id) select pg_temp.k(i), pg_temp.q(n) from generate_series(11, 12) i, generate_series(1, 5) n;
+insert into public.ratings (match_id, target_id, kind, score)
+select pg_temp.k(11), pg_temp.s(n), 'player'::public.rating_kind, case when n in (2, 4, 6, 7) then 6 else 5 end from generate_series(1, 8) n, generate_series(1, 5)
+union all select pg_temp.k(12), pg_temp.s(n), 'player', case n when 2 then 6 else 5 end from unnest(array[2, 7]) n, generate_series(1, 5);
+insert into public.challenges (id, match_id, sender_id, receiver_id, modality, stake, status, rules_version) values
+  (pg_temp.d(41), pg_temp.k(11), pg_temp.s(1), pg_temp.s(2), 'paquetes', 20, 'accepted', 2),
+  (pg_temp.d(42), pg_temp.k(11), pg_temp.s(3), pg_temp.s(4), 'paquetes', 20, 'accepted', 1),
+  (pg_temp.d(43), pg_temp.k(11), pg_temp.s(6), pg_temp.s(5), 'paquetes', 20, 'accepted', 2),
+  (pg_temp.d(44), pg_temp.k(11), pg_temp.s(8), pg_temp.s(7), 'paquetes', 10, 'accepted', 2),
+  (pg_temp.d(45), pg_temp.k(12), pg_temp.s(2), pg_temp.s(7), 'paquetes', 20, 'accepted', 2);
+create function pg_temp.vale(n int, m int) returns numeric language sql as
+$$ select value_after from public.market_ledger(null) where player_id = pg_temp.s(n) and match_id = pg_temp.k(m) $$;
+select results_eq($$select pg_temp.vale(n, 10) from unnest(array[1, 3, 5, 7, 2]) with ordinality u(n, o) order by o$$,
+  $$values (20::numeric), (20), (10), (9), (100)$$, 'valores antes del partido');
+select results_eq($$select challenge_id, state, winner_id, stake from public.challenge_results(null) where challenge_id in (select pg_temp.d(n) from generate_series(41, 45) n) order by 1$$,
+  $$values (pg_temp.d(41), 'win', pg_temp.s(2), 10::numeric), (pg_temp.d(42), 'win', pg_temp.s(4), 20), (pg_temp.d(43), 'win', pg_temp.s(6), 0),
+           (pg_temp.d(44), 'win', pg_temp.s(7), 10), (pg_temp.d(45), 'win', pg_temp.s(2), 10)$$,
+  'efectivo: 20 - 10 paga 10; v1 la apuesta; sin saldo 0; con saldo todo; y lo cobrado en A paga en B');
+select results_eq($$select pg_temp.vale(n, 11) from generate_series(1, 8) n$$,
+  $$values (0::numeric), (110), (0), (120), (0), (100), (10), (90)$$,
+  'el ganador cobra lo que paga el perdedor, también si el deporte le dejó en 0; v1 igual que antes');
+select results_eq($$select pg_temp.vale(n, 12) from unnest(array[2, 7]) n$$, $$values (120::numeric), (0)$$, 'partido siguiente');
+select is((select sum(delta) from public.market_extras(null) where source = 'challenge' and match_id in (pg_temp.k(11), pg_temp.k(12))), 0::numeric, 'suma cero');
+select results_eq($$select player_id, match_id, delta from public.market_moves(null) order by 1, 2$$,
+  $$select coalesce(s.player_id, x.player_id), coalesce(s.match_id, x.match_id), coalesce(s.delta, 0) + coalesce(x.d, 0)
+      from public.market_moves_sport(null) s
+      full join (select e.player_id, e.match_id, sum(e.delta) d from public.market_extras(null) e group by 1, 2) x using (player_id, match_id) order by 1, 2$$,
+  'market_moves = deportivo + extras en todos los movimientos');
+-- El Humómetro va después: s1 acierta su nota (+2) y no paga más por ello.
+insert into public.match_expectations (match_id, player_id, rating, position, extras, rules_version)
+values (pg_temp.k(11), pg_temp.s(1), 5, 'MED', '{"rojas":0,"nvp":false}', 2);
+select is((select stake from public.challenge_results(pg_temp.k(11)) where challenge_id = pg_temp.d(41)), 10::numeric, 'el Humómetro no aumenta lo que se paga');
+select is(pg_temp.vale(1, 11), 2::numeric, 'y suma después del reto');
+set local role authenticated;
+select pg_temp.soy(1);
+select results_eq($$select (h->>'stake')::numeric, (h->>'delta')::numeric, (j->>'net')::numeric from public.player_challenges(pg_temp.s(1)) j, jsonb_array_elements(j->'history') h$$,
+  $$values (10::numeric, -10::numeric, -10::numeric)$$, 'player_challenges muestra el efectivo');
+select is((select (x->>'stake')::numeric from jsonb_array_elements(public.match_challenges(pg_temp.k(11))->'accepted') x where x->>'id' = pg_temp.d(41)::text),
+  10::numeric, 'match_challenges muestra el efectivo');
+select results_eq($$select player_id, net from public.challenge_ranking() where player_id in (pg_temp.s(1), pg_temp.s(2), pg_temp.s(5)) order by 1$$,
+  $$values (pg_temp.s(1), -10::numeric), (pg_temp.s(2), 20), (pg_temp.s(5), 0)$$, 'challenge_ranking suma el efectivo');
+reset role;
+select ok((select bool_and(p.prosecdef and p.proconfig @> array['search_path=""']
+                           and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'))
+             from pg_proc p where p.pronamespace = 'public'::regnamespace
+              and p.proname in ('challenge_results', 'challenge_results_core', 'market_run', 'market_extras', 'market_extras_other', 'market_ledger',
+                                'market_moves', 'challenge_free_value', 'challenge_report_locked', 'challenge_open')), 'internas de 0124 sin grant');
+-- Inicio movido al futuro con algún recibo: no se reabre.
+select is(public.challenge_open('c9000000-0000-0000-0000-000000000006'), true, 'abierto antes del inicio');
+insert into public.ballots (match_id, voter_id) values ('c9000000-0000-0000-0000-000000000006', pg_temp.q(1));
+select is(public.challenge_open('c9000000-0000-0000-0000-000000000006'), false, 'con un recibo, cerrado aunque el inicio sea futuro');
+set local role authenticated;
+select pg_temp.soy(1);
+select throws_ok($$select public.challenge_send('c9000000-0000-0000-0000-000000000006', pg_temp.q(2), 'paquetes', 1)$$,
+  'Los retos se cierran al empezar el partido.', 'con un recibo no se puede retar');
+reset role;
+
+-- ===== 0125: revancha, comparativa, estadísticas y aviso de cancelada =====
+-- s4 ganó a s3 en A (k11); ahora pierde dos con s2 y dos con s3 (k21, k22). k20 = próximo.
+insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at) values
+  (pg_temp.k(21), current_date - 1, '00:00', 'Exp 21', true, true, 0, 0, now() - interval '1 minute'),
+  (pg_temp.k(22), current_date - 1, '00:00', 'Exp 22', true, true, 0, 0, now() - interval '1 minute'),
+  (pg_temp.k(20), current_date + 7, '20:00', 'Exp 20', true, false, 0, 0, now() + interval '10 days');
+insert into public.attendance (match_id, player_id, role) select pg_temp.k(i), pg_temp.s(n), 'played' from generate_series(21, 22) i, generate_series(2, 4) n;
+insert into public.ballots (match_id, voter_id) select pg_temp.k(i), pg_temp.q(n) from generate_series(21, 22) i, generate_series(1, 5) n;
+insert into public.ratings (match_id, target_id, kind, score)
+select pg_temp.k(i), pg_temp.s(n), 'player', case n when 4 then 4 else 6 end from generate_series(21, 22) i, generate_series(2, 4) n, generate_series(1, 5);
+insert into public.challenges (id, match_id, sender_id, receiver_id, modality, stake, status, rules_version) values
+  (pg_temp.d(51), pg_temp.k(21), pg_temp.s(4), pg_temp.s(2), 'paquetes', 1, 'accepted', 2),
+  (pg_temp.d(52), pg_temp.k(22), pg_temp.s(4), pg_temp.s(2), 'egos', 1, 'accepted', 2),
+  (pg_temp.d(53), pg_temp.k(22), pg_temp.s(4), pg_temp.s(2), 'paquetes', 1, 'accepted', 2),
+  (pg_temp.d(54), pg_temp.k(21), pg_temp.s(4), pg_temp.s(3), 'paquetes', 1, 'accepted', 2),
+  (pg_temp.d(55), pg_temp.k(22), pg_temp.s(4), pg_temp.s(3), 'paquetes', 1, 'accepted', 2);
+insert into public.match_signups (match_id, player_id, status, signup_role)
+select pg_temp.k(20), pg_temp.s(n), 'approved', 'player' from unnest(array[2, 3, 4, 8]) n;
+create function pg_temp.soys(n int) returns text language sql as
+$$ select set_config('request.jwt.claims', '{"sub":"a9240000-0000-0000-0000-00000000000' || n || '","role":"authenticated"}', true) $$;
+
+set local role authenticated;
+select pg_temp.soys(4);
+-- El empate de egos corta la racha según el orden dentro del partido: se comprueba sin ella en s3.
+select results_eq($$select (j->>'gross_win')::numeric, (j->>'gross_loss')::numeric, (j->>'net')::numeric from public.player_challenges(pg_temp.s(4)) j$$,
+  $$values (20::numeric, 4::numeric, 16::numeric)$$, 'brutos y neto');
+select is((select jsonb_agg((x->>'rival_name') || ':' || (x->>'n')) from jsonb_array_elements(public.player_challenges(pg_temp.s(4))->'nemeses') x), '["@rs2:2", "@rs3:2"]'::jsonb,
+  'bestia negra: empatados todos');
+select is(public.player_challenges(pg_temp.s(4))->'victims', '[]'::jsonb, 'una victoria no hace víctima favorita');
+select results_eq($$select (j->>'worst_loss_streak')::int, (j->>'best_win_streak')::int, j->'victims'->0->>'rival_name', j->'nemeses' from public.player_challenges(pg_temp.s(3)) j$$,
+  $$values (1, 2, '@rs4', '[]'::jsonb)$$, 'rachas, víctima favorita y mínimo de 2');
+select results_eq($$select gross_win, gross_loss, net from public.challenge_ranking() where player_id = pg_temp.s(4)$$,
+  $$values (20::numeric, 4::numeric, 16::numeric)$$, 'ranking con brutos');
+
+select results_eq($$select mine, n, media, trend, low_wins from public.challenge_compare(pg_temp.k(20), pg_temp.s(2)) where modality = 'paquetes' order by mine$$,
+  $$values (false, 4, 6.00::numeric, 0, false), (true, 3, 4.67::numeric, -1, false)$$, 'comparativa: media, partidos y tendencia');
+select is((select count(*)::int from public.challenge_compare(pg_temp.k(20), pg_temp.s(2)) where modality in ('killers', 'protagonistas')), 0, 'menos de 3 informes: sin fila');
+select results_eq($$select distinct low_wins from public.challenge_compare(pg_temp.k(20), pg_temp.s(2)) where modality in ('callando', 'ave_fenix')$$,
+  $$values (null::boolean)$$, 'mejora: la media no da ventaja');
+select is((select count(*)::int from public.challenge_compare(pg_temp.k(20), pg_temp.s(8)) where not mine and modality = 'paquetes'), 0, 'rival con un partido: sin histórico');
+
+select is((select jsonb_agg(x->>'id' order by x->>'rival_id') from jsonb_array_elements(public.match_challenges(pg_temp.k(20))->'rematches') x),
+  jsonb_build_array(pg_temp.d(53), pg_temp.d(55)), 'revanchas: el último perdido contra cada rival');
+select throws_ok($$select public.challenge_send(pg_temp.k(20), pg_temp.s(3), 'paquetes', 1, pg_temp.d(53))$$,
+  'La revancha solo la puede pedir quien perdió ese reto, y al mismo rival.', 'revancha a otro rival');
+select throws_ok($$select public.challenge_send(pg_temp.k(20), pg_temp.s(2), 'paquetes', 1, pg_temp.d(52))$$,
+  'La revancha solo la puede pedir quien perdió ese reto, y al mismo rival.', 'un empate no tiene revancha');
+select throws_ok($$select public.challenge_send(pg_temp.k(20), pg_temp.s(2), 'paquetes', 1, pg_temp.d(51))$$,
+  'La revancha solo la puede pedir quien perdió ese reto, y al mismo rival.', 'solo la última derrota contra ese rival');
+select lives_ok($$select public.challenge_send(pg_temp.k(20), pg_temp.s(2), 'egos', 3, pg_temp.d(53))$$, 'revancha con otra modalidad e importe');
+select pg_temp.soys(3);
+select lives_ok($$select public.challenge_send(pg_temp.k(20), pg_temp.s(2), 'paquetes', 1)$$, 's3 también reta a s2');
+select pg_temp.soys(2);
+select throws_ok($$select public.challenge_send(pg_temp.k(20), pg_temp.s(4), 'paquetes', 1, pg_temp.d(53))$$,
+  'La revancha solo la puede pedir quien perdió ese reto, y al mismo rival.', 'el ganador no pide revancha');
+select lives_ok($$select public.challenge_send(pg_temp.k(20), pg_temp.s(8), 'paquetes', 1)$$, 's2 reta a s8');
+select lives_ok($$select public.challenge_respond((select (x->>'id')::uuid from jsonb_array_elements(public.match_challenges(pg_temp.k(20))->'pending') x
+  where (x->>'rematch')::boolean and (x->>'incoming')::boolean), true)$$, 's2 acepta la revancha');
+select is(public.match_challenges(pg_temp.k(20))->'accepted'->0->>'rematch', 'true', 'aceptado marcado como revancha');
+reset role;
+select is((select parent_id from public.challenges where match_id = pg_temp.k(20) and status = 'accepted'), pg_temp.d(53), 'parent_id guardado');
+-- Otra solicitud de revancha del mismo reto en otro partido (enviada antes de aceptar la primera).
+insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
+values (pg_temp.k(23), current_date + 14, '20:00', 'Exp 23', true, false, 0, 0, now() + interval '20 days');
+insert into public.match_signups (match_id, player_id, status, signup_role)
+select pg_temp.k(23), pg_temp.s(n), 'approved', 'player' from unnest(array[2, 4]) n;
+insert into public.challenges (id, match_id, sender_id, receiver_id, modality, stake, status, rules_version, parent_id)
+values (pg_temp.d(56), pg_temp.k(23), pg_temp.s(4), pg_temp.s(2), 'egos', 1, 'pending', 2, pg_temp.d(53));
+select pg_temp.soys(2);
+select throws_ok($$select public.challenge_respond(pg_temp.d(56), true)$$, 'Ese reto ya tiene una revancha aceptada.', 'una sola revancha aceptada por reto');
+reset role;
+select ok(public.notif_derive_cancelled(null) = 2 and public.notif_derive_cancelled(null) = 0, 'dos avisos de cancelada, sin duplicar');
+select results_eq($$select player_id, params, public.notif_valid(kind, match_id, ref_id, player_id) from public.notifications where kind = 'reto_cancelado' and match_id = pg_temp.k(20) order by 1$$,
+  $$values (pg_temp.s(3), '{"rival": "@rs2"}'::jsonb, true), (pg_temp.s(8), '{"rival": "@rs2"}', true)$$, 'avisa solo a quien se queda sin reto');
+select ok(has_function_privilege('authenticated', 'public.challenge_compare(uuid, uuid)', 'execute')
+          and not has_function_privilege('anon', 'public.challenge_compare(uuid, uuid)', 'execute')
+          and not has_function_privilege('anon', 'public.challenge_ranking()', 'execute')
+          and not has_function_privilege('authenticated', 'public.notif_derive_cancelled(uuid)', 'execute'), 'permisos de 0125');
 
 select * from finish();
 rollback;

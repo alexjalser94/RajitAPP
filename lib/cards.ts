@@ -47,24 +47,27 @@ export const EDITIONS: readonly { key: string; label: string; emoji: string; how
   { key: "futuras", label: "Futuras estrellas", emoji: "🌱", how: "Revelación anual" },
   { key: "balon_oro", label: "Balón de Oro", emoji: "🥇", how: "Ganador del Balón de Oro en la gala" },
   { key: "agente_007", label: "Agente 007", emoji: "🕵️", how: "7 misiones completadas" },
+  { key: "headliners", label: "Headliners", emoji: "📰", how: "3 partidos seguidos de 7,5 o más con media de 8" },
+  { key: "record_breaker", label: "Record Breaker", emoji: "📈", how: "Batir un récord de goles, asistencias o nota en un partido" },
   { key: "fantasy", label: "Fantasy del chino", emoji: "🥡", how: "Fantasy", soon: true },
 ];
 // Ediciones FIFA activas en v2 (= card_params().v2.fifa); el resto son las «RajitAPP Originals».
-export const FIFA_EDITIONS = ["mvp", "potm", "tots", "futuras", "winter", "moments", "leyenda"] as const;
+export const FIFA_EDITIONS = ["mvp", "potm", "tots", "futuras", "winter", "moments", "leyenda", "headliners", "record_breaker"] as const;
 export const editionFamily = (k: string): "fifa" | "originals" => ((FIFA_EDITIONS as readonly string[]).includes(k) ? "fifa" : "originals");
 // Sin fuente de datos todavía (fases posteriores): solo se listan, sin fondo.
-export const SOON_EDITIONS = ["TOTY", "Showdown", "Road to the Final", "Ones to Watch", "Birthday", "Rulebreakers", "Shapeshifters", "Heroes", "Flashback", "Headliners", "Record Breaker"];
+export const SOON_EDITIONS = ["TOTY", "Showdown", "Road to the Final", "Ones to Watch", "Birthday", "Rulebreakers", "Shapeshifters", "Heroes", "Flashback"];
 export const editionInfo = (k: string) => EDITIONS.find((e) => e.key === k);
 
 // Fondos WebP 512x768 en public/cartas. Clave de edición -> fichero cuando no coinciden.
 const EDITION_FILES: Record<string, string> = {
   cono_oro: "cono_de_oro", sinverguenza: "sinverguenza_edition", wallapop: "road_to_wallapop", winter: "winter_wildcards",
   moments: "invencible", heroe: "heroe_inesperado", futuras: "futuras_estrellas", balon_oro: "balon_de_oro", fantasy: "fantasy_del_chino",
+  headliners: "ultimate_paquete", record_breaker: "record_historico",
 };
 // Fondos sin edición todavía (fases futuras). No se usan aún.
 export const SPARE_BACKGROUNDS = [
-  "flashback", "record_historico", "fin_de_una_era", "resurreccion", "caida_del_imperio",
-  "crisis_infinita", "montana_rusa", "futbolista_de_cristal", "se_busca", "ultimate_paquete",
+  "flashback", "fin_de_una_era", "resurreccion", "caida_del_imperio",
+  "crisis_infinita", "montana_rusa", "futbolista_de_cristal", "se_busca",
 ].map((f) => `/cartas/especial/${f}.webp`);
 export const rarityBackground = (k: string) => `/cartas/base/${rarityInfo(k).key}.webp`;
 export const editionBackground = (k: string) => `/cartas/especial/${EDITION_FILES[k] ?? k}.webp`;

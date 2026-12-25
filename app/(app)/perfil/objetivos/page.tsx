@@ -1,27 +1,34 @@
 import Link from "next/link";
 import { requireMember, rpcErrorMessage, safeMessage } from "@/lib/session";
 import { ActionForm, ConfirmButton } from "../../../ui";
-import { DIFFICULTY, GRADE_LABEL, STATE_LABEL, commitPenalty, fmtReward, goalName, goalPct, goalTarget, type MyGoals } from "@/lib/goals";
+import { DIFFICULTY, GRADE_LABEL, STATE_LABEL, commitPenalty, fmtReward, goalName, goalPct, goalTarget, type GoalOptions, type MyGoals } from "@/lib/goals";
+import { Builder } from "./builder";
 import { commitGoal } from "./actions";
 
 const fmtDate = (d: string) => new Date(d).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-// OPERACIÓN RAJITAS (0102): 4 objetivos privados + compromiso público opcional. Progreso provisional hasta el cierre.
+// OPERACIÓN RAJITAS: v1 (0102, 4 objetivos + compromiso público) o v2 (0128, 5 elegidos por el jugador). Progreso provisional hasta el cierre.
 export default async function ObjetivosPage() {
   const { supabase } = await requireMember();
-  const { data, error } = await supabase.rpc("my_goals");
+  const [{ data, error }, opts] = await Promise.all([supabase.rpc("my_goals"), supabase.rpc("goal_options")]);
   const g = data as MyGoals | null;
+  if (opts.error) console.error("objetivos: goal_options", opts.error.message);
+  const o = opts.data as GoalOptions | null;
+  const v2 = g?.slots.some((s) => s.rules_version === 2) ?? false;
   return (
     <>
       <header>
         <h1>Objetivos de temporada</h1>
         <p className="text-sm text-muted">
-          OPERACIÓN RAJITAS{g?.season ? ` · ${g.season}` : ""}. Solo tú ves tus objetivos hasta el final de la temporada; el compromiso que firmes es público.
+          OPERACIÓN RAJITAS{g?.season ? ` · ${g.season}` : ""}. Solo tú ves tus objetivos hasta el final de la temporada{v2 ? "." : "; el compromiso que firmes es público."}
         </p>
       </header>
+      {opts.error && <p className="card text-sm text-danger" role="alert">{safeMessage(rpcErrorMessage(opts.error.message))}</p>}
+      {o?.open && o.deadline && <Builder options={o.options} planned={o.planned} deadline={fmtDate(o.deadline)} />}
       {error ? (
         <p className="card text-sm text-danger" role="alert">{safeMessage(rpcErrorMessage(error.message))}</p>
       ) : !g || (!g.slots.length && !g.offer) ? (
+        !o?.open &&
         <p className="card text-sm text-muted">Aún no tienes objetivos: hacen falta al menos 3 partidos por jugar en la temporada.</p>
       ) : (
         <>
@@ -35,17 +42,20 @@ export default async function ObjetivosPage() {
             </section>
           )}
           <section className="card space-y-3" data-testid="objetivos">
-            <p className="text-xs text-muted">{g.played} jugados{g.planned ? ` de ${g.planned} previstos` : ""}</p>
+            <p className="text-xs text-muted">
+              {v2 ? `Objetivos firmados. Solo cuentan los partidos posteriores a la firma${g.planned ? ` (quedaban ${g.planned})` : ""}.` : `${g.played} jugados${g.planned ? ` de ${g.planned} previstos` : ""}`}
+            </p>
             <ul className="space-y-3">
               {g.slots.map((s) => {
                 const pct = goalPct(s);
                 return (
                   <li key={s.slot} className="space-y-1" data-testid="objetivo">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-semibold">{s.slot === 5 ? "🤝 " : ""}{goalName(s.key, s.t)}</span>
-                      <span className="shrink-0 text-xs text-muted">{DIFFICULTY[s.difficulty]?.label} · {fmtReward(s.reward ?? DIFFICULTY[s.difficulty]?.reward ?? 0)}</span>
+                      <span className="font-semibold">{!v2 && s.slot === 5 ? "🤝 " : ""}{goalName(s.key, s.t)}</span>
+                      <span className="shrink-0 text-xs text-muted">{DIFFICULTY[s.difficulty]?.label} · {fmtReward(s.reward ?? s.potential ?? DIFFICULTY[s.difficulty]?.reward ?? 0)}
+                        {!!s.paid && " cobrado"}</span>
                     </div>
-                    <p className="text-sm">{goalTarget(s.key, s.t)}</p>
+                    <p className="text-sm">{goalTarget(s.key, s.t, s.x)}</p>
                     {pct != null && <div className="h-2 rounded bg-line-strong"><div className="h-2 rounded bg-brand" style={{ width: `${pct}%` }} /></div>}
                     <p className="text-xs text-muted">
                       {s.value != null && pct == null && `Ahora: ${s.value.toLocaleString("es-ES", { maximumFractionDigits: 2 })} · `}

@@ -1,5 +1,6 @@
 "use server";
 
+import type { CompareRow } from "@/lib/challenges";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { rpcErrorMessage } from "@/lib/session";
@@ -51,15 +52,25 @@ export async function challengeSend(id: string, _: ActionState, form: FormData):
   const receiver = form.get("receiver");
   const modality = form.get("modality");
   const stake = Number(form.get("stake"));
+  const parent = form.get("parent");
   if (typeof receiver !== "string" || !receiver) return { error: "Elige a quién retar." };
   if (typeof modality !== "string" || !modality) return { error: "Elige una modalidad." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("challenge_send", { p_match: id, p_receiver: receiver, p_modality: modality, p_stake: stake });
+  const { error } = await supabase.rpc("challenge_send", { p_match: id, p_receiver: receiver, p_modality: modality, p_stake: stake,
+    p_parent: typeof parent === "string" && parent ? parent : null });
   if (error) return { error: rpcErrorMessage(error.message) };
   revalidatePath(`/partidos/${id}`);
   revalidatePath("/");
   notifyLater();
   return { ok: "Reto enviado." };
+}
+
+/** Comparativa orientativa con un rival (0125); null = no se pudo cargar. */
+export async function challengeCompare(id: string, rival: string): Promise<CompareRow[] | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("challenge_compare", { p_match: id, p_rival: rival });
+  if (error) console.error("challenge_compare:", error.message);
+  return error ? null : (data as CompareRow[]);
 }
 
 export async function challengeRespond(id: string, challengeId: string, accept: boolean): Promise<ActionState> {
@@ -84,12 +95,16 @@ export async function challengeWithdraw(id: string, challengeId: string): Promis
 
 // Humómetro (0111): el cierre al kickoff y la elegibilidad los decide la RPC (error tal cual, en español).
 export async function saveExpectation(id: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const [r, g, a] = ["rating", "goals", "assists"].map((k) => form.get(k));
-  if ([r, g, a].some((v) => typeof v !== "string" || v.trim() === "")) return { error: "Confirma la nota, los goles y las asistencias." };
-  const mvp = form.get("mvp");
-  if (mvp !== "si" && mvp !== "no") return { error: "Confirma si serás MVP." };
+  const r = form.get("rating");
+  if (typeof r !== "string" || r.trim() === "") return { error: "Confirma la nota." };
+  const extras: Record<string, number | boolean> = {};
+  for (const i of [1, 2]) {
+    const k = form.get(`cat${i}`), v = form.get(`val${i}`);
+    if (typeof k !== "string" || !k || typeof v !== "string" || v.trim() === "") return { error: "Elige dos categorías y su valor." };
+    extras[k] = v === "si" ? true : v === "no" ? false : Number(v);
+  }
   const supabase = await createClient();
-  const { error } = await supabase.rpc("set_my_expectation", { p_match: id, p_rating: Number(r), p_goals: Number(g), p_assists: Number(a), p_mvp: mvp === "si" });
+  const { error } = await supabase.rpc("set_my_expectation", { p_match: id, p_rating: Number(r), p_position: form.get("position"), p_extras: extras });
   if (error) return { error: rpcErrorMessage(error.message) };
   revalidatePath(`/partidos/${id}`);
   return { ok: "Pronóstico guardado." };

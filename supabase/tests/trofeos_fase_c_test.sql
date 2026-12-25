@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(70);
+select plan(71);
 
 -- 0103: trofeos de Fase C, ediciones de carta, exclusión del pago de objetivos y prensa. Los congelados
 -- (season_goals/settlements, season_award_results, month_award_results, legend_unlocks) se siembran a mano.
@@ -43,13 +43,13 @@ select pg_temp.m(i), d, 'R' || i, 900 + i, true, true, 1, 0, now() - interval '1
 insert into public.ballots (match_id, voter_id) select pg_temp.m(i), pg_temp.p(v) from generate_series(1, 7) i, generate_series(1, 3) v;
 
 -- Catálogo y permisos.
-select is((select count(*)::int from public.trophies), 312, 'catálogo de 312 trofeos');
+select is((select count(*)::int from public.trophies), 339, 'catálogo de 339 trofeos');
 select is((select count(*)::int from public.trophies where sort between 199 and 249), 51, '51 trofeos nuevos (199-249)');
 select ok((select bool_and(secret and not revocable and not season) from public.trophies where sort between 199 and 249),
           'nuevos: secretos, no revocables, no de temporada');
 select is((select count(*)::int from public.trophies where sort between 199 and 249 and negative), 15, '15 negativos nuevos');
-select is((select count(*)::int from public.trophies where secret), 168, '168 secretos (54 + 51 + 37 + 26)');
-select is((select count(*)::int from public.trophies where negative), 112, '112 negativos (75 + 15 + 13 + 9)');
+select is((select count(*)::int from public.trophies where secret), 195, '195 secretos (54 + 51 + 37 + 26 + 23 + 4)');
+select is((select count(*)::int from public.trophies where negative), 115, '115 negativos (75 + 15 + 13 + 9 + 3)');
 select ok(not has_function_privilege('authenticated', 'public.trophy_status_v4(uuid)', 'execute'), 'authenticated no ejecuta v4');
 select ok(not has_function_privilege('anon', 'public.trophy_status_v4(uuid)', 'execute'), 'anon no ejecuta v4');
 select ok(not has_function_privilege('authenticated', 'public.phase_c_freeze()', 'execute'), 'phase_c_freeze interna');
@@ -181,6 +181,11 @@ select ok(not pg_temp.t(3, 'primer_paso'), 'temporada sin liquidar: no concede')
 select ok(pg_temp.t(1, 'hombre_palabra') and not pg_temp.t(4, 'hombre_palabra'), 'hombre de palabra (caducado no)');
 select ok(pg_temp.t(2, 'vendedor_humo') and not pg_temp.t(1, 'vendedor_humo'), 'vendedor de humo');
 select ok(pg_temp.t(1, 'matricula_honor') and not pg_temp.t(4, 'matricula_honor'), 'matrícula de honor (4/5 no)');
+set local session_replication_role = replica; -- el objetivo firmado es inmutable
+update public.season_goals set difficulty = 'trivial' where player_id = pg_temp.p(1) and slot = 1;
+select ok(not pg_temp.t(1, 'matricula_honor') and not pg_temp.t(1, 'perfeccionista'), 'un objetivo trivial: ni matrícula ni perfeccionista');
+update public.season_goals set difficulty = 'facil' where player_id = pg_temp.p(1) and slot = 1;
+set local session_replication_role = origin;
 select ok(pg_temp.t(2, 'repite_curso') and not pg_temp.t(1, 'repite_curso'), 'repite curso');
 select ok(pg_temp.t(1, 'obj_legendario') and pg_temp.t(1, 'contra_pronostico') and not pg_temp.t(4, 'contra_pronostico'),
           'legendario y contra todo pronóstico');

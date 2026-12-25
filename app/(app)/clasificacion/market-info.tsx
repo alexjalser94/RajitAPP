@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { BANDS } from "@/lib/humometro";
 
-// Criterios del valor de mercado. Refleja market_moves (0040 + 0051); si cambia el SQL, actualizar aquí.
+// Criterios del valor de mercado. Refleja market_moves (0040 + 0051) y humo_delta (0123); si cambia el SQL, actualizar aquí.
 // [icono, concepto, importe en €]; el signo del importe decide el color.
 type Row = [string, string, string];
 
@@ -66,6 +67,12 @@ const TABS: { id: string; label: string; rows: Row[]; note?: string }[] = [
       ["🟥", "Roja por hablar", "−10"],
       ["🟥", "Roja por patada u otro motivo", "−7"],
     ],
+  },
+  {
+    id: "humometro",
+    label: "Humómetro",
+    note: "Diferencia entre la nota que pronosticaste y la real. Sin pronóstico, 0 €.",
+    rows: BANDS.map(([text, eur]) => [eur > 0 ? "🎯" : eur < 0 ? "💨" : "😐", text, `${eur > 0 ? "+" : eur < 0 ? "−" : ""}${Math.abs(eur).toLocaleString("es-ES")}`]),
   },
 ];
 
