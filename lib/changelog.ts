@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.20";
+export const APP_VERSION = "1.0.21";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -18,6 +18,20 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
 
+  {
+    version: "1.0.21",
+    date: "2026-12-25",
+    title: "Misiones con progreso",
+    summary: "Ves cuánto te falta para subir de rango y qué cartas te quedan por valorar.",
+    items: [
+      ...h("25 dic · Misiones", [
+        ["La pantalla de inicio te avisa cuando te quedan cartas por valorar.", m(121)],
+        ["En Misiones tienes una barra de progreso hacia el siguiente rango y un resumen de las últimas 10.", m(121)],
+        ["Hay rankings nuevos por porcentaje de éxito y por misiones legendarias.", m(121)],
+        ["Las misiones se asignan también a quien no abre la app, con una pasada diaria antes del partido.", m(121)],
+      ]),
+    ],
+  },
   {
     version: "1.0.20",
     date: "2026-12-25",

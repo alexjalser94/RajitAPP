@@ -17,6 +17,15 @@ export async function GET(req: Request) {
   } catch (e) {
     console.error("[prensa] cron", e instanceof Error ? e.message : e);
   }
+  // Misiones de quien no ha abierto la app: antes del barrido para que mision_asignada salga hoy. 10 s > statement_timeout (8 s).
+  try {
+    const t0 = Date.now();
+    const m = await adminClient()?.rpc("mission_cron").abortSignal(AbortSignal.timeout(10_000));
+    if (m?.error) console.error("[misiones] cron", m.error.message);
+    else console.info("[misiones] cron", JSON.stringify({ assigned: m?.data ?? 0, ms: Date.now() - t0 }));
+  } catch (e) {
+    console.error("[misiones] cron", e instanceof Error ? e.message : e);
+  }
   const q = new URL(req.url).searchParams;
   const r = await dispatchNotifications({ dry: q.get("dry") === "1", reminders: q.get("reminders") !== "0" });
   return Response.json(r, { status: "error" in r ? 500 : 200 });

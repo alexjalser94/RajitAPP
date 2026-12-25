@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { requireMember } from "@/lib/session";
 import { lazyResultSync } from "@/lib/lazy-sync";
 import { lazyNotify } from "@/lib/push";
-import { MATCH_COLS, ResultChip, fmtDate, fmtTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
+import { MATCH_COLS, ResultChip, fmtDate, fmtTime, fmtVotingTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import type { MatchChallenges } from "@/lib/challenges";
 import { TEAM_STREAKS, formLevel, teamLevel, trendLabel, type PlayerForm, type TeamForm } from "@/lib/form";
 import { FormBadge } from "@/lib/form-ui";
@@ -21,7 +21,7 @@ import { ProfileTicker, ProfileTickerSkeleton } from "./profile-ticker";
 export default async function Home() {
   const { supabase, player } = await requireMember();
   // Sin filtro published: la RLS limita a miembros a lo publicado; el admin ve todo.
-  const [pending, reports, { data }, { data: pf }, { data: press }, { data: ivs }, { data: cqs }, { data: tf }] = await Promise.all([
+  const [pending, reports, { data }, { data: pf }, { data: press }, { data: ivs }, { data: cqs }, { data: tf }, { data: cc, error: ccError }] = await Promise.all([
     pendingVotes(supabase, player.id),
     pendingReports(supabase, player.id),
     supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
@@ -30,7 +30,12 @@ export default async function Home() {
     supabase.rpc("my_press_interviews"),
     supabase.rpc("my_coach_questions"),
     supabase.rpc("team_form"),
+    supabase.rpc("my_card_campaign"),
   ]);
+  if (ccError) console.error("my_card_campaign:", ccError.message);
+  // Valoración de cartas (0112): solo lo que me falta, nunca cuántos han votado.
+  const campaign = (cc ?? null) as { closes_at: string; targets: { done: boolean }[] } | null;
+  const cardsLeft = campaign?.targets.filter((t) => !t.done).length ?? 0;
   const issue = (press ?? null) as Issue | null;
   const news = (issue?.items ?? []).slice(0, 3);
   const interviews = [...((ivs ?? []) as MyInterview[]), ...((cqs ?? []) as MyCoachQ[])].filter((i) => i.status === "pending");
@@ -78,6 +83,14 @@ export default async function Home() {
           <span className="btn mt-3 w-full">Rellenar informe personal</span>
         </Link>
       ))}
+      {campaign && cardsLeft > 0 && (
+        <Link href="/cartas/valorar" className="card block border-line-strong" data-testid="campana-cartas">
+          <p className="text-sm text-accent">Pendiente de valorar cartas</p>
+          <p className="text-lg font-semibold">{cardsLeft === 1 ? "Te falta 1 compañero" : `Te faltan ${cardsLeft} compañeros`}</p>
+          <p className="text-sm text-muted">Cierra el {fmtVotingTime(campaign.closes_at)}</p>
+          <span className="btn mt-3 w-full">Valorar cartas</span>
+        </Link>
+      )}
       {next && (
         <Link href={`/partidos/${next.id}`} className="card block">
           <p className="text-sm text-muted">Próximo partido{next.jornada ? ` · Jornada ${next.jornada}` : ""}</p>

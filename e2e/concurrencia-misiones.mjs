@@ -93,6 +93,14 @@ const scenarios = {
     if (rows !== '3/3') fail(`b: filas ${rows}`);
     if (a !== a2) fail(`b: misiones distintas ${a} / ${a2}`);
   },
+  // (c) dos pasadas del cron (0121) a la vez que dos jugadores: una fila por jugador.
+  async cronYJugadores() {
+    await q(`delete from public.mission_assignments where match_id = '${MATCH}'`);
+    const cron = 'set local role service_role; select public.mission_cron()';
+    await race([[1, cron], [1, mine], [2, mine], [1, cron]]);
+    const rows = await q(`select count(*) || '/' || count(distinct player_id) from public.mission_assignments where match_id = '${MATCH}'`);
+    if (rows !== '3/3') fail(`c: filas ${rows}`);
+  },
 };
 
 try {

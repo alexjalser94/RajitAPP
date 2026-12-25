@@ -36,7 +36,24 @@ export function xpRank(xp: number) {
   const i = XP_RANKS.findIndex((r) => xp >= r.min);
   const cur = XP_RANKS[i < 0 ? XP_RANKS.length - 1 : i];
   const next = i > 0 ? XP_RANKS[i - 1] : null;
-  return { label: cur.label, next: next ? { label: next.label, missing: next.min - xp } : null };
+  // progress: % del tramo entre el rango actual y el siguiente.
+  return {
+    label: cur.label,
+    next: next ? { label: next.label, missing: next.min - xp, progress: Math.floor((100 * (xp - cur.min)) / (next.min - cur.min)) } : null,
+  };
+}
+
+/** Las 10 últimas misiones válidas; `history` llega de la más reciente a la más antigua (mission_profile). */
+export function lastTen(history: { state: MissionState }[]) {
+  const last = history.filter((h) => h.state === "completed" || h.state === "failed").slice(0, 10);
+  const completed = last.filter((h) => h.state === "completed").length;
+  return { completed, valid: last.length, pct: last.length ? Math.round((100 * completed) / last.length) : 0 };
+}
+
+/** Ordena de mayor a menor; los empates comparten puesto (1, 1, 3). */
+export function rankBy<T>(rows: T[], value: (r: T) => number) {
+  const sorted = [...rows].sort((a, b) => value(b) - value(a));
+  return sorted.map((row) => ({ row, value: value(row), pos: sorted.findIndex((x) => value(x) === value(row)) + 1 }));
 }
 
 export const rewardText = (reward: number, xp: number) => `+${Number(reward).toLocaleString("es-ES")} € · ${xp} XP`;

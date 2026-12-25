@@ -50,7 +50,7 @@ export const VOTING_STATUS_LABEL = {
   closed: "Votación cerrada",
 };
 
-const fmtVotingTime = (date: string) => new Date(date).toLocaleString("es-ES", {
+export const fmtVotingTime = (date: string) => new Date(date).toLocaleString("es-ES", {
   timeZone: "Europe/Madrid",
   dateStyle: "short",
   timeStyle: "short",
