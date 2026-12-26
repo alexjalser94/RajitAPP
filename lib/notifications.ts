@@ -1,7 +1,9 @@
 // Catalogo y plantillas de notificaciones. Puro (sin DOM ni Supabase) para poder probarlo con node --test.
-// El catalogo vive TAMBIEN en SQL (notif_params, 0140): lo vigilan lib/notifications.test.mjs y notificaciones_push_test.sql.
+// El catalogo vive TAMBIEN en SQL (notif_params, 0145): lo vigilan lib/notifications.test.mjs y notificaciones_push_test.sql.
 // Privacidad: el texto de PUSH (pantalla bloqueada) es generico: nunca notas, marcador, ganador de reto,
 // contenido de mision, votos ni resultados. Los params solo se usan para rival, titulo y cuerpo de comunicados.
+
+import { recordLabel } from "./records.ts";
 
 export type NotifCategory = "partidos" | "votaciones" | "retos" | "misiones" | "humometro" | "prensa" | "logros" | "comunicados";
 
@@ -37,6 +39,8 @@ export const KINDS: Record<string, { cat: NotifCategory; push: boolean; urgent?:
   mes_cerrado: { cat: "prensa", push: true, icon: "🏅" },
   prensa_entrevista: { cat: "prensa", push: true, icon: "🎙️" },
   comunicado: { cat: "comunicados", push: true, icon: "📣" },
+  record_batido: { cat: "logros", push: true, icon: "🏆" },
+  record_perdido: { cat: "logros", push: true, icon: "🏆" },
   rajada: { cat: "logros", push: false, icon: "🗣️" },
 };
 
@@ -84,6 +88,17 @@ function texts(n: NotifRow, forPush: boolean): { title: string; body: string; pa
     case "prensa_edicion": return { title: "📰 El Rajitas ya está en los quioscos", body: "Descubre a quién le ha tocado salir en portada.", path: n.ref_id ? `/prensa?n=${n.ref_id}` : "/prensa" };
     case "mes_cerrado": return { title: "🏅 Premios del mes", body: "El mes ya tiene héroes y damnificados.", path: typeof n.params?.month === "string" ? `/mes/${n.params.month}` : "/mes" };
     case "prensa_entrevista": return { title: "🎙️ La prensa te reclama", body: n.params?.dt === true ? "El banquillo tiene cita con la prensa." : "Tienes preguntas pendientes.", path: "/prensa" };
+    // Ni la marca ni el récord en la pantalla bloqueada: solo en la bandeja.
+    case "record_batido":
+    case "record_perdido": {
+      const keys = Array.isArray(n.params?.keys) ? n.params.keys.filter((k): k is string => typeof k === "string") : [];
+      const won = n.kind === "record_batido";
+      return {
+        title: "🏆 Libro de Récords",
+        body: forPush || !keys.length ? "Hay novedades con tus récords." : `${won ? "Ahora son tuyos" : "Te han quitado"}: ${keys.map(recordLabel).join(", ")}.`,
+        path: keys.length === 1 ? `/records/${keys[0]}` : "/records",
+      };
+    }
     case "comunicado": {
       const t = str(n.params?.title, 60) || "Comunicado";
       return { title: `📣 ${t}`, body: str(n.params?.body, forPush ? 120 : 200), path: n.ref_id ? `/notificaciones?id=${n.ref_id}` : "/notificaciones" };

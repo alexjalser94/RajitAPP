@@ -14,6 +14,14 @@ const psql = (sql: string) =>
   execFileSync("docker", ["exec", "-i", "supabase_db_RajitAPP", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-At", "-c", sql], { encoding: "utf8" });
 const pid = (n: string) => `(select id from public.players where username = '${U(n)}')`;
 
+// Las pantallas leen una copia de hasta 3 min (0141): se rehace a mano tras tocar datos.
+const refresh = () =>
+  psql(`begin;
+        select set_config('request.jwt.claims', json_build_object('sub', user_id, 'role', 'authenticated')::text, true) from public.players where username = '${U("a")}';
+        update public.records_cache set at = '-infinity' where id = 1;
+        select public.records_cache_refresh();
+        commit;`);
+
 async function login(page: Page, username: string) {
   await page.context().clearCookies();
   await page.goto("/login");
@@ -27,6 +35,7 @@ async function login(page: Page, username: string) {
 }
 
 function cleanup() {
+  psql("update public.records_cache set j = '[]', at = '-infinity' where id = 1");
   psql(`delete from public.matches where opponent like 'e2e\\_Records%';
         delete from public.players where username like 'e2e\\_k%';
         delete from auth.users where email like 'e2e\\_k%@rajitapp.vercel.app';`);
@@ -70,6 +79,7 @@ test("b) dueño único, copropiedad, racha batida y bloque del perfil", async ({
             ('${M(i)}', ${pid("b")}, 0, ${i === 2 ? 2 : 0});`);
   }
   await login(page, U("a"));
+  refresh();
   await page.goto("/records");
   await expect(page.getByTestId("records-vacio")).toHaveCount(0);
   const goles = page.getByTestId("record-goles_partido");

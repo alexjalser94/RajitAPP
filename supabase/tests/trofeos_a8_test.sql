@@ -97,13 +97,9 @@ language sql stable set search_path = '' as $$
             (5, array[null, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20]::numeric[])) s(x, a),
           lateral unnest(s.a) with ordinality u(v, o)) z
 $$;
-create or replace function public.records_book() returns jsonb language sql stable set search_path = '' as $$
-  select coalesce(nullif(current_setting('test.rb', true), ''), '[]')::jsonb
-$$;
-create function pg_temp.rb(j jsonb) returns void language sql as $$
-  select set_config('test.rb', j::text, true);
-  update public.records_cache set at = '-infinity';
-  select public.records_cache_refresh();
+-- 0141: el libro sale de record_rows; aquí basta con fijar la copia que leen los trofeos.
+create function pg_temp.rb(p_j jsonb) returns void language sql as $$
+  update public.records_cache set j = p_j, at = now() where id = 1
 $$;
 select pg_temp.rb(jsonb_build_array(
   jsonb_build_object('key', 'goles_partido', 'holders', jsonb_build_array(jsonb_build_object('player_id', pg_temp.p(1)))),
@@ -180,11 +176,10 @@ select ok(not pg_temp.t(3, 'hombre_record'), 'récord de equipo no cuenta');
 select ok((select bool_and(not ok) from public.trophy_status_a8(pg_temp.p(6))), 'p6 sin trofeos A8');
 
 -- Caché: no recalcula dentro del TTL.
-select set_config('test.rb', '[]', true);
 select public.records_cache_refresh();
 select ok(pg_temp.t(1, 'hombre_record'), 'caché vigente: no recalcula');
 
--- my_trophies: concede y revoca récords (TTL caducado), retos/forma no se revocan.
+-- my_trophies: concede y revoca récords (según la copia), retos/forma no se revocan.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a1070000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 select is((select count(*)::int from public.my_trophies(2001)), 339, 'my_trophies devuelve 339 filas');

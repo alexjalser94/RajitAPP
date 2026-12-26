@@ -49,7 +49,7 @@ select ok((select bool_and(has_function_privilege('service_role', f, 'execute') 
                                'public.push_test_claim(uuid, text)']) f), 'RPC de despacho solo para service_role');
 select ok((select bool_and(not has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'))
              from unnest(array['public.notif_params()', 'public.notif_expires(text, uuid, timestamp with time zone)',
-                               'public.notif_valid(text, uuid, uuid, uuid)', 'public.notif_derive(uuid)', 'public.notif_derive_global()',
+                               'public.notif_valid(text, uuid, uuid, uuid)', 'public.notif_derive(uuid)', 'public.notif_derive_global()', 'public.notif_derive_records()',
                                'public.notif_enqueue()', 'public.matches_notify_change()']) f), 'internas sin grant');
 select ok((select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'))
              from unnest(array['public.push_subscribe(text, text, text, text)', 'public.push_unsubscribe(text)', 'public.my_push_devices(text)',
@@ -64,7 +64,7 @@ select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.p
                          and p.prosrc ~* '\m(ratings|ballots|award_votes|month_votes)\M|private\.'), 'ninguna función de push lee votos ni private');
 select is((select array_agg(k order by k) from jsonb_object_keys(public.notif_params()->'kinds') k),
   (select array_agg(x order by x) from unnest(array['alineacion', 'asistencia_pendiente', 'cartas_campana', 'comunicado', 'humometro', 'humometro_pendiente', 'mes_cerrado', 'mision_asignada', 'mision_resultado', 'partido_cambio',
-        'partido_cancelado', 'partido_nuevo', 'prensa_edicion', 'prensa_entrevista', 'rajada', 'reto_cancelado', 'reto_recibido', 'reto_respondido', 'reto_resultado', 'resultados',
+        'partido_cancelado', 'partido_nuevo', 'prensa_edicion', 'prensa_entrevista', 'rajada', 'record_batido', 'record_perdido', 'reto_cancelado', 'reto_recibido', 'reto_respondido', 'reto_resultado', 'resultados',
         'votacion_abierta']) x), 'catálogo de kinds (igual que KINDS en lib/notifications.ts)');
 select ok(not exists (select 1 from pg_proc where proname = 'my_push_devices'
                        and proargnames && array['endpoint', 'p256dh', 'auth']), 'my_push_devices no expone endpoint ni claves');

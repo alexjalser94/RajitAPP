@@ -86,7 +86,7 @@ export function PushSettings({ pushOff, quiet }: { pushOff: string[]; quiet: boo
       <section className="card flex flex-col gap-1">
         <h2 className="font-semibold">Qué quieres recibir por push</h2>
         <p className="text-xs text-muted">La bandeja de la campana siempre guarda todo.</p>
-        {CATEGORIES.filter((c) => c.key !== "logros").map((c) => (
+        {CATEGORIES.map((c) => (
           <label key={c.key} className="flex min-h-11 items-center justify-between gap-3">
             <span className="text-sm">{c.label}</span>
             <input type="checkbox" className="size-5" checked={!off.includes(c.key)} onChange={(e) => savePrefs(e.target.checked ? off.filter((k) => k !== c.key) : [...off, c.key], q)} />

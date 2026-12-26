@@ -19,7 +19,8 @@ import { contractNote, type PlayerHumometer } from "@/lib/humometro";
 import type { Contract, ContractOffer } from "@/lib/contract";
 import { CartaCard } from "./carta-card";
 import type { PlayerCard } from "@/lib/cards";
-import { RECORDS, type RecordRow } from "@/lib/records";
+import { RECORDS, recordDef, type PersonalRecord } from "@/lib/records";
+import { fmtValue } from "../../records/format";
 import Link from "next/link";
 import type { FormPoint, PlayerForm } from "@/lib/form";
 import type { PlayerChallenges } from "@/lib/challenges";
@@ -46,7 +47,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
     supabase.rpc("player_challenges", { p_player: id }),
     supabase.rpc("player_form", { p_player: id }),
     supabase.rpc("form_history", { p_player: id }),
-    supabase.rpc("records_book"),
+    supabase.rpc("player_records", { p_player: id }),
     supabase.rpc("player_card", { p_player: id }),
     supabase.rpc("player_contract", { p_player: id }),
     supabase.rpc("player_humometer", { p_player: id }),
@@ -91,14 +92,46 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
       {!p.pending && <CartaCard c={pc as PlayerCard | null} name={p.display_name} position={pos[0] ?? null} self={p.id === me.id} photo={urls[p.avatar_path ?? ""]} />}
       {!!w && <StatsCard w={w} acts={acts} />}
       {(() => {
-        const mine = new Set(((rb ?? []) as RecordRow[]).filter((r) => r.holders.some((h) => h.player_id === p.id)).map((r) => r.key));
+        const own = (rb ?? []) as PersonalRecord[];
+        const mine = new Set(own.filter((r) => r.holds && !r.provisional).map((r) => r.key));
         const defs = RECORDS.filter((r) => mine.has(r.key));
-        return defs.length > 0 && (
-          <section className="card space-y-2" data-testid="records-jugador">
-            <h2 className="font-semibold">Récords que posee</h2>
-            <ul className="space-y-1 text-sm">{defs.map((d) => <li key={d.key}>{d.emoji} {d.label}</li>)}</ul>
-            <Link href="/records" className="inline-flex min-h-11 items-center text-sm text-accent underline">Ver el Libro de Récords</Link>
-          </section>
+        return own.length > 0 && (
+          <>
+            {defs.length > 0 && (
+              <section className="card space-y-2" data-testid="records-jugador">
+                <h2 className="font-semibold">Récords que posee</h2>
+                <ul className="space-y-1 text-sm">{defs.map((d) => <li key={d.key}><Link href={`/records/${d.key}`} className="inline-flex min-h-11 items-center">{d.emoji} {d.label}</Link></li>)}</ul>
+                <Link href="/records" className="inline-flex min-h-11 items-center text-sm text-accent underline">Ver el Libro de Récords</Link>
+              </section>
+            )}
+            <section className="card space-y-2" data-testid="records-personales">
+              <h2 className="font-semibold">Marcas personales</h2>
+              <p className="text-xs text-muted">Superadas esta temporada: {own.filter((r) => r.improved_season).length}</p>
+              {([[false, "Mejores"], [true, "Peores"]] as const).map(([neg, title]) => (
+                <details key={title}>
+                  <summary className="min-h-11 content-center font-semibold">{title} ({own.filter((r) => r.neg === neg).length})</summary>
+                  <ul className="space-y-1 text-sm">
+                    {own.filter((r) => r.neg === neg).map((r) => {
+                      const d = recordDef(r);
+                      return (
+                        <li key={r.key}>
+                          <Link href={`/records/${r.key}`} className="flex min-h-11 items-center gap-2">
+                            <span className="min-w-0 flex-1">{d.emoji} {d.label}
+                              <span className="block text-xs text-muted">
+                                {r.holds ? (r.shared ? "Récord del equipo, compartido" : "Récord del equipo") : `Récord: ${fmtValue(r.key, d.unit, r.absolute, d.section)}`}
+                                {r.provisional ? " · provisional" : ""}
+                              </span>
+                            </span>
+                            <span className="shrink-0 font-mono">{fmtValue(r.key, d.unit, r.value, d.section)}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+              ))}
+            </section>
+          </>
         );
       })()}
       {!p.pending && <QuimicaCard supabase={supabase} playerId={p.id} />}

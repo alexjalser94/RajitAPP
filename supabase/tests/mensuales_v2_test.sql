@@ -54,7 +54,7 @@ select is((select (select count(*) from jsonb_object_keys(j->'status_by_key'))::
              from real3), 40, 'cada categoría tiene ganador o estado');
 select is((select string_agg(k, ',' order by k) from real3, jsonb_each(j->'status_by_key') s(k, v)
             where v->>'status' = 'inactivo'),
-          'fantasy_alto,fantasy_bajo,nostradamus,pitonisa,recordman,turista', 'inactivas');
+          'fantasy_alto,fantasy_bajo,nostradamus,pitonisa,turista', 'inactivas');
 select is((select j->'status_by_key'->'revelacion'->>'status' from real3), 'desierto', 'mes anterior vacío: sin revelación');
 
 -- M = 1, 5 y 31/12

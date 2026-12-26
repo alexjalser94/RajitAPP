@@ -13,6 +13,7 @@ import { recordLabel } from "@/lib/records";
 import { label as humoLabel } from "@/lib/humometro";
 import { MONTH_AWARDS, type MonthAward } from "@/lib/monthly";
 import { TeamCrest } from "../ui";
+import { RecordsPeligro } from "./records/peligro";
 import { MatchWeather } from "./match-weather";
 import { PushCard } from "./push-card";
 import { InstallButton } from "./install-button";
@@ -158,6 +159,10 @@ export default async function Home() {
       ) : (
         !next && <p className="card text-muted">Aún no hay partidos.</p>
       )}
+      <Suspense fallback={null}>
+        <RecordsPeligro />
+      </Suspense>
+
       {month && month.awards.length > 0 && (
         <Link href={`/mes/${month.month.slice(0, 7)}`} className="card block" data-testid="premios-mes">
           <p className="text-sm text-muted">Premios de {new Date(`${month.month}T00:00:00Z`).toLocaleDateString("es-ES", { timeZone: "UTC", month: "long", year: "numeric" })}</p>

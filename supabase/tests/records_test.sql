@@ -41,12 +41,12 @@ insert into public.match_reports (match_id, player_id, goals, assists) values
  ('c9200000-0000-0000-0000-000000000004', 'b9200000-0000-0000-0000-000000000002', 1, 2),
  ('c9200000-0000-0000-0000-000000000005', 'b9200000-0000-0000-0000-000000000002', 1, 0),
  ('c9200000-0000-0000-0000-000000000002', 'b9200000-0000-0000-0000-000000000003', 0, 2);
--- notas (3 valoraciones iguales por objetivo): p1 6,9,8,4,8; p2 7,5,-,8,3; p3 6,2. Chapas: p2 M1 3 positivas, p3 M2 2 negativas
+-- notas (5 valoraciones iguales por objetivo: mínimo de nota_max/min desde 0141): p1 6,9,8,4,8; p2 7,5,-,8,3; p3 6,2. Chapas: p2 M1 3 positivas, p3 M2 2 negativas
 insert into public.ratings (match_id, target_id, kind, score, badges)
 select ('c9200000-0000-0000-0000-00000000000' || x.m)::uuid, ('b9200000-0000-0000-0000-00000000000' || x.p)::uuid, 'player', x.s,
        case when x.m = 1 and x.p = 2 then '{mago,muro,pulmon}'::text[] when x.m = 2 and x.p = 3 then '{escopeta,coladero}'::text[] else '{}'::text[] end
   from (values (1,1,6),(2,1,9),(3,1,8),(4,1,4),(5,1,8),(1,2,7),(2,2,5),(4,2,8),(5,2,3),(1,3,6),(2,3,2)) x(m, p, s),
-       generate_series(1, 3) v;
+       generate_series(1, 5) v;
 insert into public.award_votes (match_id, award, target_id) values
  ('c9200000-0000-0000-0000-000000000001', 'mvp', 'b9200000-0000-0000-0000-000000000002'),
  ('c9200000-0000-0000-0000-000000000002', 'mvp', 'b9200000-0000-0000-0000-000000000001'),
@@ -76,8 +76,8 @@ select is((pg_temp.rec('nota_max')->>'times_broken')::int, 1, 'mejor nota: batid
 select is((pg_temp.rec('nota_min')->>'value')::numeric, 2::numeric, 'peor nota (sentido min)');
 select is((pg_temp.rec('nota_min')->>'dir'), 'min', 'peor nota: dir min');
 select is(pg_temp.owners('nota_min'), '{3}'::text[], 'peor nota de p3');
-select is((pg_temp.rec('chapas_pos')->>'value')::int, 9, 'chapas positivas en un partido');
-select is((pg_temp.rec('chapas_neg')->>'value')::int, 6, 'chapas negativas en un partido');
+select is((pg_temp.rec('chapas_pos')->>'value')::int, 15, 'chapas positivas en un partido');
+select is((pg_temp.rec('chapas_neg')->>'value')::int, 10, 'chapas negativas en un partido');
 -- Acumulados (el cancelado no cuenta: p1 sería 15)
 select is((pg_temp.rec('goles_total')->>'value')::int, 6, 'goles históricos sin el cancelado');
 select is(pg_temp.owners('goles_total'), '{1,2}'::text[], 'goles históricos: copropiedad');
@@ -87,7 +87,7 @@ select is((pg_temp.rec('mvp_total')->>'value')::int, 2, 'MVP históricos');
 select is((pg_temp.rec('nvp_total')->>'value')::int, 1, 'ÑVP históricos');
 select is(pg_temp.rec('dandy_total'), null::jsonb, 'sin Dandy no hay récord (todos a 0)');
 select is(pg_temp.rec('goles_partido')::text !~ 'c9200000-0000-0000-0000-000000000006', true, 'el cancelado no figura');
--- Rachas: la ausencia ni suma ni corta
+-- Rachas: una ausencia ni suma ni corta (dos seguidas sí: records_motor_test)
 select is((pg_temp.rec('racha_goles')->>'value')::int, 4, 'racha marcando: p2 mantiene la racha pese a faltar a M3');
 select is(pg_temp.owners('racha_goles'), '{2}'::text[], 'racha marcando de p2');
 select is(pg_temp.owners('racha_victorias'), '{1}'::text[], 'victorias jugando: la ausencia de p2 no suma (si sumase empataría)');
@@ -103,7 +103,7 @@ select is((pg_temp.rec('derrota_max')->>'value')::int, 3, 'mayor derrota');
 select is((pg_temp.rec('goles_favor')->>'times_broken')::int, 1, 'goles a favor: 3 -> 4');
 select is((pg_temp.rec('goles_contra')->>'value')::int, 3, 'goles en contra');
 -- Forma
-select is((pg_temp.rec('forma_max')->>'value')::numeric, (select max(f) from public.form_series()), 'mejor forma');
+select is((pg_temp.rec('forma_max')->>'value')::numeric, (select round(max(f)) from public.form_series()), 'mejor forma (entera)');
 -- Mercado sin extras: total = deportivo
 select is((pg_temp.rec('mercado_subida')->>'value')::numeric, (pg_temp.rec('mercado_subida_sport')->>'value')::numeric, 'sin extras: subida total = deportiva');
 select is((pg_temp.rec('mercado_max')->>'value')::numeric, (select max(value_after) from public.market_ledger(null)), 'valor máximo histórico');

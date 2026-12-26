@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.40";
+export const APP_VERSION = "1.0.45";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,71 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.45",
+    date: "2026-12-26",
+    title: "Récords en peligro",
+    summary: "El Inicio enseña las marcas a punto de caer y recibes un aviso cuando ganas o pierdes un récord.",
+    items: [
+      ...h("26 dic · Récords en peligro", [
+        ["Récords en peligro en el Inicio: rachas a una de igualar y totales a dos como mucho, avisando si la racha está en pausa.", m(145)],
+        ["Aviso cuando entras en el Libro de Récords o te quitan una marca, agrupado por partido; en la pantalla bloqueada no dice cuál.", m(145)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.44",
+    date: "2026-12-26",
+    title: "Fichas de récords",
+    summary: "Cada récord tiene su ficha, el Libro se puede filtrar y tu perfil enseña tus marcas personales.",
+    items: [
+      ...h("26 dic · Fichas de récords", [
+        ["Ficha de cada récord: marca, dueños, marca anterior, jornadas en propiedad, top 5 e historial, también por temporada.", m(144)],
+        ["Filtros del Libro por ámbito, positivos o negativos y sección.", m(144)],
+        ["Marcas personales en el perfil: las mejores y las peores, comparadas con el récord del equipo.", m(144)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.43",
+    date: "2026-12-26",
+    title: "Récords de temporada, mercado y chapas",
+    summary: "El Libro suma récords de temporada, mercado, retos, misiones, cartas, forma, Humómetro, premios y cada chapa.",
+    items: [
+      ...h("26 dic · Libro de Récords", [
+        ["Récords de temporada (provisionales hasta que acabe), nota media y rachas y balances del mercado.", m(143)],
+        ["Récords de retos, misiones, cartas, portadas, trofeos, forma, Humómetro y premios ya revelados.", m(143)],
+        ["Un récord por cada chapa: se ve en el Libro, pero no da trofeos ni noticias.", m(143)],
+        ["El Rajitas ya no publica noticia cuando alguien mejora su propia marca.", m(143)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.42",
+    date: "2026-12-26",
+    title: "Muchos más récords",
+    summary: "El Libro suma récords de asistencia, portería, disciplina, DT y equipo, y vuelve el Récordman del mes.",
+    items: [
+      ...h("26 dic · Libro de Récords", [
+        ["Nuevas rachas y totales: goles + asistencias, sin marcar, derrotas, chapas, propias y penaltis fallados.", m(142)],
+        ["Apartados nuevos de asistencia, portería, disciplina y DT, y más récords del equipo. De las ausencias nunca se publica el motivo.", m(142)],
+        ["Premio mensual «Récordman»: quien más récords distintos bata en el mes (no cuentan los negativos ni mejorar el propio).", m(142)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.41",
+    date: "2026-12-26",
+    title: "Récords con reglas más justas",
+    summary: "Las rachas se cortan al faltar dos partidos seguidos y el Libro de Récords carga mucho antes.",
+    items: [
+      ...h("26 dic · Libro de Récords", [
+        ["Una ausencia pausa tu racha; dos partidos seguidos sin jugar la rompen, y con la temporada nueva se empieza de cero. Jugar sin informe ni suma ni rompe. La mejor racha de siempre se conserva.", m(141)],
+        ["La mejor y la peor nota en un partido solo son récord con al menos 5 valoraciones.", m(141)],
+        ["El Libro se actualiza como mucho cada 3 minutos y se abre más rápido.", m(141)],
+      ]),
+    ],
+  },
   {
     version: "1.0.40",
     date: "2026-12-25",
