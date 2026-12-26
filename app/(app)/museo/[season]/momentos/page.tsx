@@ -131,10 +131,10 @@ export default async function MomentosPage({ params }: { params: Promise<{ seaso
                 <div key={m.id} className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="min-w-0 flex-1 truncate">{m.author}: {m.body}</span>
                   {m.status !== "approved" && (s.status === "proposals" || s.status === "closed") && (
-                    <ActionForm action={moderateMoment.bind(null, m.id, true, m.body)}><button className="btn-ghost" aria-label={`Aprobar la propuesta de ${m.author}`}>Aprobar</button></ActionForm>
+                    <ActionForm action={moderateMoment.bind(null, m.id, true, m.rev!)}><button className="btn-ghost" aria-label={`Aprobar la propuesta de ${m.author}`}>Aprobar</button></ActionForm>
                   )}
                   {m.status !== "rejected" && (
-                    <ActionForm action={moderateMoment.bind(null, m.id, false, m.body)}>
+                    <ActionForm action={moderateMoment.bind(null, m.id, false, m.rev!)}>
                       <ConfirmButton message={s.status === "voting" || s.status === "counting" ? "Dejará de ser candidata y no podrás volver a aprobarla hasta el cierre. ¿Rechazar?" : "¿Rechazar esta propuesta?"} className="btn-ghost text-danger" aria-label={`Rechazar la propuesta de ${m.author}`}>Rechazar</ConfirmButton>
                     </ActionForm>
                   )}

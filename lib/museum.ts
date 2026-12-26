@@ -231,6 +231,8 @@ export type Moment = {
   match: string | null;
   played_on: string | null;
   players: Person[];
+  /** Revisión de la propuesta (0156): solo la recibe el admin, y aprobar la exige. */
+  rev?: string;
   /** Solo para su autor y el admin. */
   status?: "pending" | "approved" | "rejected";
   winner?: boolean;

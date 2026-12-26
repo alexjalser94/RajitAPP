@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(61);
+select plan(65);
 
 -- 0153 Momentos. Temporada 921 (certificada más abajo) y 922 en curso. p1..p7 jugaron, p8 admin jugó, p9 sin participación.
 delete from public.seasons;
@@ -21,6 +21,8 @@ create function pg_temp.propose(n int, k text, t text) returns void language plp
 begin perform pg_temp.as_user(n); perform public.moment_propose(921, k, t); end $$;
 create function pg_temp.id(n int, k text) returns uuid language sql as $$
   select id from public.museum_moments where season_id = 921 and category = k and author_id = pg_temp.p(n) $$;
+create function pg_temp.rev(n int, k text) returns uuid language sql as $$
+  select rev from public.museum_moments where id = pg_temp.id(n, k) $$;
 create function pg_temp.vote(voter int, author int, k text) returns void language plpgsql as $$
 begin perform pg_temp.as_user(voter); perform public.moment_vote(pg_temp.id(author, k)); end $$;
 create function pg_temp.cat(k text) returns jsonb language sql as $$
@@ -49,7 +51,7 @@ select ok(not has_table_privilege('authenticated', t, 'select, insert, update, d
 select ok(not has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'), f || ' interna')
   from unnest(array['public.museum_moment_params()', 'public.museum_moment_status(int)', 'public.museum_auto_moments(int)']) f;
 select ok(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'), f || ' solo miembros')
-  from unnest(array['public.season_moments(int)', 'public.moment_propose(int, text, text, uuid, uuid[])', 'public.moment_moderate(uuid, boolean, text)',
+  from unnest(array['public.season_moments(int)', 'public.moment_propose(int, text, text, uuid, uuid[])', 'public.moment_moderate(uuid, boolean, uuid)',
                     'public.moment_vote(uuid)', 'public.moment_session(int, text, int)']) f;
 select is((select array_agg(m[1] order by m[1]) from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') m
             where c.conname = 'museum_moments_category_check'),
@@ -78,10 +80,23 @@ select is(jsonb_array_length(pg_temp.cat('milagro')->'moments'->0->'players'), 1
 select is(pg_temp.cat('milagro')->'moments'->0->>'status', 'pending', 'su autor la ve pendiente');
 select pg_temp.as_user(2);
 select is(pg_temp.cat('milagro')->'moments', '[]'::jsonb, 'los demás no ven una pendiente');
-select throws_ok($$select public.moment_moderate(pg_temp.id(1, 'milagro'), true, '<b>Paradón</b>')$$, '42501', null, 'moderar: solo admin');
+select throws_ok($$select public.moment_moderate(pg_temp.id(1, 'milagro'), true, pg_temp.rev(1, 'milagro'))$$, '42501', null, 'moderar: solo admin');
 select pg_temp.as_user(8);
-select throws_ok($$select public.moment_moderate(pg_temp.id(1, 'milagro'), true, 'otro texto')$$, 'La propuesta ha cambiado. Vuelve a leerla.', 'no se aprueba un texto no leído');
-select public.moment_moderate(pg_temp.id(1, 'milagro'), true, '<b>Paradón</b>');
+select throws_ok($$select public.moment_moderate(pg_temp.id(1, 'milagro'), true, gen_random_uuid())$$, 'La propuesta ha cambiado. Vuelve a leerla.', 'revisión desconocida');
+select throws_ok($$select public.moment_moderate(pg_temp.id(1, 'milagro'), true, null)$$, 'La propuesta ha cambiado. Vuelve a leerla.', 'aprobar exige la revisión');
+-- El admin lee; el autor cambia solo el partido o solo los protagonistas.
+create temp table leida as select (pg_temp.cat('milagro')->'moments'->0->>'rev')::uuid rev;
+select pg_temp.as_user(1);
+select ok(not (pg_temp.cat('milagro')->'moments'->0 ? 'rev'), 'la revisión solo la recibe el admin');
+select public.moment_propose(921, 'milagro', '<b>Paradón</b>', pg_temp.g(2), array[pg_temp.p(2)]);
+select pg_temp.as_user(8);
+select throws_ok($$select public.moment_moderate(pg_temp.id(1, 'milagro'), true, (select rev from leida))$$, 'La propuesta ha cambiado. Vuelve a leerla.', 'cambiar solo el partido impide aprobar');
+update leida set rev = pg_temp.rev(1, 'milagro');
+select pg_temp.as_user(1);
+select public.moment_propose(921, 'milagro', '<b>Paradón</b>', pg_temp.g(2), array[pg_temp.p(3)]);
+select pg_temp.as_user(8);
+select throws_ok($$select public.moment_moderate(pg_temp.id(1, 'milagro'), true, (select rev from leida))$$, 'La propuesta ha cambiado. Vuelve a leerla.', 'cambiar solo los protagonistas impide aprobar');
+select public.moment_moderate(pg_temp.id(1, 'milagro'), true, (pg_temp.cat('milagro')->'moments'->0->>'rev')::uuid);
 select pg_temp.as_user(2);
 select is(pg_temp.cat('milagro')->'moments'->0->>'author', 'MO1', 'aprobada: visible y con autor');
 select ok(not (pg_temp.cat('milagro')->'moments'->0 ?| array['status', 'winner']), 'sin estado ni ganador para los demás');
@@ -103,11 +118,11 @@ select pg_temp.as_user(8);
 select throws_ok($$select public.moment_session(921, 'open')$$, 'Certifica antes la temporada.', 'sin certificar no se vota');
 insert into public.museum_certifications (season_id) values (921);
 select throws_ok($$select public.moment_session(921, 'open')$$, 'Quedan propuestas por moderar.', 'con pendientes no se abre');
-select public.moment_moderate(id, body <> 'ofensivo', body) from public.museum_moments;
+select public.moment_moderate(id, body <> 'ofensivo', rev) from public.museum_moments;
 select is(public.moment_session(921, 'open'), 'voting', 'abierta');
 
 -- votación
-select throws_ok($$select public.moment_moderate(pg_temp.id(3, 'milagro'), true, 'ofensivo')$$, 'No se puede aprobar con la votación en curso.', 'candidatas congeladas');
+select throws_ok($$select public.moment_moderate(pg_temp.id(3, 'milagro'), true, pg_temp.rev(3, 'milagro'))$$, 'No se puede aprobar con la votación en curso.', 'candidatas congeladas');
 select throws_ok($$select public.moment_session(921, 'close')$$, 'La votación sigue abierta.', 'no cierra antes de plazo');
 select throws_ok($$select pg_temp.propose(1, 'milagro', 'cambio')$$, 'El plazo de propuestas ya ha terminado.', 'texto congelado');
 select throws_ok($$select pg_temp.vote(9, 1, 'milagro')$$, '42501', null, 'sin participación no vota');

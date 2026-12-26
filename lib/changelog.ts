@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.53";
+export const APP_VERSION = "1.0.56";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,39 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.56",
+    date: "2026-12-26",
+    title: "Moderación de momentos",
+    summary: "Al aprobar un momento se aprueba exactamente lo que el admin ha revisado.",
+    items: [
+      ...h("26 dic · Museo", [
+        ["Si el autor cambia el texto, el partido o los protagonistas mientras el admin revisa la propuesta, ya no se aprueba: hay que volver a leerla.", m(156)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.55",
+    date: "2026-12-26",
+    title: "Trofeos que se repiten",
+    summary: "Los trofeos que se pueden repetir ya tienen preparado su recuento.",
+    items: [
+      ...h("26 dic · Trofeos", [
+        ["Preparado el recuento de 79 trofeos de goles, asistencias, tarjetas, porterías, votos recibidos, chapas, asistencia y entrenador: cada partido o cada racha completa cuenta una vez. Los grados subirán cuando se active el recuento automático. Nadie pierde trofeos.", m(155)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.54",
+    date: "2026-12-26",
+    title: "Rarezas y grados de trofeos",
+    summary: "Cada trofeo tiene ya su rareza y su tipo.",
+    items: [
+      ...h("26 dic · Trofeos", [
+        ["Los 339 trofeos quedan clasificados por rareza (de Común a Legendario) y por tipo: únicos o repetibles. Es la base de los grados; nadie gana ni pierde trofeos con este cambio.", m(154)],
+      ]),
+    ],
+  },
   {
     version: "1.0.53",
     date: "2026-12-26",

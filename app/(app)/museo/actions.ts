@@ -66,8 +66,8 @@ export async function proposeMoment(season: number, key: string, _: ActionState,
   }, text.trim() ? "Propuesta enviada. El admin la revisará." : "Propuesta retirada.");
 }
 
-export async function moderateMoment(id: string, approve: boolean, body: string): Promise<ActionState> {
-  return call("moment_moderate", { p_id: id, p_approve: approve, p_body: body }, approve ? "Propuesta aprobada." : "Propuesta rechazada.");
+export async function moderateMoment(id: string, approve: boolean, rev: string): Promise<ActionState> {
+  return call("moment_moderate", { p_id: id, p_approve: approve, p_rev: rev }, approve ? "Propuesta aprobada." : "Propuesta rechazada.");
 }
 
 export async function voteMoment(_: ActionState, fd: FormData): Promise<ActionState> {

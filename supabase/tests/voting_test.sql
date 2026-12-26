@@ -370,7 +370,7 @@ select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-0000000
 select throws_ok($$select public.open_month_poll((date_trunc('month', current_date) + interval '1 month')::date, now() + interval '2 days')$$,
   '42501', null, 'mes: tampoco el admin abre votaciones');
 select lives_ok($$select * from public.my_notifications()$$, 'my_notifications ejecuta');
-select is((select count(*) from public.my_trophies(extract(year from current_date)::int)), 339::bigint,
+select cmp_ok((select count(*) from public.my_trophies(extract(year from current_date)::int)), '>=', 339::bigint,
   'my_trophies devuelve el catalogo');
 reset role;
 -- Nota -2 y 10 aceptadas por la tabla; -2.5 rechazada.

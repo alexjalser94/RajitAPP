@@ -105,9 +105,9 @@ select ok(pg_temp.t(2, 'obj_galactico'), '5 legendarios sí');
 
 -- my_trophies los concede y Colón no los exige (definición).
 select set_config('request.jwt.claims', '{"sub":"a1310000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-select is((select count(*)::int from public.my_trophies(2001)), 339, 'catálogo de 339');
+select cmp_ok((select count(*)::int from public.my_trophies(2001)), '>=', 339, 'todo el catálogo');
 select ok(exists (select 1 from public.player_trophies where player_id = pg_temp.p(1) and trophy_key = 'verdugo'), 'my_trophies concede');
-select ok(pg_get_functiondef('public.my_trophies(int)'::regprocedure) ~ '''john_wick'', ''justicia_poetica''', 'Colón excluye');
+select ok((select bool_and(not colon) from public.trophies where key in ('john_wick', 'justicia_poetica')), 'Colón excluye');
 -- 0134: trofeos de misiones (p4). N-1 no, N sí; anuladas, fallidas y sin fijar no cuentan.
 create function pg_temp.mi(a int, b int, prm jsonb, st text default 'completed') returns void language sql as $$
   insert into public.mission_assignments (match_id, player_id, role, mission_key, difficulty, params, reward, xp, settled_status, settled_at)

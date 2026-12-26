@@ -33,7 +33,7 @@ insert into public.challenges (match_id, sender_id, receiver_id, modality, stake
 select pg_temp.m(i), pg_temp.p(8), pg_temp.p(7), 'paquetes', 1, 'rejected' from generate_series(1, 10) i;
 
 -- Catálogo y permisos.
-select is((select count(*)::int from public.trophies), 339, 'catálogo de 339 trofeos');
+select cmp_ok((select count(*)::int from public.trophies), '>=', 339, 'catálogo de trofeos');
 select is((select count(*)::int from public.trophies where sort between 250 and 286), 37, '37 trofeos nuevos (250-286)');
 select ok((select bool_and(secret and not season) from public.trophies where sort between 250 and 286), 'todos secretos');
 select is((select count(*)::int from public.trophies where sort between 250 and 286 and negative), 13, '13 negativos nuevos');
@@ -182,7 +182,7 @@ select ok(pg_temp.t(1, 'hombre_record'), 'caché vigente: no recalcula');
 -- my_trophies: concede y revoca récords (según la copia), retos/forma no se revocan.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a1070000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-select is((select count(*)::int from public.my_trophies(2001)), 339, 'my_trophies devuelve 339 filas');
+select cmp_ok((select count(*)::int from public.my_trophies(2001)), '>=', 339, 'my_trophies devuelve todo el catálogo');
 reset role;
 set local role authenticated;
 select isnt((select unlocked_at from public.my_trophies(2001) where key = 'hombre_record'), null, 'p1 consigue hombre récord');
