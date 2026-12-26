@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(48);
+select plan(53);
 
 -- 0101 Gala. Temporada 902 certificada a mano; p1..p7 jugaron M1, p8 admin jugó, p9 sin participación.
 delete from public.seasons;
@@ -39,6 +39,13 @@ select ok((select bool_and(relrowsecurity) from pg_class where oid in ('public.g
            'public.gala_sessions'::regclass, 'public.gala_speeches'::regclass)), 'RLS activo');
 select ok(not has_function_privilege('authenticated', 'public.gala_pool(int)', 'execute'), 'gala_pool interna');
 select ok(not has_function_privilege('anon', 'public.gala_vote(text, uuid)', 'execute'), 'gala_vote sin anon');
+
+-- 21 premios (0149)
+select is(jsonb_array_length(public.gala_params()->'keys'), 21, '21 premios votados');
+select is(jsonb_array_length(public.gala_params()->'shame'), 13, '13 de vergüenza');
+select is((select array_agg(m[1] order by m[1]) from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') m
+            where c.conrelid = 'public.gala_votes'::regclass and c.conname = 'gala_votes_award_key_check'),
+          (select array_agg(k order by k) from jsonb_array_elements_text(public.gala_params()->'keys') k), 'CHECK = gala_params');
 
 -- 2 voto
 select pg_temp.as_user(1);
@@ -116,6 +123,8 @@ select pg_temp.as_user(2);
 select is((select i->'speeches' from jsonb_array_elements(public.gala_state()->'items') i where i->>'key' = 'infravalorado'), '[]'::jsonb, 'discurso oculto no sale');
 select pg_temp.as_user(1);
 select is((select i->'speeches'->0->>'hidden' from jsonb_array_elements(public.gala_state()->'items') i where i->>'key' = 'infravalorado'), 'true', 'su autor lo ve marcado hidden');
+select is((select count(*)::int from public.season_award_results where season_id = 902 and source = 'vote' and pay <> 0), 0, 'votados sin dinero');
+select is((select count(*)::int from public.season_award_results where season_id = 902 and source = 'vote' and shame), 13, 'vergüenza marcada');
 -- 5 ninguna salida con recuentos
 select ok((public.gala_state()::text || public.season_awards(902)::text) !~ '"(votes|count|ballots|n)":', 'sin claves de recuento');
 

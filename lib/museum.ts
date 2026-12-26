@@ -38,7 +38,7 @@ export type LegendRow = {
 
 type Def = { label: string; emoji: string; unit?: string; question?: string };
 
-// Premios automáticos (79) y votados (8).
+// Premios automáticos (79) y votados (21).
 export const AWARDS: Record<string, Def> = {
   balon_oro: { label: "Balón de Oro", emoji: "🥇", unit: "pts" },
   balon_plata: { label: "Balón de Plata", emoji: "🥈", unit: "pts" },
@@ -123,16 +123,38 @@ export const AWARDS: Record<string, Def> = {
   capitan_sin_brazalete: { label: "Capitán sin Brazalete", emoji: "🧭", question: "¿Quién tira del equipo sin ser el capitán?" },
   companero_perfecto: { label: "Compañero Perfecto", emoji: "🫂", question: "¿Con quién da gusto compartir vestuario?" },
   sacrificado: { label: "Sacrificado", emoji: "🛡️", question: "¿Quién se deja todo por el equipo aunque no luzca?" },
+  alma_vestuario: { label: "Alma del Vestuario", emoji: "🔥", question: "¿Quién aporta mejor ambiente?" },
+  fichaje_sonado: { label: "Fichaje Soñado", emoji: "🤩", question: "¿A quién elegirías primero?" },
+  showman: { label: "Showman", emoji: "🎪", question: "¿Quién protagoniza los mejores momentos?" },
+  leyenda_temporada: { label: "Leyenda de la Temporada", emoji: "🗿", question: "¿Quién merece pasar a la historia?" },
   rey_del_humo: { label: "Rey del Humo", emoji: "💨", question: "¿Quién promete mucho y luego se queda en nada?" },
   var_humano: { label: "VAR Humano", emoji: "📺", question: "¿Quién protesta cada jugada como si fuera el árbitro?" },
   balon_es_mio: { label: "El Balón es Mío", emoji: "🙅", question: "¿Quién no la pasa ni a su madre?" },
   excusas: { label: "Premio Excusas", emoji: "🗯️", question: "¿Quién tiene siempre una excusa preparada?" },
+  sobrevalorado: { label: "Sobrevalorado", emoji: "🎈", question: "¿Quién recibe más reconocimiento del que merece?" },
+  entrenador_sin_licencia: { label: "Entrenador sin Licencia", emoji: "📢", question: "¿Quién da más instrucciones sin ser DT?" },
+  ultimo_elegido: { label: "Último Elegido", emoji: "🚶", question: "¿A quién elegirías el último en un equipo?" },
+  messi_calentamiento: { label: "Messi del Calentamiento", emoji: "🐐", question: "¿Quién promete mucho y luego desaparece?" },
+  guardiola_bar: { label: "Guardiola del Bar", emoji: "🍺", question: "¿Quién analiza más desde fuera?" },
+  youtube_fc: { label: "Youtube FC", emoji: "🎥", question: "¿Quién intenta trucos sin éxito?" },
+  fichaje_de_su_padre: { label: "Fichaje de su Padre", emoji: "👨‍👦", question: "¿Quién parece jugar por enchufe?" },
+  cristiano_mercadillo: { label: "Cristiano del Mercadillo", emoji: "🕶️", question: "¿Quién tiene más confianza que talento?" },
+  premio_retirate: { label: "Premio Retírate", emoji: "🏳️", question: "¿Quién ha tenido la temporada más desastrosa?" },
 };
 
 export const GALA_KEYS = [
-  "infravalorado", "capitan_sin_brazalete", "companero_perfecto", "sacrificado",
-  "rey_del_humo", "var_humano", "balon_es_mio", "excusas",
+  "infravalorado", "capitan_sin_brazalete", "companero_perfecto", "sacrificado", "alma_vestuario", "fichaje_sonado",
+  "showman", "leyenda_temporada",
+  "rey_del_humo", "var_humano", "balon_es_mio", "excusas", "sobrevalorado", "entrenador_sin_licencia", "ultimo_elegido",
+  "messi_calentamiento", "guardiola_bar", "youtube_fc", "fichaje_de_su_padre", "cristiano_mercadillo", "premio_retirate",
 ] as const;
+
+// Bloques del presentador, en el orden en que los deja `sort`: el final cierra con Plomo y Oro (museum_params().finale).
+export const GALA_FINALE = [
+  "los_7_magnificos", "los_7_jinetes", "balon_carton", "balon_madera", "balon_bronce", "balon_plata", "balon_plomo", "balon_oro",
+];
+export const galaBlock = (i: Pick<AwardItem, "key" | "source">) =>
+  i.source === "vote" ? "Premios del vestuario" : GALA_FINALE.includes(i.key) ? "Gran final" : "Premios de la temporada";
 
 export const LEGENDS: Record<string, Def> = {
   leyenda_club: { label: "Leyenda del club", emoji: "🏛️", unit: "partidos" },

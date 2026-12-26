@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.48";
+export const APP_VERSION = "1.0.50";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,30 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.50",
+    date: "2026-12-26",
+    title: "Arreglos en el dinero de la gala",
+    summary: "Los premios de la gala se aplican sobre el valor final real de la temporada.",
+    items: [
+      ...h("26 dic · Gala", [
+        ["El dinero de la gala se aplica después del último partido jugado de la temporada, aunque no haya llegado a tener resultados visibles. Así el suelo de 0 € se calcula sobre el valor final.", m(150)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.49",
+    date: "2026-12-26",
+    title: "21 premios votados en la gala",
+    summary: "La gala del vestuario pasa de 8 a 21 premios votados y se vota premio a premio.",
+    items: [
+      ...h("26 dic · Gala", [
+        ["13 premios nuevos: Alma del Vestuario, Fichaje Soñado, Showman, Leyenda de la Temporada, Sobrevalorado, Último Elegido, Guardiola del Bar, Premio Retírate y más.", m(149)],
+        ["Votas un premio cada vez, con tu progreso, y puedes saltarte los que quieras. El voto sigue siendo anónimo y definitivo, y no mueve dinero.", m(149)],
+        ["La gala en directo va por bloques y cierra con los Balones de Plomo y Oro.", m(149)],
+      ]),
+    ],
+  },
   {
     version: "1.0.48",
     date: "2026-12-26",

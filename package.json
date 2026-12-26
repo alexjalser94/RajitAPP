@@ -1,6 +1,6 @@
 {
   "name": "rajitapp",
-  "version": "1.0.48",
+  "version": "1.0.50",
   "private": true,
   "scripts": {
     "dev": "next dev",

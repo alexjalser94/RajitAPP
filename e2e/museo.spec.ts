@@ -16,7 +16,7 @@ function cleanup() {
     psql(`delete from public.gala_votes where season_id = ${s}; delete from public.gala_ballots where season_id = ${s};
           delete from public.gala_speeches where season_id = ${s}; delete from public.gala_sessions where season_id = ${s};
           delete from public.season_award_results where season_id = ${s}; delete from public.museum_certifications where season_id = ${s};
-          delete from public.season_goal_settlements where season_id = ${s}; delete from public.season_goals where season_id = ${s};
+          delete from public.season_goal_settlements where season_id = ${s}; delete from public.season_goals where season_id = ${s}; delete from public.press_issues where season_id = ${s};
           delete from public.seasons where id = ${s};`);
   }
   psql(`delete from public.matches where opponent like 'e2e\\_Museo%';`);
@@ -110,9 +110,12 @@ test("c) gala: votar, desierto con < 5 votos, modo presentador y museo publicado
   let dialog = "";
   page.once("dialog", (d) => { dialog = d.message(); void d.accept(); });
   await card.getByRole("button", { name: "Votar" }).click();
-  await expect(card).toContainText("Ya has votado.");
+  await expect(page.getByTestId("gala-progreso")).toHaveText("1 de 21 guardados");
   expect(dialog).toContain("no se puede cambiar");
-  await expect(card.locator("select")).toHaveCount(0); // voto definitivo
+  await expect(card).toHaveCount(0); // voto definitivo: el paso no vuelve
+  await expect(page.getByTestId("gala-vote-capitan_sin_brazalete")).toBeVisible();
+  await page.getByRole("link", { name: "Saltar (abstenerme)" }).click();
+  await expect(page.getByTestId("gala-vote-companero_perfecto")).toBeVisible();
   expect((await page.locator("main").innerText()).replace("menos de 5 votos", "")).not.toMatch(/\d+\s+votos?\b/); // sin recuentos
   await shot(page, "gala-votacion");
 

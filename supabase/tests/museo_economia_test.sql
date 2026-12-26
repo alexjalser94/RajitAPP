@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(33);
+select plan(36);
 
 -- 0148 Euros de la gala (fixtures de museo_v2_test). Temporada 902 (la primera: mitades) con 12 partidos; p1..p10 elegibles, p11 con 4 notas en la segunda
 -- mitad, p12 admin. Notas: p1..p10 = 9.5, 9, 8.5 ... 5, salvo p9 (sube de 3 a 7) y p10 (baja de 7 a 3).
@@ -141,6 +141,20 @@ update public.season_award_results set winner_ids = '{}' where season_id = 902;
 select pg_temp.set_w('balon_plomo', 5), pg_temp.set_w('cono_oro', 5), pg_temp.set_w('mago_oro', 5);
 select is((select concat_ws('/', (b->>'before')::numeric::int, (b->>'total')::int, (b->>'floor')::numeric::int, (b->>'after')::numeric::int) from pg_temp.bal(5) b),
           '8/-33/25/0', 'suelo de la gala');
+
+-- 0150: último partido sin papeletas (no visible, pero mueve mercado): la gala va detrás. 8 + 6 - 33 -> 0.
+insert into public.matches (id, jornada, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at, created_by)
+values (pg_temp.m(16), 13, '2024-12-15', '00:00', 'R16', true, true, 2, 0, now() - interval '1 minute', pg_temp.p(12));
+insert into public.attendance (match_id, player_id, role) values (pg_temp.m(16), pg_temp.p(5), 'played');
+insert into public.match_reports (match_id, player_id, goals) values (pg_temp.m(16), pg_temp.p(5), 3);
+select ok(not public.results_visible(pg_temp.m(16)), 'el último partido no tiene resultados visibles');
+select is((select concat_ws('/', (b->>'before')::numeric::int, (b->>'total')::int, (b->>'after')::numeric::int) from pg_temp.bal(5) b),
+          '14/-33/0', 'ancla en el último partido: 8 + 6 - 33 -> 0');
+select is((pg_temp.bal(5)->>'after')::numeric,
+          (select l.value_after from public.market_ledger(null) l join public.matches m on m.id = l.match_id
+            where l.player_id = pg_temp.p(5) order by m.played_on desc, m.jornada desc, m.id desc limit 1),
+          'balance = valor final de la temporada');
+delete from public.matches where id = pg_temp.m(16);
 update public.month_award_results set pay = pay + 100 where month = '2024-11-01';
 update public.season_award_results set winner_ids = '{}' where season_id = 902;
 select pg_temp.set_w('balon_oro', 5);
