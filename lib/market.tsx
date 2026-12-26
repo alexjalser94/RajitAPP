@@ -153,6 +153,7 @@ export async function marketValues(supabase: Db) {
 
 const SOURCES: Record<string, string> = {
   sport: "Partido", challenge: "Retos", mission: "Misión", goal: "Objetivos", humo: "Humómetro", monthly: "Premio del mes",
+  annual: "Gala",
 };
 
 // Tarjeta "Valor de mercado" del perfil (propio o ajeno).

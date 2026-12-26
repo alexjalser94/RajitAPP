@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.47";
+export const APP_VERSION = "1.0.48";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,20 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.48",
+    date: "2026-12-26",
+    title: "Los euros de la gala",
+    summary: "Los premios anuales mueven el valor de mercado al terminar la gala: hasta +25 € el Balón de Oro y −25 € el de Plomo.",
+    items: [
+      ...h("26 dic · Gala", [
+        ["Oro y Plomo ±25 €, Plata y Madera ±15 €, Bronce y Cartón ±10 €. Bota, Guante, Rey del Partido, Dandy y Revelación +10 €; Cono y Fraude −10 €; otros premios ±5 € y los de chapas ±2 €.", m(148)],
+        ["Los premios votados y el resto de premios del Museo no mueven dinero. Si se comparte, cada ganador recibe el importe entero.", m(148)],
+        ["El dinero llega al terminar la gala, al valor final de la temporada premiada. La siguiente sigue empezando en 100 €. Las temporadas ya certificadas no cambian.", m(148)],
+        ["Cada temporada del Museo muestra el balance de la gala: valor previo, premios y valor final.", m(148)],
+      ]),
+    ],
+  },
   {
     version: "1.0.47",
     date: "2026-12-26",

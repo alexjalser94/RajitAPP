@@ -1,4 +1,5 @@
 import { awardDef, fmtMetric, type AwardItem, type Person } from "@/lib/museum";
+import { fmtEur } from "@/lib/market";
 import { Avatar } from "../../ui";
 
 function People({ list, urls }: { list: Person[]; urls: Record<string, string> }) {
@@ -33,6 +34,7 @@ export function AwardCard({ item, urls, children }: { item: AwardItem; urls: Rec
           <>
             <People list={item.winners ?? []} urls={urls} />
             {item.metric !== undefined && <p className="font-mono text-sm text-accent">{fmtMetric(item.key, item.metric)}</p>}
+            {!!item.pay && <p className={`font-mono text-sm ${item.pay > 0 ? "text-success" : "text-danger"}`}>{item.pay > 0 ? "+" : ""}{fmtEur(item.pay)} de valor</p>}
           </>
         )
       ) : (item.nominees?.length ?? 0) >= 2 ? (

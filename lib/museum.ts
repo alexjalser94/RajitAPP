@@ -12,11 +12,23 @@ export type AwardItem = {
   winners?: Person[];
   deserted?: boolean;
   metric?: number;
+  /** Euros que mueve al terminar la gala (0148); solo revelado y si no es 0. */
+  pay?: number;
   speeches?: { player_id: string; display_name: string; body: string; hidden?: boolean }[];
 };
 export type GalaStatus = "scheduled" | "voting" | "counting" | "ready" | "live" | "finished";
 export type MuseumSeason = { season_id: number; label: string; certified: boolean; published: boolean; gala_status: GalaStatus | null };
 export type GalaState = { season_id: number; label: string; status: GalaStatus; closes_at: string; items: AwardItem[]; current: string | null };
+/** season_balance (0148): before + total + floor = after; null hasta que termina la gala. */
+export type SeasonBalance = {
+  player_id: string;
+  display_name: string;
+  before: number;
+  awards: { key: string; delta: number }[];
+  total: number;
+  floor: number;
+  after: number;
+}[];
 export type LegendRow = {
   key: string;
   shame: boolean;

@@ -34,7 +34,7 @@ const TABS: { id: string; label: string; rows: Row[]; note?: string }[] = [
       ["📅", "Jugador del Mes", "+5"],
       ["📅", "Paquete del Mes", "−5"],
     ],
-    note: "Los premios del mes mueven el valor desde enero de 2027, al cerrar cada mes.",
+    note: "Los premios del mes mueven el valor desde enero de 2027, al cerrar cada mes. La gala anual mueve entre 2 y 25 € por premio el valor final de la temporada premiada.",
   },
   {
     id: "goles",
