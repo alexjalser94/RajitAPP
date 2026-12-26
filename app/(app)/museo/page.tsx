@@ -53,13 +53,14 @@ export default async function MuseoPage({ searchParams }: { searchParams: Promis
         <h2 className="font-semibold">Temporadas</h2>
         {!ss.length && <p className="card text-muted">Aún no hay temporadas.</p>}
         {ss.map((s) => (
-          <div key={s.season_id} className="card flex items-center gap-3">
+          <div key={s.season_id} className="card flex flex-wrap items-center gap-3">
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{s.label}</span>
               <span className="block text-xs text-muted">
                 {s.published ? "Palmarés publicado" : s.gala_status ? GALA_STATUS[s.gala_status] : s.certified ? "Certificada" : "Sin certificar"}
               </span>
             </span>
+            <Link href={`/museo/${s.season_id}/momentos`} className="btn-ghost">Momentos</Link>
             {s.certified && <Link href={`/museo/${s.season_id}`} className="btn-ghost">Ver</Link>}
             {player.is_admin && !s.published && !s.gala_status && (
               <ActionForm action={certifySeason.bind(null, s.season_id)}>

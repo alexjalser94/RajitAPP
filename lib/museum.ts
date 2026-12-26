@@ -220,6 +220,48 @@ export function matchesAward(i: AwardItem, season: string, q: string) {
   return norm(q).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 
+// Momentos inolvidables (0153): las claves votadas deben coincidir con museum_moment_params() y el CHECK de museum_moments.
+export type MomentStatus = "proposals" | "voting" | "counting" | "closed";
+export type Moment = {
+  id: string;
+  body: string;
+  mine: boolean;
+  author: string;
+  match_id: string | null;
+  match: string | null;
+  played_on: string | null;
+  players: Person[];
+  /** Solo para su autor y el admin. */
+  status?: "pending" | "approved" | "rejected";
+  winner?: boolean;
+};
+export type SeasonMoments = {
+  season_id: number;
+  label: string;
+  status: MomentStatus;
+  certified: boolean;
+  closes_at: string | null;
+  can_vote: boolean;
+  auto: { key: "noche_magica" | "tragedia"; match_id: string; opponent: string; played_on: string; goals_for: number; goals_against: number }[];
+  categories: { key: string; voted?: boolean; deserted?: boolean; moments: Moment[] }[];
+  matches: { id: string; opponent: string; played_on: string }[];
+  people: Person[];
+};
+export const MOMENT_MAX = 300;
+export const MOMENTS: Record<string, { label: string; emoji: string; hint: string }> = {
+  gol_siglo: { label: "Gol del Siglo", emoji: "🚀", hint: "El gol que contaremos a los nietos" },
+  cantada_siglo: { label: "Cantada del Siglo", emoji: "🧤", hint: "El error que nadie olvida" },
+  remontada: { label: "Remontada", emoji: "🔄", hint: "Cuando todo estaba perdido" },
+  atraco: { label: "Atraco", emoji: "🥷", hint: "En clave de humor, sin acusar a nadie" },
+  milagro: { label: "Milagro", emoji: "🙏", hint: "Lo que no tenía explicación" },
+  desastre_tactico: { label: "Desastre Táctico", emoji: "🧩", hint: "El plan que salió al revés" },
+  frase_ano: { label: "Frase del Año", emoji: "💬", hint: "Una frase real, tal como se dijo" },
+  rajada_ano: { label: "Rajada del Año", emoji: "🎙️", hint: "Con permiso de quien la soltó" },
+  excusa_ano: { label: "Excusa del Año", emoji: "🗯️", hint: "La mejor para no venir o para fallar" },
+  fallo_ano: { label: "Fallo del Año", emoji: "🤦", hint: "A puerta vacía, por ejemplo" },
+  momento_rajitas: { label: "Momento Rajitas", emoji: "❤️", hint: "El que resume la temporada" },
+};
+
 export const SPEECH_MAX = 500;
 
 export const GALA_STATUS: Record<GalaStatus, string> = {

@@ -59,6 +59,32 @@ export async function voteGala(key: string, _: ActionState, fd: FormData): Promi
   return call("gala_vote", { p_key: key, p_target: target }, "Voto registrado.");
 }
 
+export async function proposeMoment(season: number, key: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const text = String(fd.get("body") ?? "").replace(/\r\n/g, "\n"); // el navegador envía CRLF y contaría de más
+  return call("moment_propose", {
+    p_season: season, p_category: key, p_text: text, p_match: String(fd.get("match") ?? "") || null, p_players: fd.getAll("players").map(String),
+  }, text.trim() ? "Propuesta enviada. El admin la revisará." : "Propuesta retirada.");
+}
+
+export async function moderateMoment(id: string, approve: boolean, body: string): Promise<ActionState> {
+  return call("moment_moderate", { p_id: id, p_approve: approve, p_body: body }, approve ? "Propuesta aprobada." : "Propuesta rechazada.");
+}
+
+export async function voteMoment(_: ActionState, fd: FormData): Promise<ActionState> {
+  const moment = String(fd.get("moment") ?? "");
+  if (!moment) return { error: "Elige un momento." };
+  return call("moment_vote", { p_moment: moment }, "Voto registrado.");
+}
+
+export async function openMoments(season: number, _: ActionState, fd: FormData): Promise<ActionState> {
+  const days = Math.min(30, Math.max(1, Math.trunc(Number(fd.get("days"))) || 7));
+  return call("moment_session", { p_season: season, p_action: "open", p_days: days }, `Votación abierta ${days} días.`);
+}
+
+export async function closeMoments(season: number): Promise<ActionState> {
+  return call("moment_session", { p_season: season, p_action: "close" }, "Votación cerrada.");
+}
+
 export async function saveSpeech(season: number, key: string, _: ActionState, fd: FormData): Promise<ActionState> {
   return call("gala_speech", { p_season: season, p_key: key, p_text: String(fd.get("body") ?? "") }, "Discurso guardado.");
 }

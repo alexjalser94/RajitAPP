@@ -14,6 +14,7 @@ function cleanup() {
   const s = sid();
   if (s) {
     psql(`delete from public.gala_votes where season_id = ${s}; delete from public.gala_ballots where season_id = ${s};
+          delete from public.museum_moment_ballots where season_id = ${s};
           delete from public.gala_speeches where season_id = ${s}; delete from public.gala_sessions where season_id = ${s};
           delete from public.season_award_results where season_id = ${s}; delete from public.museum_certifications where season_id = ${s};
           delete from public.season_goal_settlements where season_id = ${s}; delete from public.season_goals where season_id = ${s}; delete from public.press_issues where season_id = ${s};
@@ -167,4 +168,50 @@ test("c) gala: votar, desierto con < 5 votos, modo presentador y museo publicado
   await vitrina.getByRole("button", { name: `Destacar Infravalorado ${LABEL}` }).click();
   await expect(page.getByTestId("vitrina-destacado")).toContainText("Infravalorado");
   await shot(page, "vitrina");
+});
+
+test("d) momentos: propuesta con autor, moderación, voto definitivo y ganador", async ({ page }) => {
+  const s = sid();
+  const url = `/museo/${s}/momentos`;
+  await login(page, U("b"));
+  await page.goto(url);
+  const card = page.getByTestId("momento-excusa_ano");
+  await card.locator("summary", { hasText: "Proponer" }).click();
+  await card.locator("textarea").fill("Se le escapó <b>el autobús</b>");
+  await card.getByRole("button", { name: "Enviar propuesta" }).click();
+  await expect(card).toContainText("Pendiente de revisión");
+  await expect(page.getByTestId("momento-noche_magica")).toContainText("2-1");
+
+  await login(page, U("c"));
+  await page.goto(url);
+  await expect(card).toContainText("Sin propuestas"); // pendiente: solo autor y admin
+
+  await login(page, U("a"));
+  await page.goto(url);
+  await card.getByRole("button", { name: `Aprobar la propuesta de @${U("b")}` }).click();
+  await expect(card).toContainText("Aprobada");
+  await page.getByRole("button", { name: "Abrir votación" }).click();
+  await expect(page.getByText("Voto anónimo y definitivo")).toBeVisible();
+
+  await login(page, U("c"));
+  await page.goto(url);
+  await expect(card).toContainText("Se le escapó <b>el autobús</b>"); // texto literal, sin HTML
+  await expect(card).toContainText(`Propuesto por @${U("b")}`);
+  await card.getByRole("radio").check();
+  page.once("dialog", (d) => void d.accept());
+  await card.getByRole("button", { name: "Votar" }).click();
+  await expect(card).toContainText("Ya has votado.");
+  await expect(card.getByRole("radio")).toHaveCount(0);
+  expect((await page.locator("main").innerText()).replace("menos de 5 votos", "")).not.toMatch(/\d+\s+votos?\b/);
+  await shot(page, "momentos-votacion");
+
+  psql(`insert into public.museum_moment_votes (season_id, category, moment_id)
+          select season_id, category, id from public.museum_moments, generate_series(1, 4) where season_id = ${s} and category = 'excusa_ano';
+        update public.museum_moment_polls set votes_close_at = now() - interval '1 minute' where season_id = ${s};`);
+  await login(page, U("a"));
+  await page.goto(url);
+  await page.getByRole("button", { name: "Cerrar votación y contar" }).click();
+  await expect(card).toContainText("Ganador");
+  await expect(page.getByTestId("momento-milagro")).toContainText("Desierto");
+  await shot(page, "momentos-cerrados");
 });

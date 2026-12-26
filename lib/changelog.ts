@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.52";
+export const APP_VERSION = "1.0.53";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,20 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.53",
+    date: "2026-12-26",
+    title: "Momentos inolvidables",
+    summary: "El Museo guarda los mejores y peores momentos de cada temporada, propuestos y votados por el vestuario.",
+    items: [
+      ...h("26 dic · Museo", [
+        ["Propón momentos en 11 categorías: Gol del Siglo, Cantada del Siglo, Excusa del Año, Momento Rajitas y más. Solo texto, con tu nombre, y el admin los revisa antes de publicarse.", m(153)],
+        ["Al acabar la temporada se votan. El voto es anónimo y definitivo; con menos de 5 votos la categoría queda desierta.", m(153)],
+        ["Noche Mágica y Tragedia salen solas: la victoria y la derrota con mayor diferencia de goles.", m(153)],
+        ["Son honoríficos: no mueven dinero.", m(153)],
+      ]),
+    ],
+  },
   {
     version: "1.0.52",
     date: "2026-12-26",

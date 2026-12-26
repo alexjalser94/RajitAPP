@@ -37,6 +37,7 @@ export default async function MuseoSeasonPage({ params }: { params: Promise<{ se
       <Link href="/museo" className="inline-flex min-h-11 items-center text-sm text-muted">← Museo</Link>
       <h1>Temporada {info.label}</h1>
       {status && <p className="text-sm text-muted">{GALA_STATUS[status]}</p>}
+      <Link href={`/museo/${season}/momentos`} className="btn-ghost w-full">📖 Momentos inolvidables</Link>
       {!info.published && (
         <p className="card text-sm text-muted">Los ganadores se desvelan en la gala. Con poca gente elegible los podios se encogen y algún premio puede quedar desierto.</p>
       )}
