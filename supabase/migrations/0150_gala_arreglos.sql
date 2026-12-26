@@ -2,9 +2,9 @@
 -- * annual_money_rows: el ancla era season_window.last_match (exige results_visible). Un último partido sin quórum
 --   sí mueve mercado, así que la gala caía antes y el suelo 0 se aplicaba mal. Ahora: último partido publicado,
 --   terminado y no cancelado, en el orden de market_run.
--- * certify_season: sin fila en gala_sessions no había nada que bloquear para cruzarse con 'publish'. Bloquea además la
---   certificación (FOR UPDATE choca con el FOR KEY SHARE de la FK al insertar la gala), sin depender de que las FK de
---   season_award_results a seasons lo frenen.
+-- * certify_season: bloquea en el mismo orden que 'publish' (gala, certificación, temporada); al revés había deadlock.
+--   Sin fila en gala_sessions no hay gala que bloquear: la certificación (FOR UPDATE) choca con el FOR KEY SHARE de la
+--   FK al insertar la gala.
 
 create or replace function public.annual_money_rows()
 returns table (season_id smallint, award_key text, player_id uuid, match_id uuid, ref_id uuid, delta numeric)
@@ -34,8 +34,10 @@ declare
   v_n int;
 begin
   if not public.is_admin() then raise exception 'Solo el admin.' using errcode = '42501'; end if;
+  -- Orden de 'publish' (gala, certificación, temporada): otro orden es deadlock.
+  -- Con la gala terminando a la vez, espera: si acaba antes, ya está publicado y no se recertifica.
+  perform 1 from public.gala_sessions g where g.season_id = p_season for update;
   -- Sin fila de gala todavía: 'publish' la inserta y su FK pide FOR KEY SHARE sobre la certificación.
-  -- Va antes que seasons: publish bloquea certificación y luego temporada; al revés habría deadlock.
   perform 1 from public.museum_certifications c where c.season_id = p_season for update;
   perform 1 from public.seasons s where s.id = p_season for update;
   if not found then raise exception 'Esa temporada no existe.'; end if;
@@ -51,8 +53,6 @@ begin
           and (not m.finished or m.voting_closes_at > now())) then
     raise exception 'La temporada aún no ha terminado.';
   end if;
-  -- Con la gala terminando a la vez, espera: si acaba antes, ya está publicado y no se recertifica.
-  perform 1 from public.gala_sessions g where g.season_id = p_season for update;
   if exists (select 1 from public.season_award_results r where r.season_id = p_season and r.revealed_at is not null) then
     raise exception 'El Museo de esa temporada ya está publicado.';
   end if;
