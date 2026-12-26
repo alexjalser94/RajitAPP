@@ -5,7 +5,7 @@ import { Avatar } from "../../ui";
 
 type P = { id: string; display_name: string; avatar_path: string | null };
 
-// Termómetro de forma (0091): ranking por índice; en evaluación y oxidados van aparte (el oxidado conserva su último índice).
+// Termómetro de forma (0137): ranking por índice; inactivos (4 o más ausencias seguidas) y sin datos van aparte.
 export function Termometro({ players, forms, urls, meId }: { players: P[]; forms: PlayerForm[]; urls: Record<string, string>; meId: string }) {
   const by = new Map(forms.map((f) => [f.player_id, f]));
   const name = (a: P, b: P) => a.display_name.localeCompare(b.display_name);
@@ -25,11 +25,11 @@ export function Termometro({ players, forms, urls, meId }: { players: P[]; forms
   if (!players.length) return <p className="card text-sm text-muted">Aún no hay jugadores.</p>;
   return (
     <>
-      <p className="text-xs text-muted">Forma de los últimos 5 partidos jugados (la nota pesa 70 %, premios 20 %, chapas 10 %). Con menos de 3 partidos, en evaluación; tras 4 jornadas sin jugar, oxidado.</p>
+      <p className="text-xs text-muted">Forma de los últimos 5 partidos jugados (la nota pesa 80 %, premios 15 %, chapas 5 %) menos la falta de rodaje. Con menos de 5 partidos es provisional; tras 4 partidos seguidos sin jugar, inactivo.</p>
       {rank.length > 0 ? <ol className="card flex flex-col gap-1" aria-label="Termómetro de forma">{rank.map((p, i) => row(p, i))}</ol>
-        : <p className="card text-sm text-muted">Nadie tiene aún forma: hacen falta 3 partidos jugados.</p>}
-      {rusty.length > 0 && <section><h2 className="mb-1 text-sm font-semibold">Oxidados</h2><ul className="card flex flex-col gap-1">{rusty.map((p) => row(p, null))}</ul></section>}
-      {evalu.length > 0 && <section><h2 className="mb-1 text-sm font-semibold">En evaluación</h2><ul className="card flex flex-col gap-1">{evalu.map((p) => row(p, null))}</ul></section>}
+        : <p className="card text-sm text-muted">Nadie tiene aún forma: hace falta un partido jugado con nota.</p>}
+      {rusty.length > 0 && <section><h2 className="mb-1 text-sm font-semibold">Inactivos</h2><ul className="card flex flex-col gap-1">{rusty.map((p) => row(p, null))}</ul></section>}
+      {evalu.length > 0 && <section><h2 className="mb-1 text-sm font-semibold">Sin datos</h2><ul className="card flex flex-col gap-1">{evalu.map((p) => row(p, null))}</ul></section>}
     </>
   );
 }

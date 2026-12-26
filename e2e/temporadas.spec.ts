@@ -66,10 +66,15 @@ test("b) /mes sin datos y con premios automáticos (k >= 3, votación cerrada)",
   }
   await page.goto("/mes/2019-03");
   await expect(page.getByText("Definitivo")).toBeVisible();
-  const best = page.locator("div", { has: page.getByText("Mejor puntuación del mes", { exact: false }) }).last();
+  const best = page.locator("div", { has: page.getByText(/Jugador del Mes/) }).last();
   await expect(best).toContainText(`@${U("a")}`);
-  const worst = page.locator("div", { has: page.getByText("Paquete del mes", { exact: false }) }).last();
+  const worst = page.locator("div", { has: page.getByText(/Paquete del Mes/) }).last();
   await expect(worst).toContainText(`@${U("b")}`);
   await page.waitForTimeout(500);
   await shot(page, "mes-premios");
+  await page.goto("/mes");
+  await expect(page.getByRole("heading", { name: "Premios del mes", level: 1 })).toBeVisible();
+  await expect(page.locator("a[href='/mes/2019-03']")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Inicio" })).toBeAttached();
 });

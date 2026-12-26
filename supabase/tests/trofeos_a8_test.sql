@@ -78,10 +78,12 @@ language sql stable set search_path = '' as $$
 $$;
 create or replace function public.form_series()
 returns table (player_id uuid, match_id uuid, played_on date, jornada smallint, ord int, r numeric, f numeric,
-               score numeric, n int, mvp boolean, dandy boolean, vaya boolean, pos bigint, neg bigint)
+               score numeric, n int, mvp boolean, dandy boolean, vaya boolean, pos bigint, neg bigint,
+               b numeric, pen numeric, k int, f_now numeric)
 language sql stable set search_path = '' as $$
   select pg_temp.p(x), pg_temp.m(o::int), date '2001-09-01' + o::int, null::smallint, o::int, null::numeric, v, null::numeric, 0,
-         false, false, false, 0::bigint, 0::bigint
+         false, false, false, 0::bigint, 0::bigint,
+         v, 0::numeric, 5, v
     from (select x, o, v from (values
             -- p1: 10..60 (5 subidas), 100 (resurrección en 6 partidos)
             (1, array[10, 20, 30, 40, 50, 60, 99.6]::numeric[]),

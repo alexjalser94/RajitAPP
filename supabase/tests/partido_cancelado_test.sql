@@ -96,7 +96,7 @@ values ('c8800000-0000-0000-0000-000000000011', 'b8800000-0000-0000-0000-0000000
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a8800000-0000-0000-0000-000000000003","role":"authenticated"}', true);
 select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date - 3)::date, 'b8800000-0000-0000-0000-000000000002')$$,
-  'no asististe a ningun partido del mes', 'submit_month_vote: un cancelado no da derecho a votar el mes');
+  '42501', null, 'submit_month_vote: retirado (0140)');
 
 select * from finish();
 rollback;

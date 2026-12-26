@@ -1,8 +1,8 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(31);
+select plan(33);
 
--- 0091 Estado de forma. p1 juega M1..M7 (7 sin k: solo 2 notas); p2 solo M1-M2 (oxidado); p3 en el banquillo (sin filas).
+-- 0091 Estado de forma. p1 juega M1..M7 (7 sin k: solo 2 notas); p2 solo M1-M2 (oxidado, 5 ausencias); p3 en el banquillo (sin filas).
 insert into auth.users (id, email)
 select ('a9100000-0000-0000-0000-00000000000' || n)::uuid, 'fo' || n || '@rajitapp.vercel.app' from generate_series(1, 6) n;
 insert into public.players (id, user_id, username, display_name, positions, avatar_path, profile_completed)
@@ -44,23 +44,25 @@ create temp table pf as select * from public.player_form(null);
 select is((select round(n_pct, 3) from pr where player_id = 'b9100000-0000-0000-0000-000000000001' and ord = 1), 66.667, 'N = 100(6+2)/12');
 select is((select p_score from pr where player_id = 'b9100000-0000-0000-0000-000000000001' and ord = 1), 50::numeric, 'P ninguno = 50');
 select is((select c_score from pr where player_id = 'b9100000-0000-0000-0000-000000000001' and ord = 1), 50::numeric, 'C sin chapas = 50');
-select is((select round(r, 3) from pr where player_id = 'b9100000-0000-0000-0000-000000000001' and ord = 1), 61.667, 'R = .7N + .2P + .1C');
+select is((select round(r, 3) from pr where player_id = 'b9100000-0000-0000-0000-000000000001' and ord = 1), 63.333, 'R = .8N + .15P + .05C');
 select is((select r from pr where player_id = 'b9100000-0000-0000-0000-000000000001' and ord = 4), 100::numeric, 'MVP, 10 y chapas: R = 100');
-select is((select round(r, 3) from pr where player_id = 'b9100000-0000-0000-0000-000000000001' and ord = 5), 1.667, 'ÑVP, -2 y chapas negativas: R = 0,1C');
+select is((select round(r, 3) from pr where player_id = 'b9100000-0000-0000-0000-000000000001' and ord = 5), 0.833, 'ÑVP, -2 y chapas negativas: R = 0,05C');
 select is((select count(*)::int from pr where player_id = 'b9100000-0000-0000-0000-000000000001'), 6, 'M7 sin k = 3 no genera fila');
 select ok(not exists (select 1 from pr where player_id = 'b9100000-0000-0000-0000-000000000003'), 'banquillo no genera fila');
 
 -- Reponderación y mínimo
-select is((select f from public.form_history('b9100000-0000-0000-0000-000000000001') where jornada = 2), null, '2 partidos: sin índice');
-select is((select round(f, 3) from public.form_history('b9100000-0000-0000-0000-000000000001') where jornada = 3), 61.667, '3 partidos: pesos renormalizados');
-select is((select round(f, 2) from public.form_history('b9100000-0000-0000-0000-000000000001') where jornada = 4), 76.25, '4 partidos: pesos / 0,92');
-select is((select round(f, 2) from public.form_history('b9100000-0000-0000-0000-000000000001') where jornada = 5), 50.25, '5 partidos: 35/25/20/12/8');
-select is((select round(form_raw, 2) from pf where player_id = 'b9100000-0000-0000-0000-000000000001'), 54.33, 'F actual con 6 partidos (ventana de 5)');
-select is((select form from pf where player_id = 'b9100000-0000-0000-0000-000000000001'), 54, 'índice publicado redondeado');
+select is((select f from public.form_history('b9100000-0000-0000-0000-000000000001') where jornada = 2), 63, '2 partidos: índice provisional');
+select is((select f from public.form_history('b9100000-0000-0000-0000-000000000001') where jornada = 3), 63, '3 partidos: pesos renormalizados');
+select is((select f from public.form_history('b9100000-0000-0000-0000-000000000001') where jornada = 4), 77, '4 partidos: pesos / 0,92');
+select is((select f from public.form_history('b9100000-0000-0000-0000-000000000001') where jornada = 5), 51, '5 partidos: 35/25/20/12/8');
+select is((select round(f, 2) from public.form_series() where player_id = 'b9100000-0000-0000-0000-000000000001' and ord = 6), 55.04, 'F consolidada con 6 partidos (ventana de 5)');
+select is((select form from pf where player_id = 'b9100000-0000-0000-0000-000000000001'), 55, 'índice publicado redondeado');
 select is((select n from pf where player_id = 'b9100000-0000-0000-0000-000000000001'), 6, 'n = partidos jugados con k');
-select is((select trend from pf where player_id = 'b9100000-0000-0000-0000-000000000001'), -8, 'tendencia: F actual - F de hace 3 partidos propios (54 - 62)');
-select is((select form from pf where player_id = 'b9100000-0000-0000-0000-000000000002'), null, '< 3 partidos: en evaluación');
-select is((select trend from pf where player_id = 'b9100000-0000-0000-0000-000000000002'), null, '< 3 partidos: sin tendencia');
+select is((select trend from pf where player_id = 'b9100000-0000-0000-0000-000000000001'), -8, 'tendencia: F actual - F de hace 3 partidos propios (55 - 63)');
+select is((select form || '/' || base || '/' || penalty || '/' || misses || '/' || provisional from pf where player_id = 'b9100000-0000-0000-0000-000000000002'), '70/83/13/5/true', 'p2: forma = base - rodaje, provisional');
+select is((select max(f) from public.form_series() where player_id = 'b9100000-0000-0000-0000-000000000002'), null, '< 5 partidos: sin F consolidada');
+select is((select provisional from pf where player_id = 'b9100000-0000-0000-0000-000000000001'), false, '5 o más partidos: consolidado');
+select is((select trend from pf where player_id = 'b9100000-0000-0000-0000-000000000002'), null, '< 4 partidos: sin tendencia');
 select is((select last_scores from pf where player_id = 'b9100000-0000-0000-0000-000000000001'), '{6,-2,10,6,6}'::numeric[], 'últimas notas, la más reciente primero');
 select is((select recent from pf where player_id = 'b9100000-0000-0000-0000-000000000001'), 5.2, 'media reciente');
 select is((select habitual from pf where player_id = 'b9100000-0000-0000-0000-000000000001'), null, 'habitual exige 5 partidos anteriores');

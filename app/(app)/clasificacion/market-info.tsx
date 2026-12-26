@@ -31,7 +31,10 @@ const TABS: { id: string; label: string; rows: Row[]; note?: string }[] = [
       ["🏅", "MVP", "+4"],
       ["🗑️", "ÑVP (Vaya día)", "−4"],
       ["🎩", "Dandy", "+2"],
+      ["📅", "Jugador del Mes", "+5"],
+      ["📅", "Paquete del Mes", "−5"],
     ],
+    note: "Los premios del mes mueven el valor desde enero de 2027, al cerrar cada mes.",
   },
   {
     id: "goles",

@@ -5,12 +5,13 @@ import { lazyResultSync } from "@/lib/lazy-sync";
 import { lazyNotify } from "@/lib/push";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, fmtVotingTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import type { MatchChallenges } from "@/lib/challenges";
-import { TEAM_STREAKS, formLevel, teamLevel, trendLabel, type PlayerForm, type TeamForm } from "@/lib/form";
+import { TEAM_STREAKS, formLevel, rustLabel, teamLevel, trendLabel, type PlayerForm, type TeamForm } from "@/lib/form";
 import { FormBadge } from "@/lib/form-ui";
 import { editionDate, headline, issueLabel, sectionOf, type Issue, type MyCoachQ, type MyInterview } from "@/lib/press";
 import { modalityLabel } from "@/lib/challenges";
 import { recordLabel } from "@/lib/records";
 import { label as humoLabel } from "@/lib/humometro";
+import { MONTH_AWARDS, type MonthAward } from "@/lib/monthly";
 import { TeamCrest } from "../ui";
 import { MatchWeather } from "./match-weather";
 import { PushCard } from "./push-card";
@@ -21,7 +22,7 @@ import { ProfileTicker, ProfileTickerSkeleton } from "./profile-ticker";
 export default async function Home() {
   const { supabase, player } = await requireMember();
   // Sin filtro published: la RLS limita a miembros a lo publicado; el admin ve todo.
-  const [pending, reports, { data }, { data: pf }, { data: press }, { data: ivs }, { data: cqs }, { data: tf }, { data: cc, error: ccError }] = await Promise.all([
+  const [pending, reports, { data }, { data: pf }, { data: press }, { data: ivs }, { data: cqs }, { data: tf }, { data: cc, error: ccError }, { data: mw, error: mwError }] = await Promise.all([
     pendingVotes(supabase, player.id),
     pendingReports(supabase, player.id),
     supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
@@ -31,7 +32,11 @@ export default async function Home() {
     supabase.rpc("my_coach_questions"),
     supabase.rpc("team_form"),
     supabase.rpc("my_card_campaign"),
+    supabase.rpc("month_winners").limit(1),
   ]);
+  if (mwError) console.error("month_winners:", mwError.message);
+  // Último mes certificado: solo Jugador y Paquete (0140).
+  const month = ((mw ?? []) as { month: string; awards: MonthAward[] }[])[0];
   if (ccError) console.error("my_card_campaign:", ccError.message);
   // Valoración de cartas (0112): solo lo que me falta, nunca cuántos han votado.
   const campaign = (cc ?? null) as { closes_at: string; targets: { done: boolean }[] } | null;
@@ -105,7 +110,7 @@ export default async function Home() {
         <Link href={`/jugadores/${player.id}`} className="card flex items-center justify-between gap-3" data-testid="forma-home">
           <span className="min-w-0">
             <span className="block text-sm text-muted">Tu forma</span>
-            <span className="block font-semibold">{myForm.form == null ? "En evaluación" : `${formLevel(myForm.form)}${myForm.rusty ? " · oxidado" : ""}`}</span>
+            <span className="block font-semibold">{myForm.form == null ? "Sin datos" : `${formLevel(myForm.form)}${myForm.rusty ? ` · ${rustLabel(myForm.misses, myForm.penalty)}` : ""}`}</span>
             {myForm.form != null && <span className="text-xs text-muted">Tendencia: {trendLabel(myForm.trend) ?? "sin datos"}</span>}
           </span>
           <FormBadge f={myForm} />
@@ -152,6 +157,15 @@ export default async function Home() {
         </Link>
       ) : (
         !next && <p className="card text-muted">Aún no hay partidos.</p>
+      )}
+      {month && month.awards.length > 0 && (
+        <Link href={`/mes/${month.month.slice(0, 7)}`} className="card block" data-testid="premios-mes">
+          <p className="text-sm text-muted">Premios de {new Date(`${month.month}T00:00:00Z`).toLocaleDateString("es-ES", { timeZone: "UTC", month: "long", year: "numeric" })}</p>
+          {MONTH_AWARDS.slice(0, 2).map((def) => {
+            const a = month.awards.find((x) => x.key === def.key);
+            return a && <p key={def.key} className="break-words font-semibold">{def.emoji} {def.label}: {a.holders.map((h) => h.display_name).join(" y ")}</p>;
+          })}
+        </Link>
       )}
       {(news.length > 0 || issue?.pending) && (
         <section className="card" data-testid="ultima-hora">

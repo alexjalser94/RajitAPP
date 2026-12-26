@@ -63,7 +63,7 @@ select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.p
                          and p.proname ~ '^(notif_|push_|my_inbox|mark_all_notif|admin_announce|admin_push|my_notification_prefs|set_notification_prefs|matches_notify_change)'
                          and p.prosrc ~* '\m(ratings|ballots|award_votes|month_votes)\M|private\.'), 'ninguna función de push lee votos ni private');
 select is((select array_agg(k order by k) from jsonb_object_keys(public.notif_params()->'kinds') k),
-  (select array_agg(x order by x) from unnest(array['alineacion', 'asistencia_pendiente', 'cartas_campana', 'comunicado', 'humometro', 'humometro_pendiente', 'mision_asignada', 'mision_resultado', 'partido_cambio',
+  (select array_agg(x order by x) from unnest(array['alineacion', 'asistencia_pendiente', 'cartas_campana', 'comunicado', 'humometro', 'humometro_pendiente', 'mes_cerrado', 'mision_asignada', 'mision_resultado', 'partido_cambio',
         'partido_cancelado', 'partido_nuevo', 'prensa_edicion', 'prensa_entrevista', 'rajada', 'reto_cancelado', 'reto_recibido', 'reto_respondido', 'reto_resultado', 'resultados',
         'votacion_abierta']) x), 'catálogo de kinds (igual que KINDS en lib/notifications.ts)');
 select ok(not exists (select 1 from pg_proc where proname = 'my_push_devices'

@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.36";
+export const APP_VERSION = "1.0.40";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,59 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.40",
+    date: "2026-12-25",
+    title: "El mes se publica solo",
+    summary: "Se acabó votar el Jugador del mes: los premios salen de los datos y El Rajitas les dedica un especial.",
+    items: [
+      ...h("25 dic · Premios del mes", [
+        ["Ya no hay votación mensual. Las votaciones antiguas se pueden consultar en cada mes como «Votación (archivo)».", m(140)],
+        ["Al cerrar un mes, El Rajitas publica un especial y recibes un único aviso. Inicio muestra el Jugador y el Paquete del último mes cerrado.", m(140)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.39",
+    date: "2026-12-25",
+    title: "Premios del mes con dinero",
+    summary: "Desde enero de 2027, el Jugador del Mes gana 5 € de valor y el Paquete del Mes pierde 5 €.",
+    items: [
+      ...h("25 dic · Premios del mes", [
+        ["Desde enero de 2027: +5 € al Jugador del Mes y −5 € al Paquete del Mes. Si se comparte, cada uno recibe el importe entero. Diciembre de 2026 y anteriores no mueven dinero.", m(139)],
+        ["En la gráfica de valor puedes ver de dónde sale cada subida o bajada.", m(139)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.38",
+    date: "2026-12-25",
+    title: "Premios del mes v2",
+    summary: "40 categorías mensuales: nuevas para DT, retos, misiones, cartas, prensa y Humómetro.",
+    items: [
+      ...h("25 dic · Premios del mes", [
+        ["40 categorías en tres grupos: positivos, negativos y complementarios. Si no hay ganador, se explica por qué.", m(138)],
+        ["Nuevos premios: mejor y peor DT, retos, misiones, trofeos, cartas, portadas y Humómetro. Porra, Fantasy, Turista y Récordman salen como inactivos.", m(138)],
+        ["Pelotazo y Crack del mes miran solo el mercado deportivo. Hombre de moda, Congelado, DT y Humómetro necesitan al menos dos candidatos distintos.", m(138)],
+        ["Cambian de nombre: Jugador del Mes (antes Mejor puntuación) y Escopeta del Mes (antes Francotirador).", m(138)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.37",
+    date: "2026-12-25",
+    title: "Estado de forma v2",
+    summary: "La forma se ve desde el primer partido y baja si dejas de jugar.",
+    items: [
+      ...h("25 dic · Estado de forma", [
+        ["La nota pesa ahora el 80 %, los premios el 15 % y las chapas el 5 %. También en los premios mensuales y el Museo.", m(137)],
+        ["Tu forma aparece desde el primer partido con nota; con menos de 5 es provisional.", m(137)],
+        ["No jugar resta rodaje, hasta 25 puntos, y cada partido jugado recupera 5. No afecta a tu nota ni a tu valor.", m(137)],
+        ["Tu ficha separa el rendimiento reciente de la falta de rodaje, también en la gráfica.", m(137)],
+        ["La forma del equipo se calcula desde el primer partido.", m(137)],
+      ]),
+    ],
+  },
   {
     version: "1.0.36",
     date: "2026-12-25",

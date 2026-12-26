@@ -136,8 +136,8 @@ export function headline(n: News, modalityLabel: (k: string) => string = (k) => 
     const mes = m ? new Date(Number(y), Number(m) - 1, 1).toLocaleString("es-ES", { month: "long" }) : "el mes";
     const best = names("mejor_puntuacion"), worst = names("paquete");
     const body = [`Cerrado ${mes}${y ? ` de ${y}` : ""}: ${aw.length} premios repartidos.`];
-    if (best) body.push(`${best}, Jugador del mes.`);
-    if (worst) body.push(`${worst}, Paquete del mes.`);
+    if (best) body.push(`${best}, Jugador del Mes.`);
+    if (worst) body.push(`${worst}, Paquete del Mes.`);
     return { title: pick(n.event_key, best ? [`${best}, el mejor de ${mes}`, `${mes}: manda ${best}`] : [`Premios de ${mes}`, `Así acabó ${mes}`]), body };
   }
   if (n.kind === "gala") {

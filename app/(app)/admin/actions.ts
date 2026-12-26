@@ -239,25 +239,6 @@ export async function closeInvite(code: string): Promise<ActionState> {
   return { ok: "Enlace cerrado." };
 }
 
-export async function openMonthPoll(_: ActionState, fd: FormData): Promise<ActionState> {
-  try {
-    const { supabase } = await admin();
-    const month = str(fd, "month");
-    const hours = Number(str(fd, "hours"));
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Mes inválido.");
-    if (!(hours > 0 && hours <= 24 * 30)) throw new Error("Horas de votación: 1-720.");
-    const { error } = await supabase.rpc("open_month_poll", {
-      p_month: `${month}-01`,
-      p_closes_at: new Date(Date.now() + hours * 3600_000).toISOString(),
-    });
-    if (error) throw new Error(error.message);
-    revalidatePath(`/mes/${month}`);
-    return { ok: `Votación de ${month} abierta.` };
-  } catch (e) {
-    return fail(e);
-  }
-}
-
 export async function saveReportAdmin(match: string, player: string, _: ActionState, fd: FormData): Promise<ActionState> {
   try {
     const { supabase } = await admin();

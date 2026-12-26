@@ -1,5 +1,5 @@
 // Catalogo y plantillas de notificaciones. Puro (sin DOM ni Supabase) para poder probarlo con node --test.
-// El catalogo vive TAMBIEN en SQL (notif_params, 0125): lo vigilan lib/notifications.test.mjs y notificaciones_push_test.sql.
+// El catalogo vive TAMBIEN en SQL (notif_params, 0140): lo vigilan lib/notifications.test.mjs y notificaciones_push_test.sql.
 // Privacidad: el texto de PUSH (pantalla bloqueada) es generico: nunca notas, marcador, ganador de reto,
 // contenido de mision, votos ni resultados. Los params solo se usan para rival, titulo y cuerpo de comunicados.
 
@@ -34,6 +34,7 @@ export const KINDS: Record<string, { cat: NotifCategory; push: boolean; urgent?:
   humometro_pendiente: { cat: "humometro", push: true, icon: "🔥" },
   cartas_campana: { cat: "votaciones", push: true, icon: "🃏" },
   prensa_edicion: { cat: "prensa", push: true, icon: "📰" },
+  mes_cerrado: { cat: "prensa", push: true, icon: "🏅" },
   prensa_entrevista: { cat: "prensa", push: true, icon: "🎙️" },
   comunicado: { cat: "comunicados", push: true, icon: "📣" },
   rajada: { cat: "logros", push: false, icon: "🗣️" },
@@ -81,6 +82,7 @@ function texts(n: NotifRow, forPush: boolean): { title: string; body: string; pa
     case "humometro_pendiente": return { title: "🔥 ¿Cuánto humo vendes?", body: `Aún no has hecho tu pronóstico para ${J}.`, path: m };
     case "cartas_campana": return { title: "🃏 Valora a tus compañeros", body: n.params?.fase === "ultimas" ? "Última llamada: la campaña de cartas se cierra pronto. Si te falta alguien, es ahora." : "Hay una campaña de cartas abierta.", path: "/cartas/valorar" };
     case "prensa_edicion": return { title: "📰 El Rajitas ya está en los quioscos", body: "Descubre a quién le ha tocado salir en portada.", path: n.ref_id ? `/prensa?n=${n.ref_id}` : "/prensa" };
+    case "mes_cerrado": return { title: "🏅 Premios del mes", body: "El mes ya tiene héroes y damnificados.", path: typeof n.params?.month === "string" ? `/mes/${n.params.month}` : "/mes" };
     case "prensa_entrevista": return { title: "🎙️ La prensa te reclama", body: n.params?.dt === true ? "El banquillo tiene cita con la prensa." : "Tienes preguntas pendientes.", path: "/prensa" };
     case "comunicado": {
       const t = str(n.params?.title, 60) || "Comunicado";

@@ -1,14 +1,21 @@
-import { MONTH_AWARDS, fmtAwardValue, type MonthAwards, type MonthBadge, type MonthHolder } from "@/lib/monthly";
+import { MONTH_AWARDS, fmtAwardValue, type MonthAwards, type MonthBadge, type MonthHolder, type MonthMoney } from "@/lib/monthly";
 import { signAvatars } from "@/lib/session";
 import type { createClient } from "@/lib/supabase/server";
 import { Avatar } from "../../../ui";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-// RajitAwards del mes (0099): premios automáticos derivados, encima de la votación del mes (0067).
+const FAMILIES = [["pos", "Positivos"], ["neg", "Negativos"], ["extra", "Complementarios"]] as const;
+
+// RajitAwards del mes (0099): premios automáticos derivados.
 export async function MonthlyAwards({ supabase, month }: { supabase: Client; month: string }) {
-  const { data } = await supabase.rpc("month_awards", { p_month: month });
+  const [{ data }, { data: money, error }] = await Promise.all([
+    supabase.rpc("month_awards", { p_month: month }),
+    supabase.rpc("month_money", { p_month: month }),
+  ]);
+  if (error) console.error("month_money", error.message);
   const d = data as MonthAwards | null;
+  const cash = money as MonthMoney | null;
   if (!d) return null;
   const urls = await signAvatars(supabase, [
     ...d.awards.flatMap((a) => a.holders.map((h) => h.avatar_path)),
@@ -29,6 +36,15 @@ export async function MonthlyAwards({ supabase, month }: { supabase: Client; mon
       ))}
     </span>
   );
+  const empty = (key: string) => {
+    const st = d.status_by_key[key];
+    return (
+      <span className="text-xs text-muted">
+        {st?.status === "inactivo" ? "Inactivo" : "Desierto"}
+        {st && <span className="block opacity-80">{st.reason}</span>}
+      </span>
+    );
+  };
   const badge = (title: string, b: MonthBadge) =>
     b && (
       <div className="flex flex-col gap-1">
@@ -55,31 +71,45 @@ export async function MonthlyAwards({ supabase, month }: { supabase: Client; mon
                 <span className="shrink-0 font-mono font-bold text-accent">{fmtAwardValue(a.value, def.unit)}</span>
               </div>
             ) : (
-              <p className="text-sm text-muted">Desierto</p>
+              empty(def.key)
             )}
           </div>
         );
       })}
       <p className="-mt-2 text-xs text-muted">Puntuación global de 0 a 100, no es la nota. Mínimo {d.min_matches} partidos.</p>
+      {cash && Number(cash.pay) > 0 && (
+        <p className="text-sm">
+          {cash.frozen
+            ? cash.holders.length
+              ? `En el mercado: ${cash.holders.map((h) => `${h.display_name} ${Number(h.delta) > 0 ? "+" : "−"}${Math.abs(Number(h.delta))} €`).join(" · ")}`
+              : "Sin premios en dinero este mes."
+            : `Al cerrar el mes: Jugador del Mes +${cash.pay} € y Paquete del Mes −${cash.pay} € en el mercado.`}
+        </p>
+      )}
 
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
-        {rest.map((def) => {
-          const a = byKey.get(def.key);
-          return (
-            <li key={def.key} className={`flex flex-col gap-1 rounded-xl border p-2 ${def.neg ? "border-danger/40" : "border-line"} bg-sunken`}>
-              <p className="text-xs font-semibold">{def.emoji} {def.label}</p>
-              {a ? (
-                <>
-                  {holders(a.holders)}
-                  <span className="font-mono text-xs text-muted">{fmtAwardValue(a.value, def.unit)}</span>
-                </>
-              ) : (
-                <span className="text-xs text-muted">Desierto</span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {FAMILIES.map(([fam, title]) => (
+        <div key={fam} className="flex flex-col gap-2">
+          <h3 className="font-semibold">{title}</h3>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+            {rest.filter((def) => def.fam === fam).map((def) => {
+              const a = byKey.get(def.key);
+              return (
+                <li key={def.key} className={`flex flex-col gap-1 rounded-xl border p-2 ${def.neg ? "border-danger/40" : "border-line"} bg-sunken`}>
+                  <p className="text-xs font-semibold">{def.emoji} {def.label}</p>
+                  {a ? (
+                    <>
+                      {holders(a.holders)}
+                      <span className="font-mono text-xs text-muted">{fmtAwardValue(a.value, def.unit)}</span>
+                    </>
+                  ) : (
+                    empty(def.key)
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
 
       {(d.badges.positive || d.badges.negative) && (
         <div className="flex flex-col gap-2">

@@ -53,9 +53,24 @@ export const STREAKS: Record<string, { label: string; good: boolean; min: number
   neg_gt_pos: { label: "Circo ambulante", good: false, min: 3 },
 };
 
-/** Etiqueta de nivel; null = «En evaluación» (menos de 3 partidos). */
+/** Etiqueta de nivel; null = «Sin datos» (ningún partido con nota). */
 export function formLevel(form: number | null): string | null {
   return form == null ? null : (byMin(LEVELS, form)?.label ?? null);
+}
+
+// Rodaje (0137) por ausencias seguidas. Es independiente del nivel de forma.
+const RUST: readonly Band[] = [
+  { min: 9, label: "Pieza de museo" },
+  { min: 6, label: "Telarañas" },
+  { min: 4, label: "Oxidado" },
+  { min: 3, label: "Falta de rodaje" },
+  { min: 2, label: "Sin ritmo" },
+  { min: 0, label: "Activo" },
+];
+
+/** Estado de rodaje; «Recuperando rodaje» si arrastra penalización de una racha de ausencias anterior. */
+export function rustLabel(misses: number, penalty: number): string {
+  return misses < 2 && penalty > misses * 2 ? "Recuperando rodaje" : byMin(RUST, misses)!.label;
 }
 
 /** Etiqueta de tendencia; null = «sin datos». */
@@ -94,17 +109,22 @@ export const teamLevel = (form: number | null) => (form == null ? null : (byMin(
 type TeamStreak = { current: number; best: number };
 export type TeamForm = {
   form: number | null; band: number | null; n: number; trend: number | null;
-  last: { match_id: string; res: "V" | "E" | "D"; gf: number; ga: number; r: number }[];
+  last: { match_id: string; res: "V" | "E" | "D"; gf: number; ga: number; r: number; incomplete: boolean }[];
   streaks: Record<"win" | "unbeaten" | "loss" | "winless" | "scoring" | "clean", TeamStreak>;
 };
 export const TEAM_STREAKS = { win: "victorias", unbeaten: "sin perder", loss: "derrotas", winless: "sin ganar", scoring: "marcando", clean: "portería a cero" } as const;
 
-/** Fila de player_form (0091). */
+/** Fila de player_form (0137): form = base - penalty; provisional = menos de 5 partidos con nota. */
 export type PlayerForm = {
-  player_id: string; form: number | null; form_raw: number | null; trend: number | null; n: number; rusty: boolean;
+  player_id: string; form: number | null; trend: number | null; n: number; rusty: boolean;
   last_scores: number[] | null; habitual: number | null; recent: number | null; streaks: Record<string, number> | null;
+  base: number | null; penalty: number; misses: number; provisional: boolean | null; delta_last: number | null;
 };
-export type FormPoint = { match_id: string; jornada: number | null; played_on: string; r: number; f: number | null };
+/** Fila de form_history (0137): una por partido del equipo; r y score son null si no jugó o no tuvo nota. */
+export type FormPoint = {
+  match_id: string; jornada: number | null; played_on: string; played: boolean; r: number | null; b: number | null;
+  penalty: number; f: number | null; score: number | null; provisional: boolean | null;
+};
 
 /** Color del nivel y flecha de tendencia para la UI. */
 export const levelTone = (f: number) => (f >= 65 ? "text-success" : f >= 45 ? "text-muted" : "text-danger");

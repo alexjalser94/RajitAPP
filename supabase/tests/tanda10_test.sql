@@ -101,7 +101,7 @@ select lives_ok($$insert into public.month_ballots (month, voter_id, category) v
   (date_trunc('month', current_date)::date, 'b6700000-0000-0000-0000-000000000001', 'trozo')$$, 'un recibo por categoría');
 set local role authenticated;
 select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b6700000-0000-0000-0000-000000000002', 'otra')$$,
-  'P0001', 'categoria invalida', 'categoría inválida');
+  '42501', null, 'votación mensual retirada (0140)');
 reset role;
 
 select * from finish();

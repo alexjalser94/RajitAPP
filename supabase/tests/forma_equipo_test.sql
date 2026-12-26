@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(24);
+select plan(25);
 
 -- 0108 Forma del equipo y noticias de récords/forma. p4-p6 votan (recibos); p7 sin ficha (no miembro).
 insert into auth.users (id, email)
@@ -30,26 +30,27 @@ select ('c9108000-0000-0000-0000-00000000000' || i)::uuid, ('b9108000-0000-0000-
 set local session_replication_role = replica; -- M5 con recibos y cancelado: solo lo excluye «cancelado»
 update public.matches set cancelled = true where jornada = 5;
 set local session_replication_role = origin;
--- Nota colectiva solo en M1: p1 saca 6 (k = 3) -> 60.
+-- Nota colectiva solo en M1: p1 saca 6 (k = 3) -> 66,67.
 insert into public.ratings (match_id, target_id, kind, score)
 select 'c9108000-0000-0000-0000-000000000001', 'b9108000-0000-0000-0000-000000000001', 'player', 6 from generate_series(1, 3);
 
 select set_config('request.jwt.claims', '{"sub":"a9108000-0000-0000-0000-000000000004","role":"authenticated"}', true);
 
--- < 3 partidos visibles: sin forma (M3/M4 aún sin publicar)
+-- R1 = 50 + .2*80 + .3*66,67 = 86; R2 = 25 + 10 + .3*50 (sin nota: neutral) = 50; F = (.35 R2 + .25 R1)/.6 = 65
 update public.matches set published = false where jornada in (3, 4);
-select is(public.team_form()->'form', 'null'::jsonb, '< 3 partidos = form null');
+select is((public.team_form()->>'form')::int, 65, 'forma desde el primer partido');
+select is((select array_agg(l->>'incomplete') from jsonb_array_elements(public.team_form()->'last') l), '{true,false}', 'sin nota colectiva: incompleto');
 select is((public.team_form()->>'n')::int, 2, 'n = 2');
 update public.matches set published = true where jornada = 3;
--- R1 = 50 + .2*80 + .3*60 = 84; R2 = 35/.7 = 50; R3 = 6/.7; F = (.35 R3 + .25 R2 + .2 R1)/.8 = 40,4
-select is((public.team_form()->>'form')::int, 40, 'F con 3 partidos (nota renormalizada)');
+-- R3 = 0 + 6 + 15 = 21; F = (.35 R3 + .25 R2 + .2 R1)/.8 = 46,3
+select is((public.team_form()->>'form')::int, 46, 'F con 3 partidos');
 select is((public.team_form()->>'band')::int, 40, 'banda 40-49');
 update public.matches set published = true where jornada = 4;
 create temp table tf as select public.team_form() j;
-select is((select (j->>'form')::int from tf), 58, 'F con 4 partidos = 57,85 -> 58');
+select is((select (j->>'form')::int from tf), 57, 'F con 4 partidos = 57,09 -> 57');
 select is((select (j->>'band')::int from tf), 50, 'banda 50-59');
 select is((select (j->>'n')::int from tf), 4, 'cancelado y sin results_visible fuera');
-select is((select j->'trend' from tf), 'null'::jsonb, 'tendencia sin F de hace 3 partidos');
+select is((select (j->>'trend')::int from tf), -29, 'tendencia contra la F de hace 3 partidos (57 - 86)');
 select is((select j->'last'->0->>'res' from tf), 'V', 'último resultado primero');
 select is((select jsonb_array_length(j->'last') from tf), 4, 'últimos partidos');
 select is((select j->'streaks'->'unbeaten' from tf), '{"current":1,"best":2}'::jsonb, 'racha sin perder');
@@ -74,14 +75,24 @@ select is((select count(*)::int from public.news where event_key = 'record:goles
 select is((select record_base->>'goles_partido' from public.press_state), '4', 'la línea base sube');
 select ok(not exists (select 1 from public.news where event_key like 'record:goles_total%'), 'acumulados sin noticia');
 
--- Forma: p2 juega M2-M4 con 10 (R = 85) -> cruza 85; p3 con -2 y ÑVP (R = 5) -> cruza 15.
+-- Forma: p2 juega 5 partidos con 10 (R = 90) -> cruza 85; p3 con -2 y ÑVP (R = 2,5) -> cruza 15. Con M2-M4 no basta: la
+-- noticia exige F consolidada (5 partidos), así que se añaden dos anteriores (M7 y M8).
+insert into public.matches (id, jornada, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at, created_by)
+select ('c9108000-0000-0000-0000-00000000000' || i)::uuid, i, current_date - (60 - i), '00:00', 'Eq' || i, true, true, 1, 0,
+       now() - interval '1 minute', 'b9108000-0000-0000-0000-000000000001' from generate_series(7, 8) i;
+insert into public.attendance (match_id, player_id, role)
+select ('c9108000-0000-0000-0000-00000000000' || i)::uuid, ('b9108000-0000-0000-0000-00000000000' || p)::uuid, 'played'
+  from generate_series(7, 8) i, generate_series(2, 3) p;
+insert into public.ballots (match_id, voter_id)
+select ('c9108000-0000-0000-0000-00000000000' || i)::uuid, ('b9108000-0000-0000-0000-00000000000' || v)::uuid
+  from generate_series(7, 8) i, generate_series(4, 6) v;
 insert into public.ratings (match_id, target_id, kind, score)
 select ('c9108000-0000-0000-0000-00000000000' || i)::uuid, ('b9108000-0000-0000-0000-00000000000' || p)::uuid, 'player',
        case p when 2 then 10 else -2 end
-  from generate_series(2, 4) i, generate_series(2, 3) p, generate_series(1, 3);
+  from unnest('{2,3,4,7,8}'::int[]) i, generate_series(2, 3) p, generate_series(1, 3);
 insert into public.award_votes (match_id, award, target_id)
 select ('c9108000-0000-0000-0000-00000000000' || i)::uuid, 'vaya_dia', 'b9108000-0000-0000-0000-000000000003'
-  from generate_series(2, 4) i;
+  from unnest('{2,3,4,7,8}'::int[]) i;
 select public.press_records_forma();
 select is((select count(*)::int from public.news where kind = 'forma'), 0, 'forma: partidos anteriores a la línea base, sin noticias');
 update public.press_state set forma_base = '-infinity', forma_check = '-infinity' where id;

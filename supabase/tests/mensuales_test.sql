@@ -52,10 +52,10 @@ select set_config('request.jwt.claims', '{"sub":"a9900000-0000-0000-0000-0000000
 -- global_score
 create temp table gs as select * from public.global_score('2020-03-01', '2020-03-31');
 select is((select round(n, 3) from gs where player_id = pg_temp.p(1)), 83.333, 'N = 100(8+2)/12');
-select is((select round(p, 3) from gs where player_id = pg_temp.p(1)), 83.333, 'P = 50 + 50(3·2 MVP)/(3·3)');
-select is((select round(c, 3) from gs where player_id = pg_temp.p(1)), 55.556, 'C = 50 + 50·3/(3·9)');
-select is((select round(s, 3) from gs where player_id = pg_temp.p(1)), 79.167, 'S = .60N + .25P + .15C');
-select is((select round(s, 3) from gs where player_id = pg_temp.p(2)), 58.750, 'S p2 con 3 chapas negativas');
+select is((select round(p, 3) from gs where player_id = pg_temp.p(1)), 83.333, 'P = media de 100, 100 y 50');
+select is((select round(c, 3) from gs where player_id = pg_temp.p(1)), 55.556, 'C = media de 66,7, 50 y 50');
+select is((select round(s, 3) from gs where player_id = pg_temp.p(1)), 81.944, 'S = media de R (.80N + .15P + .05C)');
+select is((select round(s, 3) from gs where player_id = pg_temp.p(2)), 62.917, 'S p2 con 3 chapas negativas');
 select is((select matches from gs where player_id = pg_temp.p(3)), 1, 'objetivo con 2 valoraciones excluido');
 
 create temp table ma as select public.month_awards('2020-03-01') j;
@@ -68,7 +68,7 @@ select is((select j->>'status' from ma), 'final', 'marzo cerrado: definitivo');
 select is((select (j->>'team_matches')::int || '/' || (j->>'pending') from ma), '3/0', 'cancelado fuera de team y pend');
 select is((select (j->>'min_matches')::int from ma), 2, 'mínimo = max(2, ceil(3·0,5))');
 select is(pg_temp.who('mejor_puntuacion'), 'ME1', 'mejor puntuación');
-select is(round((pg_temp.aw('mejor_puntuacion')->>'value')::numeric, 3), 79.167, 'valor = S');
+select is(round((pg_temp.aw('mejor_puntuacion')->>'value')::numeric, 3), 81.944, 'valor = S');
 select is(pg_temp.who('paquete'), 'ME2', 'paquete');
 select is(pg_temp.who('bota') || ':' || (pg_temp.aw('bota')->>'value'), 'ME1:2', 'bota');
 select is(pg_temp.who('rey'), 'ME1', 'rey');
@@ -83,7 +83,7 @@ select is((select j->'badges'->'positive'->>'key' || '/' || (j->'badges'->'negat
 select ok(not (select r->>'eligible' from ma, jsonb_array_elements(ma.j->'race') r where r->>'display_name' = 'ME3')::boolean,
           'ME3 con 1 PJ no elegible');
 select ok((select array_agg(k order by k) from ma, jsonb_object_keys(ma.j) k)
-          = '{awards,badges,min_matches,month,pending,race,status,team_matches}'
+          = '{awards,badges,min_matches,month,pending,race,status,status_by_key,team_matches,top3}'
       and (select array_agg(k order by k) from jsonb_object_keys(pg_temp.aw('bota')->'holders'->0) k) = '{avatar_path,display_name,player_id}',
           'salida sin ids de votos, comment_key ni nº de recibos');
 select is(public.month_awards('2020-03-01'), (select j from ma), 'estable entre llamadas');
@@ -104,7 +104,6 @@ select ok(not exists (select 1 from jsonb_array_elements(public.month_awards('20
 select ok(has_function_privilege('authenticated', 'public.month_awards(date)', 'execute')
       and not has_function_privilege('anon', 'public.month_awards(date)', 'execute')
       and not has_function_privilege('authenticated', 'public.global_score(date, date)', 'execute')
-      and not has_function_privilege('authenticated', 'public.global_score_params()', 'execute')
       and not has_function_privilege('authenticated', 'public.month_params()', 'execute'), 'permisos');
 select ok(strpos(d, 'public.ratings') = 0 and strpos(d, 'public.ballots') = 0 and strpos(d, 'public.award_votes') = 0
       and strpos(d, 'public.month_votes') = 0, 'sin lectura directa de tablas de voto')

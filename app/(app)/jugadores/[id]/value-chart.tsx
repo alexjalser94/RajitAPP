@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export type ChartPoint = { label: string; value: number; delta: number | null };
+export type ChartPoint = { label: string; value: number; delta: number | null; detail?: string };
 
 const W = 320, H = 160, PX = 14, PT = 22, PB = 24;
 const eur = (v: number) => v.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
@@ -65,6 +65,7 @@ export default function ValueChart({ points }: { points: ChartPoint[] }) {
         </p>
         <button type="button" onClick={() => go(1)} disabled={sel === points.length - 1} aria-label="Partido siguiente" className="btn-ghost min-h-11 min-w-11 shrink-0 !px-0">›</button>
       </div>
+      {cur.detail && <p className="break-words text-center text-xs text-muted">{cur.detail}</p>}
     </div>
   );
 }

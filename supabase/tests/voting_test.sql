@@ -1,7 +1,7 @@
 begin;
 set local time zone 'UTC';
 create extension if not exists pgtap with schema extensions;
-select plan(244);
+select plan(236);
 
 -- Fixtures (como postgres). uN = auth user, pN = jugador.
 insert into auth.users (id, email)
@@ -334,26 +334,18 @@ select is(public.match_summary('c0000000-0000-0000-0000-000000000002'), null::js
 select is((public.season_wrapped(extract(year from current_date)::int)->>'rated'), '2', 'wrapped: partidos puntuados');
 select is((public.season_wrapped(extract(year from current_date)::int)->'best'->>'opponent'), 'Rival', 'wrapped: mejor partido');
 select throws_ok($$select public.open_month_poll(date_trunc('month', current_date)::date, now() + interval '2 days')$$,
-  '42501', 'solo administradores', 'no admin no abre votacion del mes');
+  '42501', null, 'mes: ya no se abren votaciones (0140)');
 select throws_ok($$select * from public.stat_rows()$$, '42501', null, 'authenticated no ejecuta stat_rows');
 
 select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000002')$$,
-  'P0001', 'no puedes votarte', 'mes: no votarse a si mismo');
-select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000003')$$,
-  'P0001', 'candidato no valido', 'mes: solo candidatos');
-select lives_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000006')$$,
-  'mes: voto valido');
-select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000006')$$,
-  '23505', 'ya votaste', 'mes: doble voto falla');
-select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000007","role":"authenticated"}', true);
-select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000002')$$,
-  'P0001', 'no asististe a ningun partido del mes', 'mes: no asistente no vota');
-select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-select lives_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000002')$$,
-  'mes: p1 vota');
-select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
-select lives_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000002')$$,
-  'mes: lesionado del mes vota');
+  '42501', null, 'mes: ya no se vota (0140)');
+-- Encuesta histórica: recibos y votos como los dejó la función retirada.
+reset role;
+insert into public.month_ballots (month, voter_id)
+select date_trunc('month', current_date)::date, ('b0000000-0000-0000-0000-00000000000' || n)::uuid from (values (1), (2), (4)) v(n);
+insert into public.month_votes (month, target_id)
+select date_trunc('month', current_date)::date, ('b0000000-0000-0000-0000-00000000000' || n)::uuid from (values (2), (2), (6)) v(n);
+set local role authenticated;
 select is((select count(*) from public.month_results(date_trunc('month', current_date)::date)), 0::bigint,
   'mes: resultados vacios con votacion abierta');
 reset role;
@@ -362,8 +354,6 @@ set local role authenticated;
 select is((select votes from public.month_results(date_trunc('month', current_date)::date)
             where player_id = 'b0000000-0000-0000-0000-000000000002'), 2::bigint,
   'mes: resultados tras cierre con 3 recibos');
-select throws_ok($$select public.submit_month_vote(date_trunc('month', current_date)::date, 'b0000000-0000-0000-0000-000000000002')$$,
-  'P0001', 'votacion cerrada', 'mes: votar tras cierre falla');
 
 -- No miembro (p6, perfil incompleto) no ve estadisticas.
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000006","role":"authenticated"}', true);
@@ -377,10 +367,8 @@ reset role;
 update public.players set is_admin = true where id = 'b0000000-0000-0000-0000-000000000001';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-select lives_ok($$select public.open_month_poll((date_trunc('month', current_date) + interval '1 month')::date, now() + interval '2 days')$$,
-  'admin abre votacion del mes');
-select throws_ok($$select public.open_month_poll('2026-01-15', now() + interval '2 days')$$,
-  'P0001', 'mes invalido', 'mes que no empieza en dia 1 rechazado');
+select throws_ok($$select public.open_month_poll((date_trunc('month', current_date) + interval '1 month')::date, now() + interval '2 days')$$,
+  '42501', null, 'mes: tampoco el admin abre votaciones');
 select lives_ok($$select * from public.my_notifications()$$, 'my_notifications ejecuta');
 select is((select count(*) from public.my_trophies(extract(year from current_date)::int)), 339::bigint,
   'my_trophies devuelve el catalogo');

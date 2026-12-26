@@ -72,8 +72,8 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
       <Link href="/mes" className="card flex min-h-14 items-center gap-3 !py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--me-brand)]">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] text-xl" aria-hidden>🏅</span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-semibold">Jugador del mes</span>
-          <span className="text-xs text-muted">Vota o mira el resultado</span>
+          <span className="font-semibold">Premios del mes</span>
+          <span className="text-xs text-muted">Jugador, Paquete y el resto de RajitAwards</span>
         </span>
         <span className="text-2xl text-muted" aria-hidden>›</span>
       </Link>

@@ -151,16 +151,29 @@ export async function marketValues(supabase: Db) {
   return Object.fromEntries(((data ?? []) as MarketValue[]).map((m) => [m.player_id, m]));
 }
 
+const SOURCES: Record<string, string> = {
+  sport: "Partido", challenge: "Retos", mission: "Misión", goal: "Objetivos", humo: "Humómetro", monthly: "Premio del mes",
+};
+
 // Tarjeta "Valor de mercado" del perfil (propio o ajeno).
 export async function MarketCard({ supabase, playerId, mv }: { supabase: Db; playerId: string; mv?: MarketValue; info?: boolean /* obsoleto: el icono ⓘ siempre se muestra */ }) {
-  const { data } = await supabase.rpc("market_value_history", { p_player: playerId });
+  const [{ data }, { data: origins, error }] = await Promise.all([
+    supabase.rpc("market_value_history", { p_player: playerId }),
+    supabase.rpc("player_market_moves", { p_player: playerId }),
+  ]);
+  if (error) console.error("player_market_moves", error.message);
+  const detail = new Map<string, string[]>();
+  for (const o of (origins ?? []) as { match_id: string; source: string; delta: number }[]) {
+    const part = `${SOURCES[o.source] ?? o.source} ${Number(o.delta) > 0 ? "+" : ""}${fmtEur(Number(o.delta))}`;
+    detail.set(o.match_id, [...(detail.get(o.match_id) ?? []), part]);
+  }
   const all = (data ?? []) as MarketMove[]; // más reciente primero
   const moves = all.slice(0, 8);
   const label = (m: MarketMove) => (m.jornada ? `J${m.jornada}` : new Date(m.played_on).toLocaleDateString("es-ES", { day: "numeric", month: "short" }));
   const chrono = [...all].reverse();
   const points: ChartPoint[] = chrono.length
     ? [{ label: "Inicio", value: Number(chrono[0].value_after) - Number(chrono[0].delta), delta: null },
-       ...chrono.map((m) => ({ label: label(m), value: Number(m.value_after), delta: Number(m.delta) }))]
+       ...chrono.map((m) => ({ label: label(m), value: Number(m.value_after), delta: Number(m.delta), detail: detail.get(m.match_id)?.join(" · ") }))]
     : [];
   const value = Number(mv?.value ?? moves[0]?.value_after ?? 100);
   const status = mv?.status ?? marketStatus(value);

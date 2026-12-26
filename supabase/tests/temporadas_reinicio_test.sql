@@ -94,10 +94,10 @@ select is((select count(*)::int || '/' || sum(played)::int from public.season_ra
 select is(public.season_wrapped(2025, 'b1090000-0000-0000-0000-000000000001'), (select v from q where k = 'a_w25'), 'wrapped viejo intacto');
 select is((select (w->>'played') || '/' || (w->>'rated') from public.season_wrapped(2026, 'b1090000-0000-0000-0000-000000000001') w), '1/1',
           'wrapped nuevo: solo el partido nuevo');
-select is((select n || '/' || coalesce(form::text, 'null') from public.player_form('b1090000-0000-0000-0000-000000000001')), '1/null',
-          'player_form: n = 1 y forma null');
-select is((select f from public.form_series() where player_id = 'b1090000-0000-0000-0000-000000000001'
-            and match_id = 'c1090000-0000-0000-0000-000000000004'), null, 'form_series: F no cruza temporadas');
+select is((select n || '/' || coalesce(form::text, 'null') from public.player_form('b1090000-0000-0000-0000-000000000001')), '1/90',
+          'player_form: n = 1, forma provisional solo con el partido nuevo');
+select is((select k || '/' || (b = r) from public.form_series() where player_id = 'b1090000-0000-0000-0000-000000000001'
+            and match_id = 'c1090000-0000-0000-0000-000000000004'), '1/true', 'form_series: la ventana no cruza temporadas');
 select is((select count(*)::int from (select * from public.trophy_status_v2('b1090000-0000-0000-0000-000000000001')
                                       union all select * from public.trophy_status_v2('b1090000-0000-0000-0000-000000000003')) t
             where t.ok and t.key in ('lehman_brothers', 'el_bitcoin', 'todo_a_cien')), 0, 'sin trofeos de mercado falsos en la frontera');

@@ -10,7 +10,7 @@ const PASS = "e2e-Pass-12345";
 const U = (n: string) => `e2e_f${n}`;
 const NAMES = ["a", "b", "c", "d", "v1", "v2", "v3"].map(U);
 // Notas por partido (10 partidos cerrados, del más antiguo al más reciente). a sube, b se hunde,
-// c solo juega 2 (en evaluación), d juega los 5 primeros y luego desaparece (oxidado).
+// c solo juega 2 (provisional), d juega los 5 primeros y luego desaparece (oxidado); v1-v3 no juegan (sin datos).
 const SCORES: Record<string, (number | null)[]> = {
   a: [6, 6, 6, 7, 8, 9, 10, 10, 9.5, 10],
   b: [8, 7, 6, 4, 3, 2, 2, 2, 2, 2],
@@ -72,7 +72,7 @@ test.beforeAll(async () => {
 test.afterAll(cleanup);
 test.describe.configure({ mode: "serial" });
 
-test("a) termómetro: orden, niveles, en evaluación y oxidado", async ({ page }) => {
+test("a) termómetro: orden, niveles, provisional, inactivos y sin datos", async ({ page }) => {
   await login(page, U("a"));
   await page.goto("/clasificacion?t=forma");
   const rows = page.getByTestId("forma-row");
@@ -83,16 +83,17 @@ test("a) termómetro: orden, niveles, en evaluación y oxidado", async ({ page }
   expect(text[at("a")]).toMatch(/Enchufado|Modo Dios|Balón de Oro/);
   expect(text[at("b")]).toMatch(/Empieza a preocupar|En crisis/);
   expect(text[at("b")]).toMatch(/▼/);
-  const ev = page.locator("section", { has: page.getByRole("heading", { name: "En evaluación" }) });
-  await expect(ev).toContainText(`@${U("c")}`);
-  const ox = page.locator("section", { has: page.getByRole("heading", { name: "Oxidados" }) });
+  expect(text[at("c")]).toContain("Provisional");
+  const sd = page.locator("section", { has: page.getByRole("heading", { name: "Sin datos" }) });
+  await expect(sd).toContainText(`@${U("v1")}`);
+  const ox = page.locator("section", { has: page.getByRole("heading", { name: "Inactivos" }) });
   await expect(ox).toContainText(`@${U("d")}`);
-  await expect(ox).toContainText("oxidado");
-  await expect(ox).toContainText("Futbolista funcional");
+  await expect(ox).toContainText("Oxidado");
+  await expect(ox).toContainText("Empieza a preocupar");
   await page.screenshot({ path: "test-results/forma-termometro.png", fullPage: true });
 });
 
-test("b) perfil: bloque con nivel, habitual, rachas y gráfica; en evaluación; oxidado", async ({ page }) => {
+test("b) perfil: bloque con nivel, habitual, rachas y gráfica; provisional; oxidado", async ({ page }) => {
   await login(page, U("v1"));
   await page.goto(`/jugadores/${pid("a")}`);
   const card = page.getByTestId("forma-jugador");
@@ -103,16 +104,16 @@ test("b) perfil: bloque con nivel, habitual, rachas y gráfica; en evaluación; 
   await expect(card.getByTestId("forma-grafica")).toBeVisible();
   await page.screenshot({ path: "test-results/forma-perfil.png", fullPage: true });
   await page.goto(`/jugadores/${pid("c")}`);
-  await expect(page.getByTestId("forma-jugador")).toContainText("En evaluación: hacen falta 3 partidos");
-  await expect(page.getByTestId("forma-grafica")).toHaveCount(0);
+  await expect(page.getByTestId("forma-jugador")).toContainText("Provisional: 2 de 5 partidos con nota");
+  await expect(page.getByTestId("forma-desglose")).toContainText("Recuperando rodaje");
   await page.goto(`/jugadores/${pid("d")}`);
-  await expect(page.getByTestId("forma-jugador")).toContainText("oxidado");
+  await expect(page.getByTestId("forma-desglose")).toContainText("Oxidado · 5 sin jugar");
 });
 
-test("c) home: tu forma o en evaluación", async ({ page }) => {
+test("c) home: tu forma o sin datos", async ({ page }) => {
   await login(page, U("a"));
   await expect(page.getByTestId("forma-home")).toContainText(/Enchufado|Modo Dios|Balón de Oro/);
   await page.screenshot({ path: "test-results/forma-home.png", fullPage: true });
-  await login(page, U("c"));
-  await expect(page.getByTestId("forma-home")).toContainText("En evaluación");
+  await login(page, U("v1"));
+  await expect(page.getByTestId("forma-home")).toContainText("Sin datos");
 });
