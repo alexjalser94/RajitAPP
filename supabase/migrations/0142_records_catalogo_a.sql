@@ -578,7 +578,10 @@ begin
     union all select 'mortadelo', mi.player_id, count(*)::numeric from mi where mi.state = 'failed' group by mi.player_id
     union all
     select 'coleccionista', t.player_id, count(*)::numeric from public.player_trophies t
-     where (t.unlocked_at at time zone 'Europe/Madrid')::date between v_from and v_to group by t.player_id
+     where (t.unlocked_at at time zone 'Europe/Madrid')::date between v_from and v_to
+       -- Sin los derivados del voto propio ni los meta: el recuento delataría cómo votó.
+       and t.trophy_key not in ('chupapollas', 'saco_boxeo', 'diana', 'caza_tesoros', 'cristobal_colon', 'el_antiheroe')
+     group by t.player_id
     union all
     select 'portadista', u.pid, count(distinct i.id)::numeric
       from public.press_issues i

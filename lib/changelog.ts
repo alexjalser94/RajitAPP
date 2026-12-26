@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.45";
+export const APP_VERSION = "1.0.47";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,32 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.47",
+    date: "2026-12-26",
+    title: "Premios de retos, misiones, cartas y más",
+    summary: "El Museo suma 16 premios honoríficos de temporada de retos, misiones, trofeos, cartas, prensa, Humómetro, objetivos y récords.",
+    items: [
+      ...h("26 dic · Museo", [
+        ["16 premios nuevos, sin dinero: Campeón de Retos, Agente del Año, Carta de Oro, Álbum de Panini, Oráculo, Matrícula de Honor, Rey de los Récords y más.", m(147)],
+        ["Coleccionista del mes y del año ya no cuentan los trofeos que dependen de tu propio voto, para no delatar a quién votaste.", m(147)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.46",
+    date: "2026-12-26",
+    title: "Más premios en el Museo",
+    summary: "El Museo pasa de 25 a 63 premios automáticos de temporada: chapas, disciplina, mercado y estado de forma.",
+    items: [
+      ...h("26 dic · Museo", [
+        ["38 premios nuevos de temporada: uno por cada una de 20 chapas, nueve de forma, El Pelotazo, Bocazas, Punto de Fuga y más.", m(146)],
+        ["Revelación y Fichaje Fraudulento comparan las dos mitades en la primera temporada, con 5 notas en cada una, y después con la anterior.", m(146)],
+        ["Las Pizarras miden puntos, goles, victorias y nota del equipo (mínimo 5 partidos de DT), y Fair Play cuenta tarjetas por partido.", m(146)],
+        ["Los empates se comparten, y los Balones se revelan al final de la gala. Ningún premio mueve dinero todavía.", m(146)],
+      ]),
+    ],
+  },
   {
     version: "1.0.45",
     date: "2026-12-26",

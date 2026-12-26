@@ -62,7 +62,7 @@ values (pg_temp.m(20), 20, date '2026-06-01', '00:00', 'Pend', true, false, fals
 select throws_ok($$select public.certify_season(902)$$, 'La temporada aún no ha terminado.', 'partido sin terminar: no certifica');
 delete from public.matches where id = pg_temp.m(20);
 -- (fin previsto futuro: imposible con la temporada siguiente ya creada; lo cubre 'Crea antes la temporada siguiente')
-select is(public.certify_season(902), 25, 'certifica 25 premios automáticos');
+select is(public.certify_season(902), 79, 'certifica 79 premios automáticos');
 select throws_ok($$select public.admin_upsert_season(902::smallint, '2025/26', date '2025-07-01', date '2026-06-29')$$,
   'Esa temporada ya está certificada y no se puede editar.', 'temporada certificada: no se edita');
 select throws_ok($$select public.admin_upsert_season(903::smallint, '2026/27', date '2026-08-01', date '2027-06-30')$$,
@@ -91,9 +91,9 @@ select is(cardinality(pg_temp.w('los_7_magnificos')), 3, '3 magníficos');
 select is(cardinality(pg_temp.w('los_7_jinetes')), 3, '3 jinetes');
 select ok(not (pg_temp.w('los_7_magnificos') && pg_temp.w('los_7_jinetes')), 'magníficos y jinetes sin solape');
 -- 6 recuentos
-select is(pg_temp.w('bota_oro'), '{}'::uuid[], '4 empatados a goles: bota desierta');
-select is(cardinality(pg_temp.nom('bota_oro')), 4, 'los 4 empatados nominados');
-select is((select metric from public.season_award_results where season_id = 902 and award_key = 'bota_oro'), null, 'desierto sin métrica');
+select is(cardinality(pg_temp.w('bota_oro')), 4, '4 empatados a goles: bota compartida (0146)');
+select is(pg_temp.nom('bota_oro'), '{}'::uuid[], 'nominados iguales a los ganadores: ocultos');
+select is((select metric from public.season_award_results where season_id = 902 and award_key = 'guante_seda'), null, 'desierto sin métrica');
 select is(pg_temp.w('guante_seda'), '{}'::uuid[], '0 asistencias: guante desierto');
 select is(pg_temp.w('revelacion'), '{}'::uuid[], 'sin temporada anterior con datos: revelación desierta');
 
@@ -102,7 +102,7 @@ select pg_temp.as_user(1);
 select ok(not exists (select 1 from jsonb_array_elements(public.season_awards(902)) e where e ? 'winners' or e ? 'metric' or e ? 'deserted'),
           'antes de revelar: sin winners/metric/deserted');
 select pg_temp.as_user(8);
-select is(public.certify_season(902), 25, 'recertificar sin revelar reemplaza');
+select is(public.certify_season(902), 79, 'recertificar sin revelar reemplaza');
 update public.season_award_results set revealed_at = now() where season_id = 902 and award_key = 'balon_bronce';
 select throws_ok($$select public.certify_season(902)$$, 'El Museo de esa temporada ya está publicado.', 'con algo revelado no recertifica');
 select pg_temp.as_user(1);
@@ -112,7 +112,7 @@ select ok((select not (e ? 'winners') from jsonb_array_elements(public.season_aw
           'el resto sigue oculto');
 -- 10 congelado
 update public.match_reports set goals = 9 where match_id = pg_temp.m(2) and player_id = pg_temp.p(3);
-select is(pg_temp.w('bota_oro'), '{}'::uuid[], 'editar un informe tras certificar no cambia el palmarés');
+select is(cardinality(pg_temp.w('bota_oro')), 4, 'editar un informe tras certificar no cambia el palmarés');
 
 -- 11 leyendas
 select is((select match_id from public.legend_rows() where legend_key = 'agente_doble' and player_id = pg_temp.p(4)), pg_temp.m(5),

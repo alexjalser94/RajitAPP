@@ -307,7 +307,9 @@ language sql stable security definer set search_path = '' as $$
     -- Sin los trofeos de récords: un récord no puede alimentarse de su propio premio.
     select 'trofeos_total', t.player_id, lm.match_id, 1
       from public.player_trophies t join lm on lm.d = (t.unlocked_at at time zone 'Europe/Madrid')::date
-     where t.trophy_key not in ('hombre_record', 'dueno_historia', 'orgullo_libros', 'verguenza_libros', 'jekyll_libros')
+     where t.trophy_key not in ('hombre_record', 'dueno_historia', 'orgullo_libros', 'verguenza_libros', 'jekyll_libros',
+                                -- Derivados del voto propio (y metas sobre el total): el recuento delataría cómo votó.
+                                'chupapollas', 'saco_boxeo', 'diana', 'caza_tesoros', 'cristobal_colon', 'el_antiheroe')
     union all
     select 'portadas_total', u.pid, coalesce((select ms.match_id from ms where ms.match_id = n.match_id), lm.match_id), 1
       from public.press_issues i

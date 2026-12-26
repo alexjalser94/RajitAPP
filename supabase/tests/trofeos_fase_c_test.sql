@@ -158,7 +158,7 @@ select is((select (x->>'value')::numeric from jsonb_array_elements(public.record
 select ok(not exists (select 1 from jsonb_array_elements(public.records_book()) x
                        where x->>'key' = 'mercado_subida' and x->'holders' @> jsonb_build_array(jsonb_build_object('player_id', pg_temp.p(1)))),
           'mercado_subida sin el pago de objetivos');
-select ok(pg_get_functiondef('public.museum_compute(int)'::regprocedure) ~ 'goal_paid' and pg_get_functiondef('public.goal_paid(date,date)'::regprocedure) ~ 'season_goal_settlements', 'Museo: el_diamante/wallapop restan objetivos');
+select ok(pg_get_functiondef('public.museum_compute(int)'::regprocedure) ~ 'season_goal_payments' and pg_get_functiondef('public.goal_paid(date,date)'::regprocedure) ~ 'season_goal_settlements', 'Museo: el_diamante/wallapop restan objetivos');
 select ok(pg_get_functiondef('public.press_generate()'::regprocedure) ~ 'goal_extras', 'noticias de mercado sin objetivos');
 select ok(pg_get_functiondef('public.press_generate()'::regprocedure) ~ 'museum_gala_status\(s\.id\) = ''finished''',
           'noticia de gala solo con la gala terminada');

@@ -118,6 +118,9 @@ select pg_temp.p(x.p), t.key, x.at::timestamptz
   from (values (1, 1, '2020-03-10 12:00+01'), (1, 2, '2020-03-31 23:30+02'), (2, 3, '2020-04-01 00:30+02'))
        x(p, n, at)
   join (select key, row_number() over (order by key) n from public.trophies) t on t.n = x.n;
+-- Derivados del voto propio y metas: no cuentan para coleccionista (con ellos ganaría MV2).
+insert into public.player_trophies (player_id, trophy_key, unlocked_at)
+select pg_temp.p(2), k, '2020-03-15 12:00+01' from unnest(array['chupapollas', 'saco_boxeo', 'diana', 'caza_tesoros', 'cristobal_colon', 'el_antiheroe']) k;
 insert into public.news (id, event_key, kind, player_ids) values
   ('d9138000-0000-0000-0000-000000000001', 'mv:portada', 'portada', array[pg_temp.p(2)]);
 insert into public.press_issues (id, issue_type, week_start, state, backfill) values
