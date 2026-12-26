@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.51";
+export const APP_VERSION = "1.0.52";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,20 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.52",
+    date: "2026-12-26",
+    title: "La vitrina del Museo",
+    summary: "Cada jugador tiene su vitrina de premios, y el Museo estrena buscador, rankings históricos y leyendas especiales.",
+    items: [
+      ...h("26 dic · Museo", [
+        ["Vitrina en el perfil de cada jugador: premios de Fama y de Vergüenza, leyendas, nominaciones y balance de la gala. Los premios del mes van aparte.", m(152)],
+        ["Destaca uno de tus premios para que salga arriba en tu perfil.", m(152)],
+        ["Buscador del palmarés por temporada, premio o jugador, y rankings históricos: más laureados, Rey del Museo, eterno nominado y más.", m(152)],
+        ["Cuatro leyendas especiales: Doble nacionalidad, Ave Fénix de los Balones, Caída del Imperio y Fundador. Son honoríficas: no dan dinero ni contrato.", m(152)],
+      ]),
+    ],
+  },
   {
     version: "1.0.51",
     date: "2026-12-26",

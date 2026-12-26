@@ -10,6 +10,8 @@ import { REPORT_COLS, type MatchReport } from "@/lib/matches";
 import { FormArrow, MarketCard, StatusIcon, marketValues } from "@/lib/market";
 
 import { RetosCard } from "./retos-card";
+import { VitrinaCard } from "./vitrina-card";
+import type { Showcase } from "@/lib/museum";
 import { FormCard } from "./form-card";
 import { QuimicaCard } from "./quimica-card";
 import { GoalsCard } from "./goals-card";
@@ -37,7 +39,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
   const year = new Date().getFullYear();
   // Informe público del partido (match_reports: sin autor de voto), solo partidos publicados y terminados de la temporada (0078).
   const { data: ms } = await supabase.from("matches").select("id").eq("published", true).eq("finished", true);
-  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live, { data: retos }, { data: pf }, { data: fh }, { data: rb }, { data: pc }, { data: ct }, { data: hm }, { data: of }] = await Promise.all([
+  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live, { data: retos }, { data: pf }, { data: fh }, { data: rb }, { data: pc }, { data: ct }, { data: hm }, { data: of }, { data: vi, error: viErr }] = await Promise.all([
     supabase.from("players").select("id,display_name,positions,avatar_path,pending").eq("id", id).maybeSingle<Pick<Player, "id" | "display_name" | "positions" | "avatar_path" | "pending">>(),
     supabase.rpc("player_feedback", { p_player: id }),
     marketValues(supabase).catch(() => ({} as Awaited<ReturnType<typeof marketValues>>)),
@@ -52,8 +54,10 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
     supabase.rpc("player_contract", { p_player: id }),
     supabase.rpc("player_humometer", { p_player: id }),
     supabase.rpc("player_contract_offer", { p_player: id }),
+    supabase.rpc("player_showcase", { p_player: id }),
   ]);
   if (!p) notFound();
+  if (viErr) console.error("player_showcase", viErr.message);
   const hum = hm as PlayerHumometer | null;
   const w = wrRes.error ? null : (wrRes.data as Wrapped | null);
   const rs = (reps ?? []) as unknown as MatchReport[];
@@ -90,6 +94,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
       {!p.pending && <ContratoCard offer={of as ContractOffer | null} c={ct as Contract | null} value={market[p.id]?.value} humo={hum && hum.n > 0 ? contractNote(hum) : undefined} />}
       {!p.pending && <HumometroCard h={hum} id={p.id} />}
       {!p.pending && <CartaCard c={pc as PlayerCard | null} name={p.display_name} position={pos[0] ?? null} self={p.id === me.id} photo={urls[p.avatar_path ?? ""]} />}
+      {!p.pending && <VitrinaCard s={vi as Showcase | null} self={p.id === me.id} />}
       {!!w && <StatsCard w={w} acts={acts} />}
       {(() => {
         const own = (rb ?? []) as PersonalRecord[];

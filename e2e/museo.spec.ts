@@ -155,4 +155,16 @@ test("c) gala: votar, desierto con < 5 votos, modo presentador y museo publicado
   await expect(page.getByTestId("award-bota_oro")).toContainText(`@${U("c")}`);
   expect((await page.locator("main").innerText()).replace("menos de 5 votos", "")).not.toMatch(/\d+\s+votos?\b/);
   await shot(page, "museo-temporada-publicada");
+
+  // 0152: buscador, rankings y vitrina con premio destacado.
+  await page.goto("/museo?q=infravalorado");
+  await expect(page.getByTestId("museo-resultados")).toContainText(`@${U("c")}`);
+  await expect(page.getByTestId("museo-rankings")).toContainText("Más laureados");
+  await login(page, U("c"));
+  await page.goto(`/jugadores/${psql(`select id from public.players where username = '${U("c")}'`)}`);
+  const vitrina = page.getByTestId("vitrina");
+  await vitrina.locator("summary", { hasText: "Fama" }).click();
+  await vitrina.getByRole("button", { name: `Destacar Infravalorado ${LABEL}` }).click();
+  await expect(page.getByTestId("vitrina-destacado")).toContainText("Infravalorado");
+  await shot(page, "vitrina");
 });

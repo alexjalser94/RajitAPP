@@ -25,6 +25,13 @@ export async function certifySeason(season: number): Promise<ActionState> {
   return res;
 }
 
+// Premio destacado de la propia vitrina (0152); sin clave, lo quita.
+export async function setShowcase(season: number | null, key: string | null): Promise<ActionState> {
+  const res = await call("set_showcase", { p_season: season, p_key: key }, key ? "Premio destacado." : "Destacado quitado.");
+  revalidatePath("/jugadores", "layout");
+  return res;
+}
+
 export async function scheduleGala(season: number, _: ActionState, fd: FormData): Promise<ActionState> {
   const days = Math.min(30, Math.max(1, Number(fd.get("days")) || 7));
   const open = new Date();

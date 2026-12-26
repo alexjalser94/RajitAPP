@@ -32,9 +32,24 @@ export type SeasonBalance = {
 export type LegendRow = {
   key: string;
   shame: boolean;
-  threshold: number;
+  /** null en las especiales (0152). */
+  threshold: number | null;
+  special?: boolean;
   holders: { player_id: string; display_name: string; avatar_path: string | null; value: number; match_id: string; played_on: string }[];
 };
+
+/** player_showcase (0152): solo premios revelados; positive/negative sin selecciones ni mensuales. */
+export type Showcase = {
+  positive: number;
+  negative: number;
+  featured: { season_id: number; label: string; key: string } | null;
+  awards: { season_id: number; label: string; key: string; source: "auto" | "vote"; shame: boolean; shared: boolean; metric?: number; pay?: number }[];
+  nominations: { season_id: number; label: string; key: string; shame: boolean }[];
+  legends: { key: string; shame: boolean; played_on: string | null }[];
+  monthly: { month: string; key: string; shame: boolean }[];
+  balance: { season_id: number; label: string; total: number }[];
+};
+export type Ranking = { key: string; monthly: boolean; rows: (Person & { value: number; rank: number })[] };
 
 type Def = { label: string; emoji: string; unit?: string; question?: string };
 
@@ -174,7 +189,36 @@ export const LEGENDS: Record<string, Def> = {
   enemigo_penalti: { label: "Enemigo del penalti", emoji: "🎯", unit: "penaltis fallados" },
   carnicero: { label: "Carnicero", emoji: "🪓", unit: "rojas por patada" },
   maldicion_eterna: { label: "Maldición eterna", emoji: "🧿", unit: "premios distintos" },
+  // Especiales (legend_special_rows, 0152): sin umbral.
+  doble_nacionalidad: { label: "Doble nacionalidad", emoji: "🛂", unit: "Balón de Oro y de Plomo en temporadas distintas" },
+  ave_fenix_balones: { label: "Ave Fénix de los Balones", emoji: "🐦‍🔥", unit: "del Plomo al Oro en temporadas seguidas" },
+  caida_imperio: { label: "Caída del Imperio", emoji: "🏚️", unit: "del Oro al Plomo en temporadas seguidas" },
+  fundador: { label: "Fundador", emoji: "📜", unit: "participó en la primera temporada" },
 };
+
+// Rankings históricos (palmares_rankings, 0152), en el orden de la función.
+export const RANKINGS: Record<string, { label: string; unit: string }> = {
+  laureados: { label: "Más laureados", unit: "premios positivos" },
+  condenados: { label: "Más condenados", unit: "premios negativos" },
+  rey_museo: { label: "Rey del Museo", unit: "Balones de Oro" },
+  emperador_cono: { label: "Emperador del Cono", unit: "Balones de Plomo" },
+  coleccionista: { label: "Coleccionista", unit: "premios distintos" },
+  inmortal: { label: "Camino a Inmortal", unit: "premios positivos distintos" },
+  acaparador: { label: "Acaparador", unit: "premios en una gala" },
+  dinastia: { label: "Dinastía", unit: "temporadas con el mismo premio" },
+  eterno_nominado: { label: "Eterno nominado", unit: "nominaciones sin ganar" },
+  gloria_miseria: { label: "Gloria y miseria", unit: "premios de cada signo, como mínimo" },
+  mes_laureados: { label: "Más laureados del mes", unit: "premios mensuales positivos" },
+  mes_condenados: { label: "Más condenados del mes", unit: "premios mensuales negativos" },
+};
+
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Buscador del Museo: cada palabra debe estar en la temporada, el premio o sus ganadores. Solo premios revelados. */
+export function matchesAward(i: AwardItem, season: string, q: string) {
+  if (!i.revealed) return false;
+  const hay = norm([season, awardDef(i.key).label, ...(i.winners ?? []).map((w) => w.display_name)].join(" "));
+  return norm(q).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+}
 
 export const SPEECH_MAX = 500;
 
