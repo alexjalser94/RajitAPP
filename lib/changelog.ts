@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.63";
+export const APP_VERSION = "1.0.64";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,18 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.64",
+    date: "2026-12-27",
+    title: "La sala de rajadas",
+    summary: "17 trofeos secretos por los comentarios que recibes y las reacciones que provocan.",
+    items: [
+      ...h("27 dic · Trofeos", [
+        ["17 trofeos secretos nuevos por los comentarios sobre ti. Los gana quien recibe el comentario: los comentarios siguen siendo anónimos y nadie ve quién reacciona. No dan XP ni euros.", m(164)],
+        ["Las reacciones cuentan para los trofeos hasta el recuento que se hace pasadas 24 horas del cierre de la votación. Después puedes seguir reaccionando, pero ya no cambia los premios."],
+      ]),
+    ],
+  },
   {
     version: "1.0.63",
     date: "2026-12-27",
