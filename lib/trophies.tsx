@@ -24,7 +24,9 @@ const EMOJI_ONLY = new Set(
     // La sala de rajadas (0164)
     "raj_risa raj_comedia raj_amen raj_fuego raj_unanime raj_variedad raj_influencer raj_boca raj_centro raj_publico raj_silencio raj_estado raj_jornada raj_pulitzer raj_hemeroteca raj_doble raj_viral " +
     // Votación (0165)
-    "vot_baja vot_alta vot_otro_partido vot_consenso").split(" "),
+    "vot_baja vot_alta vot_otro_partido vot_consenso " +
+    // Forma, récords, mensuales y Museo (0171)
+    "forma_carrusel forma_inmutable forma_por_encima forma_se_busca forma_regreso_rey forma_regreso_cono forma_mil_caras forma_momento forma_farolillo forma_desempolvado forma_pieza_museo record_guinness record_patrimonio record_inamovible record_reconquista record_inmejorable record_destructor record_usurpador record_destronado record_historica record_olvidar record_fuera_libros record_historia_viva mes_ultimo_baile mes_vacaciones mes_aspirante mes_maldicion mes_ano_vida museo_promesa museo_finalista museo_casa museo_discurso museo_discurso_blanco museo_academia museo_sentencia museo_reivindicacion museo_humo museo_apocalipsis museo_cambio_bando").split(" "),
 );
 
 // Animación al pulsar el trofeo (keyframes en globals.css); por defecto "boing".

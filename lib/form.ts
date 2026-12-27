@@ -38,7 +38,7 @@ export const HABITUAL: readonly Band[] = [
   { min: -Infinity, label: "Se busca al futbolista original" },
 ];
 
-// Racha activa: etiqueta y mínimo para mostrarla (3; 2 en MVP/ÑVP consecutivos).
+// Racha activa: etiqueta y mínimo para mostrarla (3; 2 en MVP/ÑVP consecutivos). Claves = player_form.streaks (0170).
 export const STREAKS: Record<string, { label: string; good: boolean; min: number }> = {
   ge8: { label: "En llamas", good: true, min: 3 },
   mvp: { label: "El Rey", good: true, min: 2 },
@@ -51,6 +51,19 @@ export const STREAKS: Record<string, { label: string; good: boolean; min: number
   vaya: { label: "Cono indiscutible", good: false, min: 2 },
   worsening: { label: "Tocando fondo", good: false, min: 3 },
   neg_gt_pos: { label: "Circo ambulante", good: false, min: 3 },
+  goals: { label: "Killer", good: true, min: 3 },
+  assists: { label: "Camarero", good: true, min: 3 },
+  green: { label: "Siempre en verde", good: true, min: 3 },
+  nocard: { label: "Santo varón", good: true, min: 3 },
+  clean: { label: "Muralla", good: true, min: 3 },
+  nogoal: { label: "Pólvora mojada", good: false, min: 3 },
+  noassist: { label: "Sequía creativa", good: false, min: 3 },
+  red: { label: "Siempre en rojo", good: false, min: 3 },
+  ghost: { label: "Expediente X", good: false, min: 3 },
+  flat: { label: "Sin batería", good: false, min: 3 },
+  card: { label: "Bomba de relojería", good: false, min: 3 },
+  bench: { label: "Abonado al banquillo", good: false, min: 3 },
+  butter: { label: "Manos de mantequilla", good: false, min: 3 },
 };
 
 /** Etiqueta de nivel; null = «Sin datos» (ningún partido con nota). */
@@ -84,12 +97,31 @@ export function habitualLabel(recent: number | null, habitual: number | null): s
   return byMin(HABITUAL, Math.round((recent - habitual) * 100) / 100)?.label ?? null;
 }
 
-/** Rachas activas visibles (>= mínimo) a partir de player_form.streaks. */
+/** Rachas activas visibles (>= mínimo), de la más larga a la más corta. */
 export function activeStreaks(streaks: Record<string, number> | null | undefined) {
   return Object.entries(STREAKS)
     .filter(([k, s]) => (streaks?.[k] ?? 0) >= s.min)
-    .map(([k, s]) => ({ key: k, label: s.label, good: s.good, length: streaks![k] }));
+    .map(([k, s]) => ({ key: k, label: s.label, good: s.good, length: streaks![k] }))
+    .sort((a, b) => b.length - a.length);
 }
+
+const signed = (v: number, d = 0) => `${v > 0 ? "+" : ""}${v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+const dev = (v: number) => `±${v.toLocaleString("es-ES", { minimumFractionDigits: 2 })}`;
+const run = (v: number) => `${v} ${v === 1 ? "partido" : "partidos"}`;
+/** Rankings del Termómetro (0170 form_rankings), en el orden en que se muestran. */
+export const RANKINGS: Record<string, { label: string; hint: string; fmt: (v: number) => string }> = {
+  calientes: { label: "Los más calientes", hint: "Mayor forma actual", fmt: String },
+  congelador: { label: "El congelador", hint: "Menor forma actual", fmt: String },
+  resucitados: { label: "Resucitados", hint: "Mayor subida en 3 partidos", fmt: (v) => signed(v) },
+  titanic: { label: "Titanic", hint: "Mayor caída en 3 partidos", fmt: (v) => signed(v) },
+  metronomo: { label: "Metrónomo", hint: "Las 5 últimas notas más parejas", fmt: dev },
+  montana: { label: "Montaña rusa", hint: "Las 5 últimas notas más dispares", fmt: dev },
+  milagro: { label: "Milagro", hint: "Más por encima de su nota habitual", fmt: (v) => signed(v, 2) },
+  impostor: { label: "Impostor", hint: "Más por debajo de su nota habitual", fmt: (v) => signed(v, 2) },
+  enchufado: { label: "Eterno enchufado", hint: "Más partidos seguidos con forma de 75 o más", fmt: run },
+  crisis: { label: "Crisis eterna", hint: "Más partidos seguidos con forma por debajo de 35", fmt: run },
+};
+export type FormRank = { key: string; pos: number; player_id: string; value: number; provisional: boolean };
 
 // Forma colectiva (0108 team_form): 10 tramos del doc; band = mínimo del tramo.
 export const TEAM_BANDS: readonly Band[] = [

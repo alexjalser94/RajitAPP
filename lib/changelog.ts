@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.70";
+export const APP_VERSION = "1.0.72";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,30 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.72",
+    date: "2026-12-27",
+    title: "39 trofeos secretos",
+    summary: "Nuevos trofeos secretos de forma, récords, premios del mes y Museo.",
+    items: [
+      ...h("27 dic · Trofeos", [
+        ["39 trofeos secretos nuevos: 11 de forma, 12 de récords, 5 de premios del mes y 11 de Museo y gala. No dan dinero.", m(171)],
+        ["Lo que ya habías conseguido aparece directamente en tu vitrina, sin avisos.", m(171)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.71",
+    date: "2026-12-27",
+    title: "Rachas y rankings de forma",
+    summary: "Más rachas en la ficha y diez rankings en la pestaña Forma.",
+    items: [
+      ...h("27 dic · Forma", [
+        ["La ficha muestra hasta 24 rachas según la posición: 3 a la vista y el resto en «Ver todas».", m(170)],
+        ["La pestaña Forma de la clasificación estrena 10 rankings, con filtro por posición y opción de ver solo índices sin provisionales.", m(170)],
+      ]),
+    ],
+  },
   {
     version: "1.0.70",
     date: "2026-12-27",

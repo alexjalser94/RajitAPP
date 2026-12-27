@@ -90,7 +90,17 @@ test("a) termómetro: orden, niveles, provisional, inactivos y sin datos", async
   await expect(ox).toContainText(`@${U("d")}`);
   await expect(ox).toContainText("Oxidado");
   await expect(ox).toContainText("Empieza a preocupar");
+  const rk = page.getByTestId("forma-rankings");
+  await expect(rk).toContainText("Los más calientes");
+  await expect(rk).toContainText("Titanic");
+  await expect(rk).not.toContainText(`@${U("d")}`);
   await page.screenshot({ path: "test-results/forma-termometro.png", fullPage: true });
+  await page.getByRole("link", { name: "Sin provisionales" }).click();
+  await expect(page.getByRole("link", { name: "Sin provisionales" })).toHaveAttribute("aria-pressed", "true");
+  await expect(rows.filter({ hasText: `@${U("a")}` })).toHaveCount(1);
+  await expect(rows.filter({ hasText: `@${U("c")}` })).toHaveCount(0);
+  await page.getByRole("link", { name: "DEL", exact: true }).click();
+  await expect(rows.filter({ hasText: `@${U("a")}` })).toHaveCount(0);
 });
 
 test("b) perfil: bloque con nivel, habitual, rachas y gráfica; provisional; oxidado", async ({ page }) => {
@@ -100,6 +110,8 @@ test("b) perfil: bloque con nivel, habitual, rachas y gráfica; provisional; oxi
   await expect(card).toContainText("Últimas notas");
   await expect(card).toContainText("Frente a su nivel habitual");
   await expect(card).toContainText("En llamas");
+  await card.getByTestId("forma-rachas").getByText(/Ver todas/).click();
+  await expect(card.getByTestId("forma-rachas")).toContainText("Siempre en verde");
   await expect(card).toContainText("Mejor forma");
   await expect(card.getByTestId("forma-grafica")).toBeVisible();
   await page.screenshot({ path: "test-results/forma-perfil.png", fullPage: true });

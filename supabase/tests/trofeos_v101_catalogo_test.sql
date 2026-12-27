@@ -5,8 +5,8 @@ select plan(17);
 -- Catálogo.
 select cmp_ok((select count(*)::int from public.trophies), '>=', 339, 'catálogo de trofeos');
 select is((select count(distinct sort)::int from public.trophies where sort between 71 and 156), 86, 'sorts 71-156 únicos');
-select is((select count(*)::int from public.trophies where secret), 249, '249 trofeos secretos (12 + 42 + 51 + 37 + 26 + 23 + 4 + 19 + 14 + 17 + 4)');
-select is((select count(*)::int from public.trophies where negative), 115, '115 trofeos negativos (29 + 32 + 14 + 15 + 13 + 9 + 3)');
+select is((select count(*)::int from public.trophies where secret), 288, '288 trofeos secretos (12 + 42 + 51 + 37 + 26 + 23 + 4 + 19 + 14 + 17 + 4 + 39)');
+select is((select count(*)::int from public.trophies where negative), 126, '126 trofeos negativos (29 + 32 + 14 + 15 + 13 + 9 + 3 + 11)');
 select ok(not (select negative from public.trophies where key = 'el_antiheroe'), 'el antihéroe no es negativo');
 select is((select count(*) from public.trophies where coalesce(descripcion, '') = '' and not honorary), 0::bigint,
           'descripciones no vacías');

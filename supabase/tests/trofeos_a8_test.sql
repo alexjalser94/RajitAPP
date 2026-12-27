@@ -39,8 +39,8 @@ select ok((select bool_and(secret and not season) from public.trophies where sor
 select is((select count(*)::int from public.trophies where sort between 250 and 286 and negative), 13, '13 negativos nuevos');
 select is((select array_agg(key order by sort) from public.trophies where sort between 250 and 286 and revocable),
           array['hombre_record', 'dueno_historia', 'orgullo_libros', 'verguenza_libros', 'jekyll_libros'], 'solo récords revocables');
-select is((select count(*)::int from public.trophies where secret), 249, '249 secretos (105 + 37 + 26 + 23 + 4 + 19 + 14 + 17 + 4)');
-select is((select count(*)::int from public.trophies where negative), 115, '115 negativos (90 + 13 + 9 + 3)');
+select is((select count(*)::int from public.trophies where secret), 288, '288 secretos (105 + 37 + 26 + 23 + 4 + 19 + 14 + 17 + 4 + 39)');
+select is((select count(*)::int from public.trophies where negative), 126, '126 negativos (90 + 13 + 9 + 3 + 11)');
 select ok(not has_function_privilege('authenticated', 'public.trophy_status_a8(uuid)', 'execute'), 'authenticated no ejecuta a8');
 select ok(not has_function_privilege('authenticated', 'public.trophy_status_v5(uuid)', 'execute'), 'authenticated no ejecuta v5');
 select ok(not has_function_privilege('anon', 'public.trophy_status_v5(uuid)', 'execute'), 'anon no ejecuta v5');
@@ -53,7 +53,7 @@ select ok(pg_get_functiondef('public.trophy_status_a8(uuid)'::regprocedure) !~* 
           'a8 no lee votos, recibos ni private');
 select is((select count(*)::int from public.trophy_status_a8(pg_temp.p(1))), 37, 'a8 devuelve las 37 claves');
 select is((select count(*)::int from public.trophy_status_v5(pg_temp.p(1))),
-          (select count(*)::int from public.trophy_status_v4(pg_temp.p(1))) + 63, 'v5 = v4 + 37 + 26');
+          (select count(*)::int from public.trophy_status_v4(pg_temp.p(1))) + 102, 'v5 = v4 + 37 + 26 + 39');
 
 -- Stubs.
 create or replace function public.challenge_results(p_match uuid default null)

@@ -1,4 +1,4 @@
-import { STREAKS, activeStreaks, formLevel, habitualLabel, levelTone, rustLabel, trendLabel, type FormPoint, type PlayerForm } from "@/lib/form";
+import { activeStreaks, formLevel, habitualLabel, levelTone, rustLabel, trendLabel, type FormPoint, type PlayerForm } from "@/lib/form";
 import { FormBadge } from "@/lib/form-ui";
 
 const W = 320, H = 140, PX = 14, PT = 14, PB = 22;
@@ -33,6 +33,11 @@ export function FormCard({ f, hist }: { f: PlayerForm | null; hist: FormPoint[] 
   const solid = pts.filter((p) => p.played && !p.provisional).map((p) => p.f!);
   const diag = habitualLabel(f?.recent ?? null, f?.habitual ?? null);
   const streaks = activeStreaks(f?.streaks);
+  const chips = (list: typeof streaks) => (
+    <span className="flex flex-wrap gap-1 text-xs">
+      {list.map((s) => <span key={s.key} className={`chip !min-h-0 !py-0.5 ${s.good ? "text-success" : "text-danger"}`}>{s.label} · {s.length}</span>)}
+    </span>
+  );
   return (
     <section className="card space-y-2" data-testid="forma-jugador">
       <h2 className="flex items-center justify-between gap-2 font-semibold">Estado de forma <FormBadge f={f ?? undefined} /></h2>
@@ -56,9 +61,16 @@ export function FormCard({ f, hist }: { f: PlayerForm | null; hist: FormPoint[] 
             <p className="text-sm">Frente a su nivel habitual: <strong>{diag}</strong> <span className="text-xs text-muted">(habitual {Number(f.habitual).toFixed(2)} · reciente {Number(f.recent).toFixed(2)})</span></p>
           ) : <p className="text-xs text-muted">Nivel habitual: hacen falta 5 partidos anteriores a los últimos 5.</p>}
           {streaks.length > 0 && (
-            <p className="flex flex-wrap gap-1 text-xs">
-              {streaks.map((s) => <span key={s.key} className={`chip !min-h-0 !py-0.5 ${s.good ? "text-success" : "text-danger"}`}>{STREAKS[s.key].label} · {s.length}</span>)}
-            </p>
+            <div className="space-y-1" data-testid="forma-rachas">
+              <p className="text-xs text-muted">Rachas en partidos disputados:</p>
+              {chips(streaks.slice(0, 3))}
+              {streaks.length > 3 && (
+                <details>
+                  <summary className="flex min-h-11 cursor-pointer items-center text-xs text-muted">Ver todas ({streaks.length})</summary>
+                  {chips(streaks.slice(3))}
+                </details>
+              )}
+            </div>
           )}
           {pts.length > 1 && <><FormChart pts={pts} /><p className="text-xs text-muted">Línea continua: forma. Discontinua: rendimiento sin contar el rodaje. Punto hueco: no jugó.</p></>}
         </>
