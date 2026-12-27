@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.60";
+export const APP_VERSION = "1.0.61";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,17 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.61",
+    date: "2026-12-27",
+    title: "ADN futbolístico",
+    summary: "Queda preparado el motor que descubre qué tipo de futbolista eres.",
+    items: [
+      ...h("27 dic · ADN", [
+        ["Cada tres partidos de liga se calcula tu ADN: 37 identidades, de El asesino del área a El vendedor de humo, según tus notas, chapas, goles, asistencia, retos y misiones de la temporada. Hacen falta cinco partidos con nota y no cambia por un mal día. No mueve ni un euro, no revela votos y todavía no se ve en pantalla.", m(161)],
+      ]),
+    ],
+  },
   {
     version: "1.0.60",
     date: "2026-12-27",
