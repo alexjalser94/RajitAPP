@@ -11,6 +11,7 @@ import { myOpenVotes } from "@/lib/live-votes";
 import { badgeTone } from "@/lib/badges";
 import { buildChronicle } from "@/lib/chronicle";
 import { MatchXp } from "./match-xp";
+import { getRajada, RajadaBody } from "../rajada";
 
 type Ref = { player_id: string; name: string };
 type Row = {
@@ -84,6 +85,7 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
   const avatarOf = Object.fromEntries(players.map((p) => [p.player_id, urls[p.avatar_path ?? ""]]));
 
   const text = buildChronicle(w, fmtDate(m.played_on));
+  const rajada = await getRajada(supabase, id);
 
   return (
     <>
@@ -115,6 +117,13 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
           ))}
         </div>
       </section>
+
+      {rajada && (
+        <section className="card space-y-2" data-testid="rajada-jornada">
+          <h2 className="font-semibold">La rajada de la jornada</h2>
+          <RajadaBody r={rajada} />
+        </section>
+      )}
 
       <MatchXp supabase={supabase} matchId={id} />
 

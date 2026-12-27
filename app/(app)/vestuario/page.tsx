@@ -46,6 +46,7 @@ export default async function VestuarioPage({ searchParams }: PageProps<"/vestua
       <Link href="/clasificacion" className="inline-flex min-h-11 items-center text-sm text-muted">← Clasificación</Link>
       <h1>Vestuario</h1>
       <p className="text-sm text-muted">Química según asistencias, partidos jugados juntos, titularidades y retos. Nada de notas ni votos.</p>
+      <Link href="/vestuario/adn" className="btn-ghost min-h-11 w-full text-center">🧬 ADN de la plantilla</Link>
       <form className="card space-y-2" data-testid="vestuario-comparador">
         <h2 className="font-semibold">Química de una pareja</h2>
         <div className="flex flex-wrap gap-2">

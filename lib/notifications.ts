@@ -118,7 +118,7 @@ function texts(n: NotifRow, forPush: boolean): { title: string; body: string; pa
         return { title: "🏆 Tus trofeos evolucionan", body: items.length ? `${items.map((i) => `${i.label}: ${GRADES[i.grade]?.label ?? ""}`).join(", ")}.` : "Tienes trofeos con grado nuevo.", path: "/perfil" };
       }
       const adn = `${str(n.params?.emoji, 8)} ${str(n.params?.name, 60)}`.trim() || "por descubrir";
-      return { title: "🧬 Tu ADN futbolístico", body: n.params?.first === true ? `Ya tienes ADN: ${adn}.` : `Has mutado. Tu nuevo ADN: ${adn}.`, path: "/perfil" };
+      return { title: "🧬 Tu ADN futbolístico", body: n.params?.first === true ? `Ya tienes ADN: ${adn}.` : `Has mutado. Tu nuevo ADN: ${adn}.`, path: "/vestuario/adn" };
     }
     case "comunicado": {
       const t = str(n.params?.title, 60) || "Comunicado";

@@ -8,6 +8,7 @@ import { badgeTone } from "@/lib/badges";
 import { BadgeIcon } from "@/lib/badge-icon";
 import { fmtEur } from "@/lib/market";
 import { Avatar, ShareButton } from "../../../../ui";
+import { RajadaBody, type Rajada } from "../rajada";
 
 type Ref = { player_id: string; name: string };
 export type Row = {
@@ -30,7 +31,7 @@ export type MatchWrapped = {
 const n2 = (v: number) => Number(v).toFixed(2);
 const big = "text-5xl font-bold";
 
-export function MatchStories({ id, w, avatars }: { id: string; w: MatchWrapped; avatars: Record<string, string | undefined> }) {
+export function MatchStories({ id, w, avatars, rajada }: { id: string; w: MatchWrapped; avatars: Record<string, string | undefined>; rajada: Rajada | null }) {
   const router = useRouter();
   const [i, setI] = useState(0);
   const x0 = useRef<number | null>(null);
@@ -114,6 +115,15 @@ export function MatchStories({ id, w, avatars }: { id: string; w: MatchWrapped; 
           <p className="text-lg">💶 Valor de mercado</p>
           {up && <><p className="mt-3 text-sm text-muted">▲ Quien más sube</p>{who(up, 48)}<p className="font-mono text-2xl font-bold text-success">+{fmtEur(up.market!.delta)}</p></>}
           {down && <><p className="mt-6 text-sm text-muted">▼ Quien más baja</p>{who(down, 48)}<p className="font-mono text-2xl font-bold text-danger">−{fmtEur(Math.abs(down.market!.delta))}</p></>}
+        </>
+      ),
+    }] : []),
+    ...(rajada ? [{
+      bg: "bg-sunken",
+      body: (
+        <>
+          <p className="text-lg">La rajada de la jornada</p>
+          <RajadaBody r={rajada} />
         </>
       ),
     }] : []),

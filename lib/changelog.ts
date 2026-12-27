@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.67";
+export const APP_VERSION = "1.0.68";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,19 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.68",
+    date: "2026-12-27",
+    title: "Tu ADN y la rajada",
+    summary: "ADN futbolístico en las fichas y la plantilla, y la rajada de la jornada.",
+    items: [
+      ...h("27 dic · ADN y rajada", [
+        ["Cada ficha enseña su ADN futbolístico: principal, secundario, qué lo define y cómo ha evolucionado."],
+        ["Nueva pantalla «ADN de la plantilla», desde Vestuario, con el reparto del equipo y el catálogo de arquetipos."],
+        ["El resumen y el Wrapped del partido enseñan la rajada de la jornada, 24 horas después del cierre."],
+      ]),
+    ],
+  },
   {
     version: "1.0.67",
     date: "2026-12-27",

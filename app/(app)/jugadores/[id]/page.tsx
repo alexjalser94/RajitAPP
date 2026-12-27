@@ -12,6 +12,7 @@ import { REPORT_COLS, type MatchReport } from "@/lib/matches";
 import { FormArrow, MarketCard, StatusIcon, marketValues } from "@/lib/market";
 
 import { RetosCard } from "./retos-card";
+import { AdnCard } from "./adn-card";
 import { VitrinaCard } from "./vitrina-card";
 import { TrofeosCard, type ShowcaseTrophy } from "./trofeos-card";
 import type { Showcase } from "@/lib/museum";
@@ -102,6 +103,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
       <MarketCard supabase={supabase} playerId={p.id} mv={market[p.id]} />
       {!p.pending && <FormCard f={((pf ?? []) as PlayerForm[])[0] ?? null} hist={(fh ?? []) as FormPoint[]} />}
       {!p.pending && <ContratoCard offer={of as ContractOffer | null} c={ct as Contract | null} value={market[p.id]?.value} humo={hum && hum.n > 0 ? contractNote(hum) : undefined} />}
+      {!p.pending && <AdnCard supabase={supabase} playerId={p.id} />}
       {!p.pending && <HumometroCard h={hum} id={p.id} />}
       {!p.pending && <CartaCard c={pc as PlayerCard | null} name={p.display_name} position={pos[0] ?? null} self={p.id === me.id} photo={urls[p.avatar_path ?? ""]} />}
       {!p.pending && <VitrinaCard s={vi as Showcase | null} self={p.id === me.id} />}
