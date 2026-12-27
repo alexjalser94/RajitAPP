@@ -153,7 +153,7 @@ test("c) un jugador no admin no accede al panel", async ({ page }) => {
 test("d) estado de push sin pedir permisos", async ({ page }) => {
   await login(page, U);
   await page.goto("/perfil/notificaciones");
-  await expect(page.getByRole("status").filter({ hasText: /no admite notificaciones push|desactivadas en este dispositivo|instalar la app/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /no admite notificaciones push|Has bloqueado las notificaciones|desactivadas en este dispositivo|instalar la app/ })).toBeVisible();
   const perm = await page.evaluate(() => Notification.permission); // el navegador headless parte de «denied»; solo importa que no cambie
   await page.goto("/"); // la tarjeta (si se ofrece) no solicita permiso al cargar
   await page.waitForLoadState("networkidle");

@@ -45,7 +45,7 @@ commit;`;
 // Lanza las operaciones a la vez: el controlador retiene el lock exclusivo hasta que todas esperan.
 async function race(ops) {
   // Docker en Windows no reenvía stdin hasta EOF: el controlador retiene el lock un tiempo fijo y sale.
-  const ctl = psql(`select pg_advisory_lock(${LOCK}); select pg_sleep(1.5);`);
+  const ctl = psql(`select pg_advisory_lock(${LOCK}); select pg_sleep(${Number(process.env.BARRIER_S ?? 4)});`);
   const granted = `select count(*) from pg_locks where locktype = 'advisory' and objid = ${LOCK} and granted and mode = 'ExclusiveLock'`;
   while (await q(granted) !== '1') await new Promise((r) => setTimeout(r, 10));
   const runs = ops.map(([n, stmt]) => psql(asUser(n, stmt)));
