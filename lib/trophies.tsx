@@ -22,7 +22,9 @@ const EMOJI_ONLY = new Set(
     // ADN (0163)
     "adn_t_cert adn_t_mutant adn_t_protected adn_t_clone adn_t_faithful adn_t_metamorphosis adn_t_reverse adn_t_frankenstein adn_t_double adn_t_chameleon adn_t_missing adn_t_dominant adn_t_selection adn_t_extinction " +
     // La sala de rajadas (0164)
-    "raj_risa raj_comedia raj_amen raj_fuego raj_unanime raj_variedad raj_influencer raj_boca raj_centro raj_publico raj_silencio raj_estado raj_jornada raj_pulitzer raj_hemeroteca raj_doble raj_viral").split(" "),
+    "raj_risa raj_comedia raj_amen raj_fuego raj_unanime raj_variedad raj_influencer raj_boca raj_centro raj_publico raj_silencio raj_estado raj_jornada raj_pulitzer raj_hemeroteca raj_doble raj_viral " +
+    // Votación (0165)
+    "vot_baja vot_alta vot_otro_partido vot_consenso").split(" "),
 );
 
 // Animación al pulsar el trofeo (keyframes en globals.css); por defecto "boing".

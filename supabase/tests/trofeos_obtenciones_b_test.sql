@@ -201,6 +201,8 @@ select 'x155_' || p || '_' || i, 981, pg_temp.pl(p),
 insert into public.contract_offers (season_id, player_id, offer_type, components, rules_version, expires_at, status)
 values (981, pg_temp.pl(1), 'blindado', '{}', 1, now(), 'accepted');
 
+-- Sin estadísticas de lo recién insertado, el invariante elige planes de más de 6 minutos.
+analyze;
 -- 2. Invariante: para cada clave, ok de su trophy_status <=> alguna obtención. Los 5 de estado actual van por concesión.
 create temp table oks as
 select distinct pg_temp.pl(p) pid, v.key from generate_series(1, 12) p cross join lateral (
