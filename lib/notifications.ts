@@ -111,7 +111,7 @@ function texts(n: NotifRow, forPush: boolean): { title: string; body: string; pa
       if (forPush) return { title: "✨ Novedades en tu perfil", body: "Entra en RajitAPP para verlas.", path: "/perfil" };
       if (n.kind === "xp_rango") {
         const prestige = prestigeLabel(Number(n.params?.prestige));
-        return { title: "🎖️ Has ascendido", body: `Ahora eres ${rankLabel(Number(n.params?.level))}${prestige ? ` · ${prestige}` : ""}.`, path: "/perfil" };
+        return { title: "🎖️ Has ascendido", body: `Ahora eres ${rankLabel(Number(n.params?.level))}${prestige ? ` · ${prestige}` : ""}.`, path: "/trayectoria" };
       }
       if (n.kind === "trofeo_grado") {
         const items = (Array.isArray(n.params?.items) ? n.params.items : []) as { label: string; grade: number }[];

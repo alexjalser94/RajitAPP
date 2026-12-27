@@ -553,3 +553,15 @@ body {
 .trophy-grade[data-grade="4"] { --mat: #d4af37; }
 .trophy-grade[data-grade="5"] { --mat: #7fd4d9; }
 .trophy-grade[data-grade="6"] { --mat: #5aa9ff; box-shadow: 0 0 12px color-mix(in srgb, var(--mat) 55%, transparent); }
+
+/* Cosméticos de XP (0160) sobre la tarjeta de experiencia; reduced-motion anula la animación. */
+.xp-card[data-frame="frame_shield"] { border: 2px solid var(--me-brand); }
+.xp-card[data-frame="frame_green"] { border: 2px solid var(--me-success-source); }
+.xp-card[data-frame="frame_metal"] { border: 3px ridge #9aa4ad; }
+.xp-card[data-frame="frame_gold"] { border: 3px ridge #d4a017; }
+.xp-card[data-frame="frame_animated"] { border: 3px solid var(--me-brand); animation: xp-frame 3s ease-in-out infinite alternate; }
+.xp-card[data-frame="frame_ascension"] { border: 4px double #d4a017; }
+.xp-card[data-background="background_pitch"] { background-image: repeating-linear-gradient(90deg, color-mix(in srgb, var(--me-success-source) 14%, transparent) 0 32px, transparent 32px 64px); }
+.xp-card[data-background="background_gold"] { background-image: linear-gradient(135deg, color-mix(in srgb, #d4a017 24%, transparent), transparent 70%); }
+.xp-card[data-background="background_exclusive"] { background-image: radial-gradient(circle at top right, color-mix(in srgb, var(--me-brand) 30%, transparent), transparent 65%); }
+@keyframes xp-frame { to { border-color: #d4a017; } }

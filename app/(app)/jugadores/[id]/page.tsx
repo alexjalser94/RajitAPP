@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { XpBar } from "../../xp-bar";
 import { requireMember, signAvatars, type Player } from "@/lib/session";
 import { normalizePositions, positionLabel } from "@/lib/positions";
 import { Avatar } from "../../../ui";
@@ -92,6 +94,11 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
           )}
         </div>
       </header>
+      {!p.pending && (
+        <Suspense fallback={null}>
+          <XpBar supabase={supabase} playerId={p.id} link={p.id === me.id} />
+        </Suspense>
+      )}
       <MarketCard supabase={supabase} playerId={p.id} mv={market[p.id]} />
       {!p.pending && <FormCard f={((pf ?? []) as PlayerForm[])[0] ?? null} hist={(fh ?? []) as FormPoint[]} />}
       {!p.pending && <ContratoCard offer={of as ContractOffer | null} c={ct as Contract | null} value={market[p.id]?.value} humo={hum && hum.n > 0 ? contractNote(hum) : undefined} />}

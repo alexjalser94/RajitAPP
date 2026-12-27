@@ -10,6 +10,7 @@ import { LivePoll } from "../../../live-poll";
 import { myOpenVotes } from "@/lib/live-votes";
 import { badgeTone } from "@/lib/badges";
 import { buildChronicle } from "@/lib/chronicle";
+import { MatchXp } from "./match-xp";
 
 type Ref = { player_id: string; name: string };
 type Row = {
@@ -114,6 +115,8 @@ export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/
           ))}
         </div>
       </section>
+
+      <MatchXp supabase={supabase} matchId={id} />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Jugadores</h2>

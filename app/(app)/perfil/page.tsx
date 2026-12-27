@@ -11,6 +11,7 @@ import { TrophyPages, type ProfileTrophy } from "./trophy-pages";
 import { MarketCard, marketValues } from "@/lib/market";
 import { APP_VERSION } from "@/lib/changelog";
 import { ChangelogButton } from "./changelog-button";
+import { XpBar } from "../xp-bar";
 
 export default async function PerfilPage() {
   const { supabase, user, player } = await requireMember();
@@ -49,6 +50,9 @@ export default async function PerfilPage() {
         avatarPath={player.avatar_path}
         avatarUrl={urls[player.avatar_path ?? ""]}
       />
+      <Suspense fallback={null}>
+        <XpBar supabase={supabase} playerId={player.id} link />
+      </Suspense>
       <MarketCard supabase={supabase} playerId={player.id} mv={market[player.id]} info />
       <TrophyPages trophies={(trophies ?? []) as ProfileTrophy[]} />
       <Suspense fallback={null}>

@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.66";
+export const APP_VERSION = "1.0.67";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,19 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.67",
+    date: "2026-12-27",
+    title: "Tu trayectoria",
+    summary: "Nivel, rango, historial de XP, clasificaciones y cosméticos.",
+    items: [
+      ...h("27 dic · Trayectoria", [
+        ["Nueva pantalla «Mi trayectoria»: de dónde sale tu XP, las clasificaciones histórica, de temporada y de prestigio, y los marcos, fondos y títulos que vas desbloqueando."],
+        ["Tu nivel y rango salen en Inicio, en el perfil y en la clasificación, y el resumen de cada partido enseña la XP que ganaste."],
+        ["Corregido: entre los niveles 90 y 99 el siguiente rango salía como «Becario».", m(167)],
+      ]),
+    ],
+  },
   {
     version: "1.0.66",
     date: "2026-12-27",

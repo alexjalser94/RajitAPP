@@ -9,6 +9,7 @@ import { myOpenVotes } from "@/lib/live-votes";
 import type { PlayerForm } from "@/lib/form";
 import { Termometro } from "./termometro";
 import { Coleccionistas } from "./coleccionistas";
+import { RankBadge, type Level } from "../rank-badge";
 
 type Row = {
   player_id: string;
@@ -41,13 +42,16 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
   const { supabase, player } = await requireMember();
   const year = new Date().getFullYear();
   // Toda la temporada (0078: p_year se ignora). Incluye los partidos abiertos con >= 3 votos en los que ya voté (0069).
-  const [{ data }, market, { data: players }, live, { data: forms }] = await Promise.all([
+  const [{ data }, market, { data: players }, live, { data: forms }, { data: lv, error: lvError }] = await Promise.all([
     supabase.rpc("season_rankings_live", { p_year: year }),
     marketValues(supabase),
     supabase.from("players").select("id,display_name,avatar_path").eq("active", true),
     myOpenVotes(supabase, player.id),
     tab === "forma" ? supabase.rpc("player_form") : Promise.resolve({ data: [] }),
+    supabase.rpc("xp_levels"),
   ]);
+  if (lvError) console.error("xp_levels:", lvError.message);
+  const levels = new Map(((lv ?? []) as Level[]).map((l) => [l.player_id, l]));
   const { value, fmt } = TABS[tab];
   // Forma y Coleccionistas tienen su propia lista y no van en directo.
   const own = tab === "forma" || tab === "coleccion";
@@ -150,6 +154,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
             const me = r.player_id === player.id;
             const medal = i < 3 && (tab === "valor" || value(r) > 0) ? ["🥇", "🥈", "🥉"][i] : null;
             const mv = market[r.player_id];
+            const l = levels.get(r.player_id);
             return (
               <li key={r.player_id} className={`row rounded-xl px-2 py-2 ${me ? "bg-[var(--brand-tint)] font-semibold text-accent" : ""}`}>
                 <div className="flex items-center gap-3">
@@ -159,6 +164,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
                     <span className="truncate">{r.display_name}{me ? " (tú)" : ""}</span>
                     <FormArrow avg={mv?.form_avg} />
                   </Link>
+                  {l && <RankBadge level={l.level} prestige={l.prestige} />}
                   {tab === "valor" ? (
                     <span className="flex shrink-0 flex-col items-end">
                       <span className="font-mono font-extrabold">{fmtEur(Number(mv.value))}</span>

@@ -13,6 +13,7 @@ import { recordLabel } from "@/lib/records";
 import { label as humoLabel } from "@/lib/humometro";
 import { MONTH_AWARDS, type MonthAward } from "@/lib/monthly";
 import { TeamCrest } from "../ui";
+import { XpBar } from "./xp-bar";
 import { RecordsPeligro } from "./records/peligro";
 import { MatchWeather } from "./match-weather";
 import { PushCard } from "./push-card";
@@ -71,6 +72,9 @@ export default async function Home() {
           <ProfileTicker supabase={supabase} playerId={player.id} />
         </Suspense>
       </div>
+      <Suspense fallback={null}>
+        <XpBar supabase={supabase} playerId={player.id} link />
+      </Suspense>
       {pending.map((m) => (
         <Link key={m.id} href={`/partidos/${m.id}/votar`} className="card block border-line-strong">
           <p className="text-sm text-accent">Pendiente de votar</p>
