@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.61";
+export const APP_VERSION = "1.0.62";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,17 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.62",
+    date: "2026-12-27",
+    title: "Trofeos privados, de verdad",
+    summary: "Los trofeos que cuentan otros trofeos ya no se enseñan a los demás.",
+    items: [
+      ...h("27 dic · Privacidad", [
+        ["Caza tesoros, Cristóbal Colón y El antihéroe pasan a ser privados: solo los ves tú, porque dejaban adivinar qué trofeos privados tenías.", m(162)],
+      ]),
+    ],
+  },
   {
     version: "1.0.61",
     date: "2026-12-27",

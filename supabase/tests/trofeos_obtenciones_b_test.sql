@@ -256,17 +256,26 @@ select pg_temp.como(1);
 do $$ declare i int; begin for i in 1..12 loop perform public.trophies_sync(pg_temp.pl(i)); end loop; end $$;
 insert into public.player_trophies (player_id, trophy_key)
 select pg_temp.pl(2), key from public.trophies where private on conflict do nothing;
-select is((select count(*)::int from public.trophies where private), 12, '12 privados');
+select is((select count(*)::int from public.trophies where private), 15, '15 privados');
 select is((select count(*)::int from public.trophy_showcase(pg_temp.pl(2)) s join public.trophies t using (key) where t.private), 0,
           'ajeno: ningún privado');
+select is_empty($$select 1 from public.trophy_showcase(pg_temp.pl(2))
+                   where key in ('caza_tesoros', 'cristobal_colon', 'el_antiheroe')$$, 'ajeno: sin las metas (0162)');
 select is((select count(*)::int from public.trophy_showcase(pg_temp.pl(2)) s join public.trophies t using (key) where t.secret and s.descripcion <> ''), 0,
           'ajeno: secretos sin descripción');
 select pg_temp.como(2);
-select is((select count(*)::int from public.trophy_showcase(pg_temp.pl(2)) s join public.trophies t using (key) where t.private), 12,
-          'el propio ve las 12');
+select is((select count(*)::int from public.trophy_showcase(pg_temp.pl(2)) s join public.trophies t using (key) where t.private), 15,
+          'el propio ve las 15');
 select pg_temp.como(1);
 select is_empty($$select 1 from public.trophy_exclusivity() x join public.trophies t using (key) where t.private and x.pct is not null$$,
                 'privados sin porcentaje');
+-- La fila sin porcentaje sale para todos, la tenga alguien o no: no delata nada.
+select is((select count(*)::int from public.trophy_exclusivity()
+            where key in ('caza_tesoros', 'cristobal_colon', 'el_antiheroe') and grade is null and pct is null), 3,
+          'ajeno: metas con la misma fila fija');
+select is_empty($$select 1 from public.trophy_exclusivity()
+                   where key in ('caza_tesoros', 'cristobal_colon', 'el_antiheroe') and (grade is not null or pct is not null)$$,
+                'ajeno: metas sin titulares');
 select is_empty($$select 1 from (select pct, lag(pct) over (partition by key order by grade) p from public.trophy_exclusivity()) z
                    where pct > p$$, 'exclusividad monótona');
 select ok((select count(*) > 0 from public.trophy_exclusivity() where pct > 0), 'hay porcentajes');

@@ -12,7 +12,7 @@ select is((select string_agg(rarity || ' ' || c, ', ' order by rarity) from (sel
   'common 19, epic 75, legendary 34, rare 138, uncommon 73', 'por rareza');
 select is((select count(*)::int from public.trophies where sort <= 339 and xp_policy = 'ELIGIBLE'), 184, '184 pagan XP');
 select is((select count(*)::int from public.trophies where negative and xp_policy = 'ELIGIBLE'), 0, 'ningún negativo paga XP');
-select is((select count(*)::int from public.trophies where sort <= 339 and private), 12, '12 privados');
+select is((select count(*)::int from public.trophies where sort <= 339 and private), 15, '15 privados');
 select is((select count(*)::int from public.trophies where sort <= 339 and not colon), 25, 'Colón: las 25 exclusiones a mano de antes');
 select throws_ok($$insert into public.trophies (key, label, emoji, descripcion, sort) values ('x153', 'X', 'x', 'x', 9999)$$, '23502', null,
   'un trofeo nuevo sin clasificar no entra');
