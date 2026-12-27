@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.69";
+export const APP_VERSION = "1.0.70";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,18 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.70",
+    date: "2026-12-27",
+    title: "Más anonimato al votar",
+    summary: "Los trofeos privados ya no suman en ningún recuento público y la XP de votar nunca llega suelta.",
+    items: [
+      ...h("27 dic · Anonimato", [
+        ["Los trofeos privados dejan de contar en el récord de trofeos desbloqueados y en los premios Coleccionista del mes y del Año.", m(169)],
+        ["La XP de un voto que llega tarde se abona siempre con el lote de la temporada siguiente, también si la suya acabó sin votos.", m(169)],
+      ]),
+    ],
+  },
   {
     version: "1.0.69",
     date: "2026-12-27",

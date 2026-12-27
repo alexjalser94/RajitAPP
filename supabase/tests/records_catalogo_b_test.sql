@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(22);
 
 -- 0143 Catálogo B. Temporada en curso alrededor de hoy (M1-M12, con notas); p1 juega todo.
 delete from public.matches;
@@ -150,5 +150,15 @@ update public.records_cache set at = '-infinity' where id = 1;
 select performs_ok('select public.records_cache_refresh()', 3000, 'refresco < 3 s con 30 partidos y 20 jugadores');
 select ok((select count(*) from public.record_rows) > 2000, 'con filas');
 
+-- 0169: un trofeo privado no mueve el récord público de trofeos; uno público sí.
+create temp table t_antes as select player_id, sum(value) n from public.record_rows_calc() where key = 'trofeos_total' group by 1;
+insert into public.player_trophies (player_id, trophy_key)
+select pg_temp.p(1), t.key from public.trophies t where t.private on conflict do nothing;
+select set_eq($$select player_id, sum(value) from public.record_rows_calc() where key = 'trofeos_total' group by 1$$,
+              'select player_id, n from t_antes', 'trofeos_total no cuenta los privados');
+insert into public.player_trophies (player_id, trophy_key)
+select pg_temp.p(20), t.key from public.trophies t where t.key in ('pepe', 'panini') on conflict do nothing;
+select set_ne($$select player_id, sum(value) from public.record_rows_calc() where key = 'trofeos_total' group by 1$$,
+              'select player_id, n from t_antes', 'los públicos sí');
 select * from finish();
 rollback;

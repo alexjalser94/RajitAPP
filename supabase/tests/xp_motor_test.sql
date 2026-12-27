@@ -144,6 +144,7 @@ select pg_temp.sync();
 select is(pg_temp.xp(8, 'vote:%') || ' ' || pg_temp.xp(1, 'vote:' || pg_temp.mt(3)), '100 50', 'al acabar la siguiente, todo junto');
 insert into public.matches (id, opponent, played_on, voting_closes_at, published, finished) values (pg_temp.mt(5), 'Rival', current_date - 2, now() + interval '1 day', true, true);
 update public.xp_entries set voided_at = now() where key like 'vote:%' and season_id = 983;
+delete from public.xp_vote_lots where season_id = 983; -- como si aún no se hubiera liquidado (0169)
 select pg_temp.sync();
 select is(pg_temp.xp(8, 'vote:%'), 0, 'con una votación abierta la temporada no ha acabado');
 delete from public.matches where id in (pg_temp.mt(5), pg_temp.mt(6));

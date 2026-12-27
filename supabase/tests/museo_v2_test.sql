@@ -109,7 +109,7 @@ select ok(not exists (select 1 from jsonb_array_elements(public.season_awards(90
 reset role;
 insert into public.player_trophies (player_id, trophy_key, unlocked_at)
 select pg_temp.p(x.p), x.k, timestamptz '2024-10-01 12:00+02' from (values (1, 'pepe'), (1, 'panini'), (2, 'pepe'), (2, 'chupapollas'),
-  (2, 'saco_boxeo'), (2, 'diana'), (2, 'caza_tesoros'), (2, 'cristobal_colon'), (2, 'el_antiheroe')) x(p, k)
+  (2, 'saco_boxeo'), (2, 'diana'), (2, 'caza_tesoros'), (2, 'cristobal_colon'), (2, 'el_antiheroe'), (2, 'xp_voter'), (2, 'willy_fog')) x(p, k)
 on conflict (player_id, trophy_key) do update set unlocked_at = excluded.unlocked_at;
 delete from public.season_goal_settlements where season_id = 902;
 insert into public.season_goal_settlements (season_id, player_id, match_id, total, completed, valid)
