@@ -11,7 +11,7 @@ export function LogoutForm({ children, className }: { children: React.ReactNode;
     e.preventDefault();
     try {
       const reg = await navigator.serviceWorker?.getRegistration();
-      const sub = await reg?.pushManager.getSubscription();
+      const sub = await reg?.pushManager?.getSubscription();
       if (sub) {
         (form.elements.namedItem("push_endpoint") as HTMLInputElement).value = sub.endpoint;
         await sub.unsubscribe().catch(() => {});

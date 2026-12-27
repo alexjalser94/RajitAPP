@@ -30,6 +30,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
         ["En los premios del mes, «Anterior» y «Siguiente» se quedan entre el primer mes con partidos y el actual."],
         ["Si los trofeos no se pueden cargar, el perfil lo dice en vez de mostrar la vitrina vacía."],
         ["La pantalla de trofeos tiene más margen para terminar de cargar cuando toca recalcular los récords.", m(172)],
+        ["El admin vuelve a poder conceder trofeos honoríficos: la lista de trofeos ya no sale vacía.", m(173)],
       ]),
     ],
   },

@@ -43,7 +43,7 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
   const year = new Date().getFullYear();
   // Informe público del partido (match_reports: sin autor de voto), solo partidos publicados y terminados de la temporada (0078).
   const { data: ms } = await supabase.from("matches").select("id").eq("published", true).eq("finished", true);
-  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live, { data: retos }, { data: pf }, { data: fh }, { data: rb }, { data: pc }, { data: ct }, { data: hm }, { data: of }, { data: vi, error: viErr }, { data: tr, error: trErr }] = await Promise.all([
+  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live, { data: retos }, { data: pf }, { data: fh }, { data: rb }, { data: pc }, { data: ct }, { data: hm }, { data: of }, { data: vi, error: viErr }, { data: tr, error: trErr }, { data: seasons }] = await Promise.all([
     supabase.from("players").select("id,display_name,positions,avatar_path,pending").eq("id", id).maybeSingle<Pick<Player, "id" | "display_name" | "positions" | "avatar_path" | "pending">>(),
     supabase.rpc("player_feedback", { p_player: id }),
     marketValues(supabase).catch(() => ({} as Awaited<ReturnType<typeof marketValues>>)),
@@ -60,12 +60,15 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
     supabase.rpc("player_contract_offer", { p_player: id }),
     supabase.rpc("player_showcase", { p_player: id }),
     supabase.rpc("trophy_showcase", { p_player: id }),
+    supabase.rpc("season_list"),
   ]);
   if (!p) notFound();
   if (viErr) console.error("player_showcase", viErr.message);
   if (trErr) console.error("trophy_showcase", trErr.message);
   const hum = hm as PlayerHumometer | null;
-  const w = wrRes.error ? null : (wrRes.data as Wrapped | null);
+  // La etiqueta del Wrapped son años naturales ("2026"); el resto de la app usa la de la temporada ("2026/27").
+  const season = ((seasons ?? []) as { label: string; is_current: boolean }[]).find((s) => s.is_current)?.label;
+  const w = wrRes.error || !wrRes.data ? null : { ...(wrRes.data as Wrapped), ...(season && { season }) };
   const rs = (reps ?? []) as unknown as MatchReport[];
   const sum = (k: keyof MatchReport) => rs.reduce((a, x) => a + (Number(x[k]) || 0), 0);
   const reds = rs.filter((x) => x.red_card).length;

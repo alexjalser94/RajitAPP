@@ -287,18 +287,18 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
         {rival && (
           <p className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[var(--me-border)] p-3 text-sm">
             <span>Nota al rival ({m.opponent})<span className="block text-xs text-muted">{rival.tier}</span></span>
-            <strong className="text-2xl font-extrabold text-accent">{Number(rival.avg_score).toFixed(1)}</strong>
+            <strong className="text-2xl font-extrabold text-accent">{Number(rival.avg_score).toFixed(1).replace(".", ",")}</strong>
           </p>
         )}
         {team && team.avg_score !== null && (
           <div className="mt-3 rounded-xl border border-[var(--me-border)] p-3 text-sm">
             <p className="flex items-center justify-between gap-3">
               <span>Nuestro equipo</span>
-              <strong className="text-2xl font-extrabold text-accent">{Number(team.avg_score).toFixed(1)}</strong>
+              <strong className="text-2xl font-extrabold text-accent">{Number(team.avg_score).toFixed(1).replace(".", ",")}</strong>
             </p>
             {!!team.comments?.length && (
               <ul className="mt-2 flex flex-col gap-1 text-muted">
-                {team.comments.map((c, i) => <li key={i}>“{c}”</li>)}
+                {team.comments.map((c, i) => <li key={i} className="break-words">“{c}”</li>)}
               </ul>
             )}
           </div>

@@ -18,8 +18,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <>
       <main className="page-in flex flex-1 flex-col gap-4 p-4 pb-28">
         <header className="flex items-center justify-between gap-x-2">
-          <Link href="/" aria-label="Ir al inicio" className="min-w-0 overflow-hidden"><Brand size={24} /></Link>
-          <div className="flex-1" />
+          <Link href="/" aria-label="Ir al inicio" className="mr-auto min-w-0 overflow-hidden"><Brand size={24} /></Link>
           <NotifBell />
           <ThemeToggle compact />
           <MusicToggle />

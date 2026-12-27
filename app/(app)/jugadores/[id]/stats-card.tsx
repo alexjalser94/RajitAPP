@@ -69,7 +69,7 @@ export function StatsCard({ w, acts }: { w: StatsWrapped; acts: StatsActions | n
       <div className="grid grid-cols-3 gap-2">
         <Hero value={n(w.avg_score)} label="Nota media" cls={level(w.avg_score)} />
         <Hero value={w.rank ? `${top}${w.rank}º` : "—"} label="Puesto en medias" sub={w.rank ? `de ${w.ranked}` : undefined} />
-        <Hero value={String(w.played)} label="Partidos jugados" sub={`${w.rated} valorados`} />
+        <Hero value={String(w.played)} label="Partidos jugados" sub={`${w.rated} ${w.rated === 1 ? "valorado" : "valorados"}`} />
       </div>
       <div className="grid grid-cols-3 gap-2">
         <Cell emoji="🏆" value={w.awards.mvp} label="MVP" accent />

@@ -27,7 +27,7 @@ type Row = {
 };
 
 const TABS = {
-  medias: { label: "Medias", value: (r: Row) => r.avg_score ?? -1, fmt: (r: Row) => (r.avg_score == null ? "0" : Number(r.avg_score).toFixed(2)) },
+  medias: { label: "Medias", value: (r: Row) => r.avg_score ?? -1, fmt: (r: Row) => (r.avg_score == null ? "0" : Number(r.avg_score).toFixed(2).replace(".", ",")) },
   mvp: { label: "MVP 🏆", value: (r: Row) => r.mvp, fmt: (r: Row) => `${r.mvp}` },
   nvp: { label: "ÑVP 🗑️", value: (r: Row) => r.vaya_dia, fmt: (r: Row) => `${r.vaya_dia}` },
   valor: { label: "Valor 💶", value: () => 0, fmt: () => "" },
@@ -162,11 +162,11 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
             const l = levels.get(r.player_id);
             return (
               <li key={r.player_id} className={`row rounded-xl px-2 py-2 ${me ? "bg-[var(--brand-tint)] font-semibold text-accent" : ""}`}>
-                <div className="flex items-center gap-3">
-                  <span className={`min-w-6 shrink-0 text-center font-mono ${medal ? "text-lg" : "text-muted"}`} aria-label={`Puesto ${i + 1}`}>{medal ?? i + 1}</span>
+                <div className="flex items-center gap-2">
+                  <span className={`min-w-5 shrink-0 text-center font-mono ${medal ? "text-lg" : "text-muted"}`} aria-label={`Puesto ${i + 1}`}>{medal ?? i + 1}</span>
                   <Avatar url={urls[r.avatar_path ?? ""]} name={r.display_name} size={i < 3 ? 40 : 32} />
                   <Link href={`/jugadores/${r.player_id}`} className="flex min-h-11 min-w-0 flex-1 items-center">
-                    <span className="truncate">{r.display_name}{me ? " (tú)" : ""}</span>
+                    <span className="line-clamp-2 min-w-0 text-sm [overflow-wrap:anywhere]">{r.display_name}{me ? " (tú)" : ""}</span>
                     <FormArrow avg={mv?.form_avg} />
                   </Link>
                   {l && <RankBadge level={l.level} prestige={l.prestige} />}
@@ -174,14 +174,15 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
                     <span className="flex shrink-0 flex-col items-end">
                       <span className="font-mono font-extrabold">{fmtEur(Number(mv.value))}</span>
                       <span className="text-xs text-muted">ant. {fmtEur(Number(mv.prev_value))}</span>
-                      <span className="flex items-center gap-1"><Delta d={mv.delta_last} /><span className="text-[10px] text-muted">{fmtPct(mv.pct_last)}</span></span>
+                      <span className="flex flex-col items-end"><Delta d={mv.delta_last} /><span className="text-[10px] text-muted">{fmtPct(mv.pct_last)}</span></span>
                       <Trend mv={mv} />
                     </span>
                   ) : (
                     <>
                       <span className="flex shrink-0 flex-col items-end">
                         <span className={`min-w-12 text-right font-mono font-extrabold ${medal ? "text-xl" : ""}`}>{fmt(r)}</span>
-                        <span className="whitespace-nowrap text-[11px] text-muted">{r.played} PJ{mv ? ` · ${fmtEur(Number(mv.value))}` : ""}</span>
+                        <span className="whitespace-nowrap text-[11px] text-muted">{r.played} PJ</span>
+                        {mv && <span className="whitespace-nowrap text-[11px] text-muted">{fmtEur(Number(mv.value))}</span>}
                       </span>
                     </>
                   )}

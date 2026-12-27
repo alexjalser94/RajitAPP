@@ -11,7 +11,11 @@ export async function changePassword(_: ActionState, fd: FormData): Promise<Acti
     if (password.length < 8) throw new Error("Mínimo 8 caracteres.");
     if (password !== String(fd.get("password2") ?? "")) throw new Error("Las contraseñas no coinciden.");
     const { error } = await supabase.auth.updateUser({ password });
-    if (error) throw new Error(error.message);
+    if (error) {
+      // GoTrue responde en inglés: se registra y se muestra en español.
+      console.error("changePassword:", error.message);
+      throw new Error(error.code === "same_password" ? "La nueva contraseña debe ser distinta de la actual." : "No se pudo cambiar la contraseña. Inténtalo de nuevo.");
+    }
     return { ok: "Contraseña cambiada." };
   } catch (e) {
     return { error: safeMessage(e instanceof Error ? e.message : String(e)) };

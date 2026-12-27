@@ -126,7 +126,7 @@ export default async function TrayectoriaPage({ searchParams }: PageProps<"/tray
                   <span className="min-w-6 shrink-0 text-center font-mono text-muted" aria-label={`Puesto ${r.pos}`}>{r.pos}</span>
                   <Avatar url={urls[p.avatar_path ?? ""]} name={p.display_name} size={32} />
                   <Link href={`/jugadores/${p.id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">
-                    <span className="truncate">{p.display_name}{p.id === player.id ? " (tú)" : ""}</span>
+                    <span className="line-clamp-2 [overflow-wrap:anywhere]">{p.display_name}{p.id === player.id ? " (tú)" : ""}</span>
                     <span className="truncate text-xs text-muted">{[rankLabel(r.level), prestigeLabel(r.prestige)].filter(Boolean).join(" · ")}</span>
                   </Link>
                   <RankBadge level={r.level} prestige={r.prestige} />
@@ -147,7 +147,7 @@ export default async function TrayectoriaPage({ searchParams }: PageProps<"/tray
             <ul className="space-y-1 text-sm">
               {cos.map((c) => (
                 <li key={c.id} className={c.unlocked ? "" : "text-muted"}>
-                  <span aria-hidden>{c.unlocked ? "✅" : "🔒"}</span> {KINDS[c.kind]}: {c.name}
+                  <span aria-hidden>{c.unlocked ? "✅" : "🔒"}</span> {c.name.startsWith(KINDS[c.kind]) ? c.name : `${KINDS[c.kind]}: ${c.name}`}
                   <span className="text-xs text-muted"> · {c.unlocked ? "desbloqueado" : `nivel ${c.level}`}</span>
                 </li>
               ))}

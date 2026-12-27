@@ -14,18 +14,29 @@ export function ConfirmButton({ message, ...props }: React.ButtonHTMLAttributes<
   return <button {...props} onClick={(e) => { if (!confirm(message)) e.preventDefault(); }} />;
 }
 
+// React 19 hace form.reset() tras cada action, pero los <select> vuelven al valor INICIAL (no al guardado) y un
+// segundo envío borraría datos. Se cancela salvo en los formularios de redactar (reset). Listener nativo: durante
+// el commit React no despacha onReset.
+export const keepValues = (form: HTMLFormElement | null) => {
+  const stop = (e: Event) => e.preventDefault();
+  form?.addEventListener("reset", stop);
+  return () => form?.removeEventListener("reset", stop);
+};
+
 export function ActionForm({
   action,
   children,
   className,
+  reset,
 }: {
   action: (s: ActionState, f: FormData) => Promise<ActionState>;
   children: React.ReactNode;
   className?: string;
+  reset?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   return (
-    <form action={formAction} className={className}>
+    <form ref={reset ? undefined : keepValues} action={formAction} className={className}>
       <fieldset disabled={pending} className="contents">
         {children}
       </fieldset>

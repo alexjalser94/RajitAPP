@@ -71,7 +71,7 @@ function RatingStep({
         <div className="mb-1 flex items-end justify-between gap-3">
           <label htmlFor="score" className={sectionTitle}>Puntuación del partido</label>
           <div className="text-right">
-            <output htmlFor="score" className="block text-4xl font-extrabold leading-none text-accent">{score.toFixed(1)}</output>
+            <output htmlFor="score" className="block text-4xl font-extrabold leading-none text-accent">{score.toFixed(1).replace(".", ",")}</output>
             <span className="text-xs font-semibold text-muted">{tierOf(score)}</span>
           </div>
         </div>
@@ -338,7 +338,7 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
                     <span className="eyebrow text-muted">{isCoach ? "DT" : positionsText(t.positions)}</span>
                   </span>
                   {r ? (
-                    <span className="font-mono font-bold text-accent">{r.score.toFixed(1)}</span>
+                    <span className="font-mono font-bold text-accent">{r.score.toFixed(1).replace(".", ",")}</span>
                   ) : (
                     <span className="text-sm font-semibold text-muted">Pendiente</span>
                   )}
@@ -415,7 +415,7 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
             <h2 className="text-lg font-bold">¿Qué tal el rival?</h2>
             <p className="text-sm text-muted">{opponent} · opcional</p>
           </div>
-          <output htmlFor="rival" className="text-4xl font-extrabold leading-none text-accent">{rival === null ? "—" : rival.toFixed(1)}</output>
+          <output htmlFor="rival" className="text-4xl font-extrabold leading-none text-accent">{rival === null ? "—" : rival.toFixed(1).replace(".", ",")}</output>
           <p className="text-sm font-semibold text-muted">{rival === null ? "Sin valorar" : rivalTier(rival)}</p>
           <input
             id="rival"
@@ -457,7 +457,7 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
             <h2 className="text-lg font-bold">Valora a tu equipo</h2>
             <p className="text-sm text-muted">Cómo ha jugado el equipo en general · opcional</p>
           </div>
-          <output htmlFor="team" className="text-4xl font-extrabold leading-none text-accent">{team === null ? "—" : team.toFixed(1)}</output>
+          <output htmlFor="team" className="text-4xl font-extrabold leading-none text-accent">{team === null ? "—" : team.toFixed(1).replace(".", ",")}</output>
           <input
             id="team"
             type="range"
@@ -518,7 +518,7 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
                 <span>
                   {t.name} {isCoach && "(DT)"} {r.badges.map((k) => <BadgeImg key={k} k={k} emoji={badge(k)} className="h-5 w-5 align-middle" />)}
                 </span>
-                <span className="font-mono font-bold text-accent">{r.score.toFixed(1)}</span>
+                <span className="font-mono font-bold text-accent">{r.score.toFixed(1).replace(".", ",")}</span>
               </button>
             </li>
           );
@@ -533,14 +533,14 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
       </ul>
       <p className="card flex items-center justify-between gap-3 text-sm">
         <span>
-          Rival ({opponent}): <strong>{rival === null ? "Sin valorar" : rival.toFixed(1)}</strong>
+          Rival ({opponent}): <strong>{rival === null ? "Sin valorar" : rival.toFixed(1).replace(".", ",")}</strong>
           {rival !== null && <> · {rivalTier(rival)}</>}
         </span>
         <button type="button" onClick={() => setStep(targets.length + 1)} className="min-h-11 shrink-0 font-semibold text-accent underline">Cambiar</button>
       </p>
       <p className="card flex items-center justify-between gap-3 text-sm">
         <span>
-          Tu equipo: <strong>{team === null ? "Sin valorar" : team.toFixed(1)}</strong>
+          Tu equipo: <strong>{team === null ? "Sin valorar" : team.toFixed(1).replace(".", ",")}</strong>
           {teamComment.trim() && <> · con comentario</>}
         </span>
         <button type="button" onClick={() => setStep(targets.length + 1)} className="min-h-11 shrink-0 font-semibold text-accent underline">Cambiar</button>

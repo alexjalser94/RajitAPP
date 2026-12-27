@@ -3,7 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { renderPush } from "@/lib/notifications";
 import { announce, pushControl } from "../actions";
-import type { ActionState } from "../../../ui";
+import { keepValues, type ActionState } from "../../../ui";
 
 export type PushStats = {
   paused: boolean; admin_only: boolean; players: number; devices: number; today: number; cap: number;
@@ -57,7 +57,7 @@ export function NotifAdmin({ stats, players }: { stats: PushStats | null; player
 
       <section className="card">
         <h2 className="mb-2 font-semibold">Enviar comunicado</h2>
-        <form action={formAction} className="flex flex-col gap-2">
+        <form ref={keepValues} action={formAction} className="flex flex-col gap-2">
           <fieldset disabled={sending} className="contents">
             <input name="title" required maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Título" placeholder="Título (máx. 60)" className="input" />
             <textarea name="body" required maxLength={200} rows={3} value={body} onChange={(e) => setBody(e.target.value)} aria-label="Mensaje" placeholder="Mensaje (máx. 200)" className="input py-3" />

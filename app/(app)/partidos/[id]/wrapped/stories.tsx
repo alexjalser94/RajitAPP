@@ -28,7 +28,7 @@ export type MatchWrapped = {
   players: Row[];
 };
 
-const n2 = (v: number) => Number(v).toFixed(2);
+const n2 = (v: number) => Number(v).toFixed(2).replace(".", ",");
 const big = "text-5xl font-bold";
 
 export function MatchStories({ id, w, avatars, rajada }: { id: string; w: MatchWrapped; avatars: Record<string, string | undefined>; rajada: Rajada | null }) {

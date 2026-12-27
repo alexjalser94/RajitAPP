@@ -79,7 +79,7 @@ export function fmtAwardValue(v: number, unit: string): string {
   const n = Number(v);
   if (unit === "pts" || unit === "forma") return n.toFixed(1).replace(".", ",");
   if (unit === "%") return `${Math.round(n)} %`;
-  if (unit === "€") return `${n > 0 ? "+" : ""}${n.toFixed(1).replace(".", ",")} €`;
+  if (unit === "€") return `${n > 0 ? "+" : ""}${n.toFixed(2).replace(".", ",")} €`;
   if (unit === "error") return `±${n.toFixed(2).replace(".", ",")}`;
   if (unit === "OVR") return `+${n} OVR`;
   if (unit === "nota") return `${n > 0 ? "+" : ""}${n.toFixed(2).replace(".", ",")}`;

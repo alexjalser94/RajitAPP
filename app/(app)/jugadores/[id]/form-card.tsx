@@ -45,7 +45,7 @@ export function FormCard({ f, hist }: { f: PlayerForm | null; hist: FormPoint[] 
         <p className="text-sm text-muted">Sin datos: hace falta un partido jugado con nota.</p>
       ) : (
         <>
-          <p className={`text-sm ${levelTone(f.form)}`}>{formLevel(f.form)} · tendencia: {trendLabel(f.trend) ?? "sin datos"}</p>
+          <p className={`text-sm ${levelTone(f.form)}`}>{formLevel(f.form)} · {trendLabel(f.trend) ? `tendencia: ${trendLabel(f.trend)}` : "sin tendencia"}</p>
           {f.provisional && <p className="text-xs text-muted">Provisional: {f.n} de 5 partidos con nota.</p>}
           <dl className="grid grid-cols-[1fr_auto] gap-x-3 text-sm" data-testid="forma-desglose">
             <dt>Rendimiento reciente</dt><dd className="text-right font-mono">{f.base}</dd>
@@ -58,7 +58,7 @@ export function FormCard({ f, hist }: { f: PlayerForm | null; hist: FormPoint[] 
               f.delta_last != null && `Última jornada: ${f.delta_last > 0 ? "+" : ""}${f.delta_last}`].filter(Boolean).join(" · ")}
           </p>
           {diag ? (
-            <p className="text-sm">Frente a su nivel habitual: <strong>{diag}</strong> <span className="text-xs text-muted">(habitual {Number(f.habitual).toFixed(2)} · reciente {Number(f.recent).toFixed(2)})</span></p>
+            <p className="text-sm">Frente a su nivel habitual: <strong>{diag}</strong> <span className="text-xs text-muted">(habitual {Number(f.habitual).toFixed(2).replace(".", ",")} · reciente {Number(f.recent).toFixed(2).replace(".", ",")})</span></p>
           ) : <p className="text-xs text-muted">Nivel habitual: hacen falta 5 partidos anteriores a los últimos 5.</p>}
           {streaks.length > 0 && (
             <div className="space-y-1" data-testid="forma-rachas">

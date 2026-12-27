@@ -23,11 +23,11 @@ export function Termometro({ players: all, forms, ranks, pos, solid, urls, meId 
   const row = (p: P, i: number | null) => {
     const f = by.get(p.id);
     return (
-    <li key={p.id} className={`row flex items-center gap-3 rounded-xl px-2 py-2 ${p.id === meId ? "bg-[var(--brand-tint)] font-semibold text-accent" : ""}`} data-testid="forma-row">
+    <li key={p.id} className={`row flex items-center gap-2 rounded-xl px-2 py-2 ${p.id === meId ? "bg-[var(--brand-tint)] font-semibold text-accent" : ""}`} data-testid="forma-row">
       <span className="min-w-6 shrink-0 text-center font-mono text-muted">{i == null ? "–" : i + 1}</span>
       <Avatar url={urls[p.avatar_path ?? ""]} name={p.display_name} size={32} />
       <Link href={`/jugadores/${p.id}`} className="flex min-h-11 min-w-0 flex-1 items-center"><span className="min-w-0">
-        <span className="block truncate">{p.display_name}{p.id === meId ? " (tú)" : ""}</span>
+        <span className="line-clamp-2 [overflow-wrap:anywhere]">{p.display_name}{p.id === meId ? " (tú)" : ""}</span>
         {f?.form != null && <span className="block text-[11px] font-normal text-muted">{formLevel(f.form)} · <span className={f.trend == null ? "" : f.trend >= 3 ? "text-success" : f.trend <= -3 ? "text-danger" : ""}>{trendArrow(f.trend)} {fmtTrend(f.trend)}</span></span>}
       </span></Link>
       <FormBadge f={f} compact />

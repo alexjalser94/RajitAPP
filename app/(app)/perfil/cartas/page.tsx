@@ -119,7 +119,7 @@ export default async function CartasPage({ searchParams }: PageProps<"/perfil/ca
         )}
         <h3 className="text-sm font-semibold">Por desbloquear</h3>
         <ul className="grid grid-cols-2 gap-2 text-xs">
-          {[...a.pending.map((k) => editionInfo(k)).filter((e) => !!e), ...EDITIONS.filter((e) => e.soon)].map((e) => (
+          {[...a.pending.map((k) => editionInfo(k)).filter((e) => !!e), ...EDITIONS.filter((e) => e.soon)].filter((e) => !fam || editionFamily(e.key) === fam).map((e) => (
             <li key={e.key} className="relative overflow-hidden rounded-xl border border-dashed border-line p-2 text-center text-muted" data-testid="silueta">
               {/* eslint-disable-next-line @next/next/no-img-element -- fondo estático atenuado */}
               <img src={editionBackground(e.key)} alt={`Fondo de la edición ${e.label}`} width={512} height={768} loading="lazy" decoding="async"

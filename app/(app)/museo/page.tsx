@@ -40,7 +40,7 @@ export default async function MuseoPage({ searchParams }: { searchParams: Promis
       {q && (
         <section className="space-y-2" data-testid="museo-resultados">
           <h2 className="font-semibold">Resultados ({found.length})</h2>
-          {!found.length && <p className="card text-muted">Nada publicado coincide con «{q}».</p>}
+          {!found.length && <p className="card break-words text-muted">Nada publicado coincide con «{q}».</p>}
           {found.map(({ season, item }) => (
             <AwardCard key={`${season.season_id}-${item.key}`} item={item} urls={urls}>
               <Link href={`/museo/${season.season_id}`} className="inline-flex min-h-11 items-center text-sm text-accent underline">Temporada {season.label}</Link>
@@ -54,7 +54,7 @@ export default async function MuseoPage({ searchParams }: { searchParams: Promis
         {!ss.length && <p className="card text-muted">Aún no hay temporadas.</p>}
         {ss.map((s) => (
           <div key={s.season_id} className="card flex flex-wrap items-center gap-3">
-            <span className="min-w-0 flex-1">
+            <span className="flex-1 basis-32">
               <span className="block font-semibold">{s.label}</span>
               <span className="block text-xs text-muted">
                 {s.published ? "Palmarés publicado" : s.gala_status ? GALA_STATUS[s.gala_status] : s.certified ? "Certificada" : "Sin certificar"}

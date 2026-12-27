@@ -254,7 +254,7 @@ export function ResultsList({
               </span>
               <span className="text-right">
                 {(() => {
-                  const avg = Number(r.avg_score).toFixed(live ? 1 : 2);
+                  const avg = Number(r.avg_score).toFixed(live ? 1 : 2).replace(".", ",");
                   const list = live ? undefined : scores[r.target_id];
                   return list?.length ? (
                     <details className="text-right">

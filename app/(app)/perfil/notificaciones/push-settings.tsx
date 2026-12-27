@@ -30,7 +30,7 @@ export function PushSettings({ pushOff, quiet }: { pushOff: string[]; quiet: boo
 
   const loadDevices = useCallback(async () => {
     const reg = await navigator.serviceWorker?.getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
+    const sub = await reg?.pushManager?.getSubscription();
     const { data, error } = await createClient().rpc("my_push_devices", { p_endpoint: sub?.endpoint ?? null });
     if (error) console.error("my_push_devices:", error.message);
     else setDevices((data ?? []) as Device[]);
@@ -62,7 +62,7 @@ export function PushSettings({ pushOff, quiet }: { pushOff: string[]; quiet: boo
     }
     if (id === null || devices.find((d) => d.id === id)?.current) {
       const reg = await navigator.serviceWorker?.getRegistration();
-      await (await reg?.pushManager.getSubscription())?.unsubscribe().catch(() => {});
+      await (await reg?.pushManager?.getSubscription())?.unsubscribe().catch(() => {});
     }
     await loadDevices();
   }

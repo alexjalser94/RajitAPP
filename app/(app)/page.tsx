@@ -116,7 +116,7 @@ export default async function Home() {
           <span className="min-w-0">
             <span className="block text-sm text-muted">Tu forma</span>
             <span className="block font-semibold">{myForm.form == null ? "Sin datos" : formLevel(myForm.form)}</span>
-            {myForm.form != null && <span className="text-xs text-muted">Tendencia: {trendLabel(myForm.trend) ?? "sin datos"}</span>}
+            {myForm.form != null && <span className="text-xs text-muted">{trendLabel(myForm.trend) ? `Tendencia: ${trendLabel(myForm.trend)}` : "Sin tendencia"}</span>}
           </span>
           <FormBadge f={myForm} compact />
         </Link>

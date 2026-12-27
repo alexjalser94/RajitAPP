@@ -1,4 +1,5 @@
 import { MONTH_AWARDS, fmtAwardValue, type MonthAwards, type MonthBadge, type MonthHolder, type MonthMoney } from "@/lib/monthly";
+import { fmtEur } from "@/lib/market";
 import { signAvatars } from "@/lib/session";
 import type { createClient } from "@/lib/supabase/server";
 import { Avatar } from "../../../ui";
@@ -81,9 +82,9 @@ export async function MonthlyAwards({ supabase, month }: { supabase: Client; mon
         <p className="text-sm">
           {cash.frozen
             ? cash.holders.length
-              ? `En el mercado: ${cash.holders.map((h) => `${h.display_name} ${Number(h.delta) > 0 ? "+" : "−"}${Math.abs(Number(h.delta))} €`).join(" · ")}`
+              ? `En el mercado: ${cash.holders.map((h) => `${h.display_name} ${Number(h.delta) > 0 ? "+" : "−"}${fmtEur(Math.abs(Number(h.delta)))}`).join(" · ")}`
               : "Sin premios en dinero este mes."
-            : `Al cerrar el mes: Jugador del Mes +${cash.pay} € y Paquete del Mes −${cash.pay} € en el mercado.`}
+            : `Al cerrar el mes: Jugador del Mes +${fmtEur(Number(cash.pay))} y Paquete del Mes −${fmtEur(Number(cash.pay))} en el mercado.`}
         </p>
       )}
 
@@ -131,7 +132,7 @@ export async function MonthlyAwards({ supabase, month }: { supabase: Client; mon
                 <tr key={r.player_id} className="text-center">
                   <td className="truncate text-left">{r.display_name}</td>
                   <td>{r.matches}</td>
-                  {[r.s, r.n, r.p, r.c].map((v, i) => <td key={i} className="font-mono">{Number(v).toFixed(1)}</td>)}
+                  {[r.s, r.n, r.p, r.c].map((v, i) => <td key={i} className="font-mono">{Number(v).toFixed(1).replace(".", ",")}</td>)}
                   <td>{r.eligible ? "✓" : r.can_reach ? "puede llegar" : "✗"}</td>
                 </tr>
               ))}

@@ -58,7 +58,7 @@ const PODIUM = [
 ] as const;
 
 const scoreColor = (s: number) => (s >= 7 ? "text-success" : s < 5 ? "text-danger" : "text-ink");
-const fmtScore = (s: number) => Number(s).toFixed(2);
+const fmtScore = (s: number) => Number(s).toFixed(2).replace(".", ",");
 
 export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/resumen">) {
   const { id } = await params;

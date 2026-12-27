@@ -22,7 +22,7 @@ type Signup = {
 export default async function AdminPage() {
   const { supabase, player } = await requireMember();
   if (!player.is_admin) notFound();
-  const [{ data: players }, { data: invites }, { data: signups }, { data: honTrophies }, { data: honGranted }] = await Promise.all([
+  const [{ data: players }, { data: invites }, { data: signups }, { data: honCatalog, error: honTrophiesErr }, { data: honGranted, error: honGrantedErr }] = await Promise.all([
     supabase.from("players").select(`${PLAYER_COLS},pending`).order("display_name"),
     supabase.from("invites").select("code,expires_at,player_id,is_admin,reusable,redeemed_count").is("used_at", null).gt("expires_at", new Date().toISOString()),
     supabase
@@ -30,9 +30,12 @@ export default async function AdminPage() {
       .select("match_id,player_id,status,signup_role,players(display_name),matches(played_on,opponent)")
       .in("status", ["pending", "approved"])
       .order("created_at"),
-    supabase.from("trophies").select("key,label,emoji").eq("honorary", true).order("sort"),
+    supabase.rpc("honorary_catalog"),
     supabase.from("honorary_trophies").select("player_id,trophy_key,season,reason").order("season", { ascending: false }),
   ]);
+  if (honTrophiesErr) console.error("honorary_catalog:", honTrophiesErr.message);
+  if (honGrantedErr) console.error("honorary_trophies:", honGrantedErr.message);
+  const honTrophies = (honCatalog ?? []) as { key: string; label: string; emoji: string }[];
   const ps = (players ?? []) as Player[];
   const today = todayMadrid();
   const pend = ((signups ?? []) as unknown as Signup[]).filter(
@@ -113,7 +116,7 @@ export default async function AdminPage() {
       )}
 
       <Section fold icon="mail" title="Invitaciones" desc="Enlaces de alta para jugadores" badge={!!invites?.length && <Count n={invites.length} />}>
-        <ActionForm action={createInvite} className="flex flex-col gap-4">
+        <ActionForm reset action={createInvite} className="flex flex-col gap-4">
           <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
             <div className="min-w-0">
               <label className="label" htmlFor="inv-player">Vincular a</label>
@@ -173,11 +176,11 @@ export default async function AdminPage() {
       </Section>
 
       <Section fold icon="trophy" title="Trofeos honoríficos" desc="Concede o retira premios especiales" badge={!!honGranted?.length && <Count n={honGranted.length} />}>
-        <ActionForm action={grantHonorary} className="flex flex-col gap-4">
+        <ActionForm reset action={grantHonorary} className="flex flex-col gap-4">
           <div>
             <label className="label" htmlFor="hon-trophy">Trofeo</label>
             <select id="hon-trophy" name="trophy" required className="input">
-              {(honTrophies ?? []).map((t) => <option key={t.key} value={t.key}>{t.emoji} {t.label}</option>)}
+              {honTrophies.map((t) => <option key={t.key} value={t.key}>{t.emoji} {t.label}</option>)}
             </select>
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
@@ -204,7 +207,7 @@ export default async function AdminPage() {
             {honGranted.map((h) => (
               <li key={`${h.player_id}-${h.trophy_key}-${h.season}`} className="flex items-center justify-between gap-3 border-b border-line py-2 first:pt-0 last:border-0 last:pb-0">
                 <span className="min-w-0 flex-1 break-words text-sm">
-                  {honTrophies?.find((t) => t.key === h.trophy_key)?.emoji} {ps.find((p) => p.id === h.player_id)?.display_name ?? "?"} · {h.season}
+                  {honTrophies.find((t) => t.key === h.trophy_key)?.emoji} {ps.find((p) => p.id === h.player_id)?.display_name ?? "?"} · {h.season}
                   <span className="block break-words text-xs text-muted">{h.reason}</span>
                 </span>
                 <ActionForm action={revokeHonorary.bind(null, h.player_id, h.trophy_key, h.season)} className="shrink-0">

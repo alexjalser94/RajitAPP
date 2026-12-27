@@ -70,7 +70,7 @@ export default async function PerfilPage() {
       </section>
       <section className="card">
         <h2 className="mb-2 font-semibold">Cambiar contraseña</h2>
-        <ActionForm action={changePassword} className="flex flex-col gap-2">
+        <ActionForm reset action={changePassword} className="flex flex-col gap-2">
           <input name="password" type="password" minLength={8} required aria-label="Nueva contraseña" placeholder="Nueva contraseña" autoComplete="new-password" className="input" />
           <input name="password2" type="password" minLength={8} required aria-label="Repite la nueva contraseña" placeholder="Repite la contraseña" autoComplete="new-password" className="input" />
           <button className="btn-ghost">Guardar</button>
@@ -78,7 +78,7 @@ export default async function PerfilPage() {
       </section>
       <section className="card">
         <h2 className="mb-2 font-semibold">Buzón de rajadas de la app</h2>
-        <ActionForm action={sendSuggestion} className="flex flex-col gap-2">
+        <ActionForm reset action={sendSuggestion} className="flex flex-col gap-2">
           <textarea name="body" required maxLength={1000} rows={4} aria-label="Tu sugerencia" placeholder="¿Qué mejorarías de la app?" className="input py-3" />
           <button className="btn-ghost">Enviar a los administradores</button>
         </ActionForm>

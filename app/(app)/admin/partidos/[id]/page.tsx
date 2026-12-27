@@ -65,7 +65,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
           <label className="label" htmlFor="opponent">Rival</label>
           <input id="opponent" name="opponent" required defaultValue={m.opponent} className="input" />
           <label className="label" htmlFor="kickoff">Hora de inicio (Madrid)</label>
-          <input id="kickoff" name="kickoff" type="time" step={1} defaultValue={m.kickoff ?? ""} className="input" />
+          <input id="kickoff" name="kickoff" type="time" defaultValue={m.kickoff?.slice(0, 5) ?? ""} className="input" />
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label" htmlFor="goals_for">A favor</label>
@@ -77,7 +77,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
             </div>
           </div>
           <label className="label" htmlFor="coach">DT (opcional)</label>
-          <select id="coach" name="coach" defaultValue={m.coach_player_id ?? ""} className="input">
+          <select key={m.coach_player_id} id="coach" name="coach" defaultValue={m.coach_player_id ?? ""} className="input">
             <option value="">Sin DT</option>
             {ps.map((p) => (
               <option key={p.id} value={p.id}>{p.display_name}</option>
@@ -95,7 +95,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
             return (
               <div key={p.id} className="group/row flex flex-col gap-2 border-b border-line py-3 last:border-0">
                 <label htmlFor={`r-${p.id}`} className="min-w-0 break-words font-medium">{p.display_name}</label>
-                <select id={`r-${p.id}`} name={`role:${p.id}`} defaultValue={roles[p.id] ?? ""} className="input w-full">
+                <select key={roles[p.id]} id={`r-${p.id}`} name={`role:${p.id}`} defaultValue={roles[p.id] ?? ""} className="input w-full">
                   <option value="">No vino</option>
                   <option value="played">Jugó</option>
                   <option value="injured_bench">Lesión/banquillo</option>
@@ -156,7 +156,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
       </Section>
 
       <Section fold icon="plus" title="Añadir a la convocatoria" desc="Inscribir a un jugador a mano">
-        <ActionForm action={addSignup.bind(null, id)} className="flex flex-col gap-2">
+        <ActionForm reset action={addSignup.bind(null, id)} className="flex flex-col gap-2">
           <label className="label" htmlFor="add-player">Jugador</label>
           <select id="add-player" name="player" required defaultValue="" className="input">
             <option value="" disabled>Elige jugador</option>

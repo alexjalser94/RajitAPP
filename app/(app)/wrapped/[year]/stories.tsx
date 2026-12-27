@@ -42,7 +42,7 @@ type Tally = { pj: number; g: number; e: number; p: number };
 type Rival = { opponent: string; pj: number; gf: number; gc: number };
 type SeasonAward = { names: string[]; me: boolean } | null;
 
-const n2 = (v: number | null) => (v == null ? "—" : Number(v).toFixed(2));
+const n2 = (v: number | null) => (v == null ? "—" : Number(v).toFixed(2).replace(".", ","));
 
 export function Stories({ w }: { w: Wrapped }) {
   const [i, setI] = useState(0);

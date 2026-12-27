@@ -36,7 +36,7 @@ export function ContratoCard({ c, offer, value, humo }: { c: Contract | null; of
   return (
     <section className="card space-y-2 border-brand" data-testid="contrato-jugador">
       <h2 className="flex items-center justify-between gap-2 font-semibold">Contrato{c.season ? ` · ${c.season.label}` : ""} {c.lifetime && <span className="chip !min-h-0 !py-0.5 text-xs">Vitalicio</span>}</h2>
-      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--me-brand)]">Contrato ficticio · sin efectos reales</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-accent">Contrato ficticio · sin efectos reales</p>
       <p className="text-sm"><span className="text-muted">Rol ficticio:</span> <strong>{c.role ? ROLE[c.role] : "Por asignar"}</strong></p>
       <p className="text-sm"><span className="text-muted">Estado contractual:</span> <strong>{c.status ? STATUS[c.status] : "Pendiente de emisión"}</strong> {rehab && <span className="chip !min-h-0 !py-0.5 text-xs">{STATUS.rehabilitado}</span>} <span className="text-xs text-muted">(no es el estatus de mercado)</span></p>
       {/* M4: confianza y tendencia solo llegan para uno mismo (components != null); a terceros no se muestran. */}

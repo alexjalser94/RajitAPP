@@ -447,7 +447,7 @@ export async function announce(_: ActionState, fd: FormData): Promise<ActionStat
       p_dry: dry,
     });
     if (error) throw new Error(rpcErrorMessage(error.message));
-    if (dry) return { ok: `Se enviará a ${data ?? 0} jugadores.` };
+    if (dry) return { ok: `Se enviará a ${data ?? 0} ${data === 1 ? "jugador" : "jugadores"}.` };
     notifyLater();
     revalidatePath("/admin/notificaciones");
     return { ok: `Comunicado enviado a ${data ?? 0} jugadores.` };

@@ -32,6 +32,8 @@ export function PlayerCardView({ name, position, card, edition, small, photo, no
       data-rarity={r.key}
       className={`relative isolate aspect-[2/3] select-none [container-type:inline-size] ${ink} ${small ? "w-40" : "mx-auto w-64"}`}
     >
+      {/* Reserva con la silueta de la carta mientras el fondo no ha cargado: el texto sigue legible. */}
+      <span aria-hidden className={`absolute inset-[5%] -z-20 [clip-path:polygon(15%_0,85%_0,100%_10%,100%_90%,85%_100%,15%_100%,0_90%,0_10%)] ${dark ? "bg-stone-300" : "bg-stone-800"}`} />
       <img src={ed ? editionBackground(ed.key) : rarityBackground(r.key)} alt="" width={512} height={768} loading="lazy" decoding="async"
         sizes={small ? "160px" : "256px"} className="absolute inset-0 -z-10 size-full object-contain" data-testid="carta-fondo" />
       <p className="absolute left-[12%] top-[10%] font-mono text-[19cqw] font-extrabold leading-none tracking-[-0.06em]" data-testid="carta-media">{ov}</p>
