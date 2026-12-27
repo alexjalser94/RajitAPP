@@ -22,6 +22,9 @@ export function NewsCard({ n, full = false, cover = false }: { n: News; full?: b
       {n.kind === "mensual" && typeof n.params.month === "string" && (
         <Link href={`/mes/${n.params.month}`} className="mt-1 block text-sm text-muted">Ver todos los premios →</Link>
       )}
+      {n.kind === "rajada" && n.match_id && (
+        <Link href={`/partidos/${n.match_id}/resumen`} className="mt-1 block text-sm text-muted">Ver el partido →</Link>
+      )}
       {full && n.interviews && n.interviews.length > 0 && (
         <section className="mt-3 space-y-2">
           <h3 className="text-sm font-semibold">Zona mixta</h3>

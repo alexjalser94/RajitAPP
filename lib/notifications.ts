@@ -1,9 +1,11 @@
 // Catalogo y plantillas de notificaciones. Puro (sin DOM ni Supabase) para poder probarlo con node --test.
-// El catalogo vive TAMBIEN en SQL (notif_params, 0145): lo vigilan lib/notifications.test.mjs y notificaciones_push_test.sql.
+// El catalogo vive TAMBIEN en SQL (notif_params, 0166): lo vigilan lib/notifications.test.mjs y notificaciones_push_test.sql.
 // Privacidad: el texto de PUSH (pantalla bloqueada) es generico: nunca notas, marcador, ganador de reto,
 // contenido de mision, votos ni resultados. Los params solo se usan para rival, titulo y cuerpo de comunicados.
 
 import { recordLabel } from "./records.ts";
+import { GRADES } from "./trophy-grades.ts";
+import { prestigeLabel, rankLabel } from "./xp.ts";
 
 export type NotifCategory = "partidos" | "votaciones" | "retos" | "misiones" | "humometro" | "prensa" | "logros" | "comunicados";
 
@@ -41,6 +43,9 @@ export const KINDS: Record<string, { cat: NotifCategory; push: boolean; urgent?:
   comunicado: { cat: "comunicados", push: true, icon: "📣" },
   record_batido: { cat: "logros", push: true, icon: "🏆" },
   record_perdido: { cat: "logros", push: true, icon: "🏆" },
+  xp_rango: { cat: "logros", push: true, icon: "🎖️" },
+  trofeo_grado: { cat: "logros", push: true, icon: "🏆" },
+  adn_cambio: { cat: "logros", push: true, icon: "🧬" },
   rajada: { cat: "logros", push: false, icon: "🗣️" },
 };
 
@@ -98,6 +103,22 @@ function texts(n: NotifRow, forPush: boolean): { title: string; body: string; pa
         body: forPush || !keys.length ? "Hay novedades con tus récords." : `${won ? "Ahora son tuyos" : "Te han quitado"}: ${keys.map(recordLabel).join(", ")}.`,
         path: keys.length === 1 ? `/records/${keys[0]}` : "/records",
       };
+    }
+    // Ni rango, trofeo ni ADN en la pantalla bloqueada: solo en la bandeja.
+    case "xp_rango":
+    case "trofeo_grado":
+    case "adn_cambio": {
+      if (forPush) return { title: "✨ Novedades en tu perfil", body: "Entra en RajitAPP para verlas.", path: "/perfil" };
+      if (n.kind === "xp_rango") {
+        const prestige = prestigeLabel(Number(n.params?.prestige));
+        return { title: "🎖️ Has ascendido", body: `Ahora eres ${rankLabel(Number(n.params?.level))}${prestige ? ` · ${prestige}` : ""}.`, path: "/perfil" };
+      }
+      if (n.kind === "trofeo_grado") {
+        const items = (Array.isArray(n.params?.items) ? n.params.items : []) as { label: string; grade: number }[];
+        return { title: "🏆 Tus trofeos evolucionan", body: items.length ? `${items.map((i) => `${i.label}: ${GRADES[i.grade]?.label ?? ""}`).join(", ")}.` : "Tienes trofeos con grado nuevo.", path: "/perfil" };
+      }
+      const adn = `${str(n.params?.emoji, 8)} ${str(n.params?.name, 60)}`.trim() || "por descubrir";
+      return { title: "🧬 Tu ADN futbolístico", body: n.params?.first === true ? `Ya tienes ADN: ${adn}.` : `Has mutado. Tu nuevo ADN: ${adn}.`, path: "/perfil" };
     }
     case "comunicado": {
       const t = str(n.params?.title, 60) || "Comunicado";

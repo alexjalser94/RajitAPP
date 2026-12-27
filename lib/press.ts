@@ -1,13 +1,14 @@
 // Sala de prensa «El Rajitas» (0096). Sin IA ni texto inventado: plantillas fijas con datos públicos;
 // la variante sale de un hash estable del event_key (misma noticia = mismo titular en cada carga).
 import type { Reactions } from "./reactions";
+import { prestigeLabel, rankLabel } from "./xp.ts";
 
 export type Award = "mvp" | "dandy" | "vaya_dia";
 export type Interview = { player_id: string; name: string; question_key: Award; status: "pending" | "answered" | "declined" | "expired"; answer: string | null };
 export type News = {
   id: string;
   event_key: string;
-  kind: "portada" | "mercado" | "reto" | "mision" | "mensual" | "museo" | "objetivo" | "gala" | "contrato" | "record" | "forma" | "humo";
+  kind: "portada" | "mercado" | "reto" | "mision" | "mensual" | "museo" | "objetivo" | "gala" | "contrato" | "record" | "forma" | "humo" | "adn" | "xp" | "trofeo" | "rajada";
   match_id: string | null;
   params: Record<string, unknown>;
   revision: number;
@@ -36,6 +37,7 @@ export const SECTION: Record<News["kind"], string> = {
   portada: "La autopsia", mercado: "Wallapop FC", reto: "El octógono", mision: "El oasis",
   mensual: "El oasis", museo: "El álbum del abuelo", objetivo: "La oficina deportiva", gala: "El álbum del abuelo",
   contrato: "La oficina deportiva", record: "El álbum del abuelo", forma: "Hospital de egos", humo: "El oasis",
+  adn: "Hospital de egos", xp: "La oficina deportiva", trofeo: "El álbum del abuelo", rajada: "El VAR de la vergüenza",
 };
 /** Etiqueta de sección: el Humómetro de promesas incumplidas va a «El VAR de la vergüenza». */
 export const sectionOf = (n: Pick<News, "kind" | "params">) =>
@@ -83,8 +85,8 @@ const num = (v: unknown, d = 2) => Number(v).toLocaleString("es-ES", { minimumFr
 const eur = (v: unknown) => `${Number(v).toLocaleString("es-ES", { maximumFractionDigits: 2 })} €`;
 type P = { id: string; avg?: number | null; delta?: number };
 
-// modalityLabel (lib/challenges.ts) y recordLabel (lib/records.ts) se inyectan para que este módulo no tenga imports
-// y lo cargue node --test.
+// modalityLabel (lib/challenges.ts) y recordLabel (lib/records.ts) se inyectan; lo que se importe aquí lleva extensión .ts
+// para que lo cargue node --test.
 export function headline(n: News, modalityLabel: (k: string) => string = (k) => k,
   recordLabel: (k: string) => string = (k) => k.replaceAll("_", " "),
   humoLabel: (k: string) => string = (k) => k): { title: string; body: string[] } {
@@ -214,6 +216,31 @@ export function headline(n: News, modalityLabel: (k: string) => string = (k) => 
     return p.type === "on_fire"
       ? { title: pick(n.event_key, [`${who(id)}, en Modo Dios 🔥`, `${who(id)} está que se sale`, `Alerta de incendio: ${who(id)}`]), body: [`${who(id)} alcanza ${String(p.form)} de forma en el Termómetro Rajitas.`] }
       : { title: pick(n.event_key, [`${who(id)}, en caída libre`, `SOS por ${who(id)}`, `${who(id)} toca fondo`]), body: [`${who(id)} cae a ${String(p.form)} de forma en el Termómetro Rajitas.`] };
+  }
+  // 0166: solo lo que cualquier miembro ya ve. Sin causas, condiciones de trofeos ni texto de comentarios.
+  if (n.kind === "adn") {
+    const ch = (Array.isArray(p.changes) ? p.changes : []) as { id: string; from: string; to: string; emoji: string }[];
+    return {
+      title: ch.length === 1
+        ? pick(n.event_key, [`La mutación de ${who(ch[0].id)} sorprende a la ciencia`, `${who(ch[0].id)} cambia de ADN`])
+        : pick(n.event_key, ["Oleada de mutaciones en el vestuario", "El laboratorio no da abasto"]),
+      body: ch.map((c) => `${who(c.id)}: de ${c.from} a ${c.emoji} ${c.to}.`),
+    };
+  }
+  if (n.kind === "xp") {
+    const x = who(Object.keys(n.players)[0]);
+    const rank = rankLabel(Number(p.level)), prestige = prestigeLabel(Number(p.prestige));
+    return p.up
+      ? { title: pick(n.event_key, [`${x} alcanza el ${prestige}`, `Vuelta a empezar, con galones: ${x}`]), body: [`${x} ya es ${prestige}. Rango actual: ${rank}.`] }
+      : { title: pick(n.event_key, [`${x} asciende a ${rank}`, `Nuevos galones para ${x}`]), body: [`${x} alcanza el rango ${rank}${prestige ? ` (${prestige})` : ""}.`] };
+  }
+  if (n.kind === "trofeo") {
+    const x = who(Object.keys(n.players)[0]);
+    return { title: pick(n.event_key, [`Trofeo de diamante para ${x}`, `${x} brilla en la vitrina`]), body: [`${x} lleva «${String(p.label ?? "")}» ${String(p.emoji ?? "")} al grado Diamante, el máximo.`] };
+  }
+  if (n.kind === "rajada") {
+    const names = Object.values(n.players);
+    return { title: pick(n.event_key, ["La rajada de la jornada", "Lo más comentado del vestuario"]), body: [`${names.join(" y ") || "Alguien"} ${names.length > 1 ? "protagonizan" : "protagoniza"} la rajada con más reacciones del partido: ${String(p.n ?? 0)}.`] };
   }
   const id = Object.keys(n.players)[0];
   return {

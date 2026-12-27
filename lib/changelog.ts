@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.65";
+export const APP_VERSION = "1.0.66";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,18 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.66",
+    date: "2026-12-27",
+    title: "Avisos y noticias de tu progreso",
+    summary: "Avisos de rango, trofeos y ADN, y cuatro noticias nuevas en El Rajitas.",
+    items: [
+      ...h("27 dic · Avisos y El Rajitas", [
+        ["Te avisamos cuando subes de rango o prestigio, cuando un trofeo tuyo sube de grado y cuando estrenas o cambias de ADN. En la pantalla bloqueada el aviso es genérico: el detalle solo se ve dentro. Se apagan en «Trofeos y logros».", m(166)],
+        ["El Rajitas cuenta las mutaciones de ADN de la semana, los ascensos importantes, los trofeos que llegan a Diamante y la rajada de la jornada. De la rajada solo dice de quién va y cuántas reacciones tuvo: ni el texto ni quién la escribió. Los trofeos privados no salen nunca."],
+      ]),
+    ],
+  },
   {
     version: "1.0.65",
     date: "2026-12-27",
