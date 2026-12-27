@@ -30,6 +30,8 @@ function cleanup() {
   psql(`delete from public.press_issues where id in (select it.issue_id from public.press_issue_items it join public.news n on n.id = it.news_id
                                                          join public.matches m on m.id = n.match_id where m.opponent like 'e2e\\_Prensa%')
           or (backfill and issue_type = 'extra' and published_at = '2000-01-01');
+        -- Semanas omitidas que deja cualquier carga anterior: la del partido de prueba ya estaría decidida y no saldría número.
+        delete from public.press_issues where issue_type = 'ordinaria' and state = 'omitted';
         delete from public.matches where opponent like 'e2e\\_Prensa%';
         delete from public.players where username like 'e2e\\_p%';
         delete from auth.users where email like 'e2e\\_p%@rajitapp.vercel.app';`);

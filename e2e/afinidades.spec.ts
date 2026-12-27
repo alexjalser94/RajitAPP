@@ -59,13 +59,14 @@ test("a) navegación y sin datos suficientes", async ({ page }) => {
 });
 
 test("b) 5 partidos juntos: química, mapa y comparador", async ({ page }) => {
-  // a y b juegan 5 partidos ganados; b da 3 asistencias a a.
+  // a y b juegan 5 partidos ganados; b da 3 asistencias a a y a le devuelve 1.
   for (let i = 1; i <= 5; i++) {
     psql(`insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
             values ('${M(i)}', current_date - ${10 - i}, '20:00', 'e2e_Quimica ${i}', true, true, 3, 0, now() - interval '1 day');
           insert into public.attendance (match_id, player_id, role) values ('${M(i)}', ${pid("a")}, 'played'), ('${M(i)}', ${pid("b")}, 'played');`);
   }
-  psql(`insert into public.match_assists (match_id, assister_id, scorer_id, n, counted) values ('${M(1)}', ${pid("b")}, ${pid("a")}, 3, 3)`);
+  psql(`insert into public.match_assists (match_id, assister_id, scorer_id, n, counted) values ('${M(1)}', ${pid("b")}, ${pid("a")}, 3, 3),
+          ('${M(2)}', ${pid("a")}, ${pid("b")}, 1, 1)`); // Oliver y Benji exige asistencias en los dos sentidos (0126)
   await login(page, U("a"));
   await page.goto("/jugadores/" + psql(`select ${pid("a")}`).trim());
   const q = page.getByTestId("quimica-jugador");
@@ -76,6 +77,6 @@ test("b) 5 partidos juntos: química, mapa y comparador", async ({ page }) => {
   await expect(page.getByTestId("vestuario-mapa")).toBeVisible();
   await expect(page.getByTestId("rk-oliver")).toContainText(`@${U("b")}`);
   await page.getByLabel("Jugador B").selectOption({ label: `@${U("b")}` });
-  await page.getByRole("button", { name: "Comparar" }).click();
+  await page.getByRole("button", { name: "Ver", exact: true }).click();
   await expect(page.getByTestId("vestuario-resultado")).toContainText("/100");
 });

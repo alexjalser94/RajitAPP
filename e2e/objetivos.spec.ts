@@ -36,7 +36,8 @@ test("a) objetivos privados y compromiso firmado inmutable", async ({ page }) =>
   await expect(page.getByTestId("objetivo")).toHaveCount(5);
   expect(dialog).toContain("no se puede cambiar");
   await expect(page.getByTestId("objetivos-compromiso")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Firmar" })).toHaveCount(0);
+  // exact: el constructor v2 (0128) tiene «Confirmar mis cinco objetivos», que contiene «firmar».
+  await expect(page.getByRole("button", { name: "Firmar", exact: true })).toHaveCount(0);
   await shot(page, "objetivos-firmado");
 });
 
