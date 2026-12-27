@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.62";
+export const APP_VERSION = "1.0.63";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,17 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.63",
+    date: "2026-12-27",
+    title: "Trofeos de ADN",
+    summary: "14 trofeos secretos según cómo evoluciona tu ADN futbolístico.",
+    items: [
+      ...h("27 dic · ADN", [
+        ["14 trofeos secretos nuevos ligados a tu ADN futbolístico. No dan XP ni euros, y los cortes reconstruidos no premian. El ADN ya se puede consultar por dentro, pero todavía no tiene pantalla.", m(163)],
+      ]),
+    ],
+  },
   {
     version: "1.0.62",
     date: "2026-12-27",

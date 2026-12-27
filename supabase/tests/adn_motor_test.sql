@@ -14,7 +14,7 @@ select ok(c.relrowsecurity and not has_table_privilege('authenticated', c.oid, '
           and not exists (select 1 from pg_policy p where p.polrelid = c.oid), c.relname || ': RLS, sin políticas ni grants')
   from pg_class c where c.oid in ('public.adn_publications'::regclass, 'public.adn_scores'::regclass, 'public.adn_states'::regclass);
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'adn\_%'
-             and p.prosecdef and p.proconfig @> array['search_path=""']), 8, 'definer y search_path vacío');
+             and p.prosecdef and p.proconfig @> array['search_path=""']), 9, 'definer y search_path vacío');
 select is_empty($$select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'adn\_%'
                     and p.prosrc ~* '\m(ratings|award_votes|month_votes|gala_votes|card_votes|ballots|absence_reason|private\.)'$$,
                 'no lee votos, recibos, motivos de ausencia ni contadores privados');

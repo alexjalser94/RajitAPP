@@ -39,7 +39,7 @@ select ok((select bool_and(secret and not season) from public.trophies where sor
 select is((select count(*)::int from public.trophies where sort between 250 and 286 and negative), 13, '13 negativos nuevos');
 select is((select array_agg(key order by sort) from public.trophies where sort between 250 and 286 and revocable),
           array['hombre_record', 'dueno_historia', 'orgullo_libros', 'verguenza_libros', 'jekyll_libros'], 'solo récords revocables');
-select is((select count(*)::int from public.trophies where secret), 214, '214 secretos (105 + 37 + 26 + 23 + 4 + 19)');
+select is((select count(*)::int from public.trophies where secret), 228, '228 secretos (105 + 37 + 26 + 23 + 4 + 19 + 14)');
 select is((select count(*)::int from public.trophies where negative), 115, '115 negativos (90 + 13 + 9 + 3)');
 select ok(not has_function_privilege('authenticated', 'public.trophy_status_a8(uuid)', 'execute'), 'authenticated no ejecuta a8');
 select ok(not has_function_privilege('authenticated', 'public.trophy_status_v5(uuid)', 'execute'), 'authenticated no ejecuta v5');

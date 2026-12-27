@@ -18,7 +18,9 @@ const EMOJI_ONLY = new Set(
     // Misiones (0134)
     "agente_camaleon enemigo_rutina contra_viento especialista_redencion " +
     // Progreso (0160)
-    "xp_first_step xp_not_new xp_veteran xp_halfway xp_75 xp_100 xp_p1 xp_p2 xp_p3 xp_p5 xp_p10 xp_speedrun xp_addict xp_100k xp_500k xp_intensive xp_worker xp_voter xp_multi").split(" "),
+    "xp_first_step xp_not_new xp_veteran xp_halfway xp_75 xp_100 xp_p1 xp_p2 xp_p3 xp_p5 xp_p10 xp_speedrun xp_addict xp_100k xp_500k xp_intensive xp_worker xp_voter xp_multi " +
+    // ADN (0163)
+    "adn_t_cert adn_t_mutant adn_t_protected adn_t_clone adn_t_faithful adn_t_metamorphosis adn_t_reverse adn_t_frankenstein adn_t_double adn_t_chameleon adn_t_missing adn_t_dominant adn_t_selection adn_t_extinction").split(" "),
 );
 
 // Animación al pulsar el trofeo (keyframes en globals.css); por defecto "boing".
