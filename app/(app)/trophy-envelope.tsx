@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { TROPHY_ANIM, TrophyIcon } from "@/lib/trophies";
+import { GRADES, RARITIES } from "@/lib/trophy-grades";
 import { checkTrophies, markTrophiesSeen, type NewTrophy } from "./trophy-actions";
 
 const CHECK_EVERY = 5 * 60 * 1000;
@@ -39,6 +40,8 @@ export function TrophyEnvelope() {
   if (!queue.length) return null;
   const done = idx >= queue.length;
   const t = queue[Math.min(idx, queue.length - 1)];
+  const evolved = t.grade >= 2; // Madera es el primer desbloqueo
+  const anyEvolved = queue.some((x) => x.grade >= 2);
 
   function finish() {
     const pending = queue.slice(opened ? idx + 1 : idx).map((x) => x.key);
@@ -88,7 +91,9 @@ export function TrophyEnvelope() {
       {done ? (
         <div key="done" className="flex w-full max-w-xs flex-col gap-3">
           <h2 id="envelope-t" className="break-words text-2xl font-extrabold">
-            {queue.length > 1 ? `¡${queue.length} trofeos nuevos!` : "¡Trofeo nuevo!"}
+            {anyEvolved
+              ? queue.length > 1 ? `¡${queue.length} novedades en tus trofeos!` : "¡Trofeo evolucionado!"
+              : queue.length > 1 ? `¡${queue.length} trofeos nuevos!` : "¡Trofeo nuevo!"}
           </h2>
           <Link href="/perfil" className="btn min-h-11 w-full" onClick={finish} autoFocus>
             Ver mis trofeos
@@ -100,8 +105,14 @@ export function TrophyEnvelope() {
       ) : (
         <>
           <h2 id="envelope-t" className="break-words text-2xl font-extrabold">
-            {opened ? t.label : "¡Has ganado un trofeo!"}
+            {opened ? t.label : evolved ? "¡Un trofeo ha evolucionado!" : "¡Has ganado un trofeo!"}
           </h2>
+          {opened && (
+            <p role="status">
+              {evolved && <strong>ha evolucionado a {GRADES[t.grade].label} · </strong>}
+              {RARITIES[t.rarity]?.label}
+            </p>
+          )}
           {queue.length > 1 && <p className="text-sm opacity-80">{idx + 1} de {queue.length}</p>}
           <button
             key={t.key}

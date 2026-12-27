@@ -48,7 +48,7 @@ select is((select count(*)::int from public.trophies where sort between 199 and 
 select ok((select bool_and(secret and not revocable and not season) from public.trophies where sort between 199 and 249),
           'nuevos: secretos, no revocables, no de temporada');
 select is((select count(*)::int from public.trophies where sort between 199 and 249 and negative), 15, '15 negativos nuevos');
-select is((select count(*)::int from public.trophies where secret), 195, '195 secretos (54 + 51 + 37 + 26 + 23 + 4)');
+select is((select count(*)::int from public.trophies where secret), 214, '214 secretos (54 + 51 + 37 + 26 + 23 + 4 + 19)');
 select is((select count(*)::int from public.trophies where negative), 115, '115 negativos (75 + 15 + 13 + 9 + 3)');
 select ok(not has_function_privilege('authenticated', 'public.trophy_status_v4(uuid)', 'execute'), 'authenticated no ejecuta v4');
 select ok(not has_function_privilege('anon', 'public.trophy_status_v4(uuid)', 'execute'), 'anon no ejecuta v4');

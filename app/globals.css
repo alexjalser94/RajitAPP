@@ -541,3 +541,15 @@ body {
   .envelope-flap, .envelope-card { transition: none !important; }
   .envelope-sparks { display: none !important; }
 }
+
+/* Material del grado (perfil/trophy-pages.tsx y jugadores/[id]/trofeos-card.tsx): solo CSS, sin imágenes. */
+.trophy-grade[data-grade] {
+  border: 2px solid var(--mat);
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--mat) 22%, transparent), transparent 55%);
+}
+.trophy-grade[data-grade="1"] { --mat: #8b5a2b; }
+.trophy-grade[data-grade="2"] { --mat: #cd7f32; }
+.trophy-grade[data-grade="3"] { --mat: #a8b0ba; }
+.trophy-grade[data-grade="4"] { --mat: #d4af37; }
+.trophy-grade[data-grade="5"] { --mat: #7fd4d9; }
+.trophy-grade[data-grade="6"] { --mat: #5aa9ff; box-shadow: 0 0 12px color-mix(in srgb, var(--mat) 55%, transparent); }

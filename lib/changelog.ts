@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.56";
+export const APP_VERSION = "1.0.60";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,50 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.60",
+    date: "2026-12-27",
+    title: "Trofeos de progreso",
+    summary: "19 trofeos secretos nuevos por tu experiencia y tus niveles.",
+    items: [
+      ...h("27 dic · Experiencia", [
+        ["19 trofeos secretos nuevos ligados a tus niveles, prestigios y experiencia; no dan XP. Lo que ya tenías ganado aparece sin avisos. Quedan preparados los marcos, fondos y títulos que se desbloquean por nivel; todavía no se pueden elegir en pantalla.", m(160)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.59",
+    date: "2026-12-27",
+    title: "Lectura de la experiencia",
+    summary: "Queda preparada la consulta de tu experiencia, tu nivel y las clasificaciones.",
+    items: [
+      ...h("27 dic · Experiencia", [
+        ["Preparadas las consultas de nivel, rango, historial y clasificaciones de experiencia. Los demás solo ven tus totales: el historial y la XP de votar pendiente son solo tuyos. Todavía no se ve en pantalla.", m(159)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.58",
+    date: "2026-12-27",
+    title: "Experiencia, niveles y prestigio",
+    summary: "Queda preparado el motor de experiencia: todo lo que ya has jugado cuenta.",
+    items: [
+      ...h("27 dic · Experiencia", [
+        ["Cada partido, gol, asistencia, reto, misión, objetivo, récord, carta especial y trofeo suma experiencia para subir de nivel, de rango y de prestigio, contando también lo ya jugado. La de votar se abona toda junta al acabar la temporada, para que nadie sepa quién votó. No mueve ni un euro y todavía no se ve en pantalla.", m(158)],
+      ]),
+    ],
+  },
+  {
+    version: "1.0.57",
+    date: "2026-12-26",
+    title: "Grados en tus trofeos y vitrina",
+    summary: "Tus trofeos repetibles suben de grado y queda preparada la vitrina de cada jugador.",
+    items: [
+      ...h("26 dic · Trofeos", [
+        ["Los trofeos cuentan cuántas veces los has conseguido, también los de retos, misiones, forma, Humómetro, prensa, Museo, objetivos y contrato. Al subir de grado te avisa el sobre. Queda preparada la vitrina de los demás jugadores, sin los trofeos privados.", m(157)],
+      ]),
+    ],
+  },
   {
     version: "1.0.56",
     date: "2026-12-26",

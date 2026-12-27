@@ -16,7 +16,9 @@ const EMOJI_ONLY = new Set(
     // Retos, contrato y objetivos v2 (0131)
     "sin_miedo_exito cobrador_frac hacienda_me_persigue john_wick verdugo mucho_ruido justicia_poetica contrato_primero contrato_negociador contrato_blindado contrato_intocable contrato_franquicia contrato_patrimonio contrato_expediente contrato_segunda contrato_resurreccion contrato_estable contrato_ascensor contrato_despacho contrato_coleccion contrato_abismo obj_galactico obj_sin_miedo " +
     // Misiones (0134)
-    "agente_camaleon enemigo_rutina contra_viento especialista_redencion").split(" "),
+    "agente_camaleon enemigo_rutina contra_viento especialista_redencion " +
+    // Progreso (0160)
+    "xp_first_step xp_not_new xp_veteran xp_halfway xp_75 xp_100 xp_p1 xp_p2 xp_p3 xp_p5 xp_p10 xp_speedrun xp_addict xp_100k xp_500k xp_intensive xp_worker xp_voter xp_multi").split(" "),
 );
 
 // Animación al pulsar el trofeo (keyframes en globals.css); por defecto "boing".

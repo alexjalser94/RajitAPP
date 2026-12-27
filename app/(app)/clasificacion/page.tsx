@@ -8,6 +8,7 @@ import { LivePoll } from "../live-poll";
 import { myOpenVotes } from "@/lib/live-votes";
 import type { PlayerForm } from "@/lib/form";
 import { Termometro } from "./termometro";
+import { Coleccionistas } from "./coleccionistas";
 
 type Row = {
   player_id: string;
@@ -29,6 +30,7 @@ const TABS = {
   nvp: { label: "ÑVP 🗑️", value: (r: Row) => r.vaya_dia, fmt: (r: Row) => `${r.vaya_dia}` },
   valor: { label: "Valor 💶", value: () => 0, fmt: () => "" },
   forma: { label: "Forma 🌡️", value: () => 0, fmt: () => "" },
+  coleccion: { label: "Coleccionistas 🏵️", value: () => 0, fmt: () => "" },
 } as const;
 
 export default async function ClasificacionPage({ searchParams }: PageProps<"/clasificacion">) {
@@ -47,6 +49,8 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
     tab === "forma" ? supabase.rpc("player_form") : Promise.resolve({ data: [] }),
   ]);
   const { value, fmt } = TABS[tab];
+  // Forma y Coleccionistas tienen su propia lista y no van en directo.
+  const own = tab === "forma" || tab === "coleccion";
   const all = (players ?? []) as { id: string; display_name: string; avatar_path: string | null }[];
   const byId = new Map(((data ?? []) as Row[]).map((r) => [r.player_id, r]));
   // Todos los jugadores activos salen siempre: sin datos, a 0 (y con su valor de mercado actual).
@@ -64,7 +68,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
       return value(b) - value(a) || (tab === "mvp" ? (b.avg_score ?? -1) - (a.avg_score ?? -1) : 0) || a.display_name.localeCompare(b.display_name);
     });
   const top = Math.max(1, ...rows.map(value));
-  const urls = await signAvatars(supabase, (tab === "forma" ? all : rows).map((r) => r.avatar_path));
+  const urls = await signAvatars(supabase, (own ? all : rows).map((r) => r.avatar_path));
 
   return (
     <>
@@ -135,9 +139,10 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
       )}
       {tab === "valor" && <MarketInfo label="Valor de mercado" />}
       {tab === "forma" && <Termometro players={all} forms={(forms ?? []) as PlayerForm[]} urls={urls} meId={player.id} />}
-      {tab !== "valor" && tab !== "forma" && live.pending.length > 0 && <p className="card text-sm text-muted">Vota para ver el ranking en directo.</p>}
-      {tab !== "valor" && tab !== "forma" && live.voted.length > 0 && <LivePoll rpc="season_rankings_live" args={{ p_year: year }} signature={dataSignature(data)} />}
-      {tab === "forma" ? null : !rows.length ? (
+      {tab === "coleccion" && <Coleccionistas supabase={supabase} season={sp.o === "temporada"} players={all} urls={urls} meId={player.id} />}
+      {tab !== "valor" && !own && live.pending.length > 0 && <p className="card text-sm text-muted">Vota para ver el ranking en directo.</p>}
+      {tab !== "valor" && !own && live.voted.length > 0 && <LivePoll rpc="season_rankings_live" args={{ p_year: year }} signature={dataSignature(data)} />}
+      {own ? null : !rows.length ? (
         <p className="card text-sm text-muted">Aún no hay datos visibles esta temporada.</p>
       ) : (
         <ol className="card flex flex-col gap-1">

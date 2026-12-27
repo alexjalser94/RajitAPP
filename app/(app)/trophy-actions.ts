@@ -2,7 +2,14 @@
 
 import { getSession } from "@/lib/session";
 
-export type NewTrophy = { key: string; label: string; emoji: string };
+import type { Rarity } from "@/lib/trophy-grades";
+
+export type NewTrophy = { key: string; label: string; emoji: string; grade: number; rarity: Rarity };
+export type TrophyDetail = {
+  history: { grade: number; n: number; effective_on: string | null }[];
+  /** % de cuentas activas en `grade` o más; null = privado o menos de 5 elegibles. */
+  pct: number | null;
+};
 
 async function member() {
   const s = await getSession();
@@ -27,4 +34,22 @@ export async function markTrophiesSeen(keys: string[]) {
   if (!supabase) return;
   const { error } = await supabase.rpc("mark_trophies_seen", { p_keys: keys });
   if (error) console.error("mark_trophies_seen:", error.message);
+}
+
+// Ficha de un trofeo propio: historial de grados y exclusividad (grado 0 en los únicos, Bronce en el resto).
+export async function trophyDetail(key: string, unique: boolean): Promise<TrophyDetail | null> {
+  if (typeof key !== "string" || !key || key.length > 100) return null;
+  const supabase = await member();
+  if (!supabase) return null;
+  const [h, e] = await Promise.all([
+    supabase.rpc("trophy_history", { p_key: key }),
+    supabase.rpc("trophy_exclusivity").eq("key", key),
+  ]);
+  if (h.error) console.error("trophy_history:", h.error.message);
+  if (e.error) console.error("trophy_exclusivity:", e.error.message);
+  if (h.error || e.error) return null;
+  const rows = (e.data ?? []) as { grade: number | null; pct: number | null }[];
+  // Sin fila para el grado = nadie lo tiene; fila sin grado = no se publica.
+  const pct = rows.some((r) => r.grade === null) ? null : Number(rows.find((r) => r.grade === (unique ? 0 : 2))?.pct ?? 0);
+  return { history: (h.data ?? []) as TrophyDetail["history"], pct };
 }

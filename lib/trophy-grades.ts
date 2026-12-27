@@ -32,3 +32,8 @@ export const THRESHOLDS: Record<TrophyScale, readonly number[]> = {
 };
 
 export const trophyGrade = (n: number, scale: TrophyScale) => THRESHOLDS[scale].filter((t) => n >= t).length;
+
+/** Umbral del grado actual, deducido del siguiente y de `n` (`my_trophies` no devuelve la escala). */
+// shortcut: Oro con siguiente 10 es f (5) o c (4) y con n >= 5 se toma 5; devolver `scale` en la RPC si `c` se usa.
+export const prevThreshold = (grade: number, nextAt: number, n: number) =>
+  Math.max(0, ...Object.values(THRESHOLDS).filter((s) => s[grade] === nextAt && s[grade - 1] <= n).map((s) => s[grade - 1]));

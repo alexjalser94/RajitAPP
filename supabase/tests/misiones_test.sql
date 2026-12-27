@@ -1,6 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-update private.mission_seed set since = '-infinity'; -- tests: partidos de prueba anteriores al corte
+-- tests: partidos de prueba anteriores al corte y reglas v1, sea cual sea la antigüedad de la BD (0115)
+update private.mission_seed set since = '-infinity', v2_since = 'infinity' where true;
 select plan(54);
 
 -- 0095: misiones secretas. p1..p4 jugadores confirmados, p5 DT, p6 sin inscripción, p7 espectador.
