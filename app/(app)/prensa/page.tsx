@@ -29,7 +29,7 @@ export default async function PrensaPage({ searchParams }: PageProps<"/prensa">)
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h1 className="font-serif">El Rajitas</h1>
-          <p className="-mt-2 text-sm text-muted">Mucho fútbol, poco talento.</p>
+          <p className="text-sm text-muted">Mucho fútbol, poco talento.</p>
         </div>
         <Link href="/prensa/hemeroteca" className="inline-flex min-h-11 shrink-0 items-center text-sm text-accent">Hemeroteca</Link>
       </div>

@@ -67,6 +67,14 @@ export const MONTH_AWARDS: Def[] = [
   { key: "fantasy_bajo", label: "Farolillo Fantasy", emoji: "🏮", fam: "extra", neg: true, unit: "pts" },
 ];
 
+const SINGULAR: Record<string, string> = {
+  goles: "gol", partidos: "partido", chapas: "chapa", rojas: "roja", retos: "reto", premios: "premio", trofeos: "trofeo",
+  jornadas: "jornada", jugadores: "jugador", misiones: "misión", tipos: "tipo", veces: "vez", viajes: "viaje",
+  fallos: "fallo", portadas: "portada", récords: "récord",
+};
+/** Unidad concordada con la cantidad: solo cambia la primera palabra («1 gol en contra»). */
+export const unitFor = (n: number, unit: string) => (n === 1 ? unit.replace(/^\S+/, (w) => SINGULAR[w] ?? w) : unit);
+
 export function fmtAwardValue(v: number, unit: string): string {
   const n = Number(v);
   if (unit === "pts" || unit === "forma") return n.toFixed(1).replace(".", ",");
@@ -75,5 +83,5 @@ export function fmtAwardValue(v: number, unit: string): string {
   if (unit === "error") return `±${n.toFixed(2).replace(".", ",")}`;
   if (unit === "OVR") return `+${n} OVR`;
   if (unit === "nota") return `${n > 0 ? "+" : ""}${n.toFixed(2).replace(".", ",")}`;
-  return `${n} ${unit}`;
+  return `${n} ${unitFor(n, unit)}`;
 }

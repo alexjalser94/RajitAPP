@@ -132,7 +132,7 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
       </Link>
       <nav className="flex flex-wrap gap-2" aria-label="Clasificaciones">
         {(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) => (
-          <Link key={k} href={`/clasificacion?t=${k}`} className="chip flex-1 justify-center" aria-pressed={k === tab}>
+          <Link key={k} href={`/clasificacion?t=${k}`} className="chip flex-auto justify-center whitespace-nowrap" aria-pressed={k === tab}>
             {TABS[k].label}
           </Link>
         ))}
@@ -179,10 +179,9 @@ export default async function ClasificacionPage({ searchParams }: PageProps<"/cl
                     </span>
                   ) : (
                     <>
-                      <span className="shrink-0 whitespace-nowrap text-xs text-muted">{r.played} PJ</span>
                       <span className="flex shrink-0 flex-col items-end">
                         <span className={`min-w-12 text-right font-mono font-extrabold ${medal ? "text-xl" : ""}`}>{fmt(r)}</span>
-                        {mv && <span className="text-[11px] text-muted">{fmtEur(Number(mv.value))}</span>}
+                        <span className="whitespace-nowrap text-[11px] text-muted">{r.played} PJ{mv ? ` · ${fmtEur(Number(mv.value))}` : ""}</span>
                       </span>
                     </>
                   )}

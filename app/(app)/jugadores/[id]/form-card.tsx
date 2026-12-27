@@ -40,7 +40,7 @@ export function FormCard({ f, hist }: { f: PlayerForm | null; hist: FormPoint[] 
   );
   return (
     <section className="card space-y-2" data-testid="forma-jugador">
-      <h2 className="flex items-center justify-between gap-2 font-semibold">Estado de forma <FormBadge f={f ?? undefined} /></h2>
+      <h2 className="flex items-center justify-between gap-2 font-semibold">Estado de forma <FormBadge f={f ?? undefined} compact /></h2>
       {!f || f.form == null ? (
         <p className="text-sm text-muted">Sin datos: hace falta un partido jugado con nota.</p>
       ) : (

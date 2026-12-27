@@ -6,7 +6,7 @@ import { fmtDate } from "@/lib/matches";
 type Supabase = Awaited<ReturnType<typeof requireMember>>["supabase"];
 
 // ADN futbolístico de un jugador (0163): solo lo publicado en cada corte.
-export async function AdnCard({ supabase, playerId }: { supabase: Supabase; playerId: string }) {
+export async function AdnCard({ supabase, playerId, catalogLink = true }: { supabase: Supabase; playerId: string; catalogLink?: boolean }) {
   const [adn, cat, bd, sl] = await Promise.all([
     supabase.rpc("player_adn", { p_player: playerId }),
     supabase.rpc("adn_catalog"),
@@ -81,7 +81,7 @@ export async function AdnCard({ supabase, playerId }: { supabase: Supabase; play
           )}
         </>
       )}
-      <Link href="/vestuario/adn" className="inline-flex min-h-11 items-center text-sm text-accent underline">ADN de la plantilla</Link>
+      {catalogLink && <Link href="/vestuario/adn" className="inline-flex min-h-11 items-center text-sm text-accent underline">ADN de la plantilla</Link>}
     </section>
   );
 }

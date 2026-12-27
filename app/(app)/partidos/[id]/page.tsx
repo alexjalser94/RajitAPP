@@ -178,7 +178,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
                 <button className={`${going ? "btn" : "btn-ghost"} min-h-11 w-full`} aria-pressed={!!going}>✅ Voy</button>
               </ActionForm>
               <details className="group">
-                <summary className={`${notGoing ? "btn" : "btn-ghost"} min-h-11 w-full cursor-pointer list-none`} aria-pressed={!!notGoing}>❌ No puedo ir</summary>
+                <summary className={`${notGoing ? "btn" : "btn-ghost"} min-h-11 w-full cursor-pointer list-none whitespace-nowrap !px-2`} aria-pressed={!!notGoing}>❌ No puedo ir</summary>
                 <ActionForm action={setMyAttendance.bind(null, id, false)} className="mt-2 flex flex-col gap-2">
                   <label htmlFor="absence-reason" className="label">Motivo (opcional)</label>
                   <select id="absence-reason" name="reason" defaultValue={signup?.absence_reason ?? ""} className="input">

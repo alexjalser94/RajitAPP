@@ -72,10 +72,11 @@ function texts(n: NotifRow, forPush: boolean): { title: string; body: string; pa
   const rival = str(n.params?.rival, 40) || "un compañero";
   const m = n.match_id ? `/partidos/${n.match_id}` : "/notificaciones";
   const cap = J.charAt(0).toUpperCase() + J.slice(1);
+  const vs = n.jornada ? `${cap} contra ${X}` : cap; // sin jornada, J ya nombra al rival
   switch (n.kind) {
-    case "partido_nuevo": return { title: "⚽ Nuevo partido", body: `${cap} contra ${X}: confirma si vienes o nos abandonas.`, path: m };
+    case "partido_nuevo": return { title: "⚽ Nuevo partido", body: `${vs}: confirma si vienes o nos abandonas.`, path: m };
     case "partido_cambio": return { title: "📅 Cambio en el partido", body: `${cap}: revisa fecha, hora y campo.`, path: m };
-    case "partido_cancelado": return { title: "❌ Partido cancelado", body: `${cap} contra ${X} se ha cancelado.`, path: m };
+    case "partido_cancelado": return { title: "❌ Partido cancelado", body: `${vs} se ha cancelado.`, path: m };
     case "alineacion": return { title: "📋 Alineación publicada", body: `Ya está la alineación de ${J}.`, path: m };
     case "asistencia_pendiente": return { title: "🙋 ¿Vienes o no?", body: `Aún no has respondido para ${J}.`, path: m };
     case "votacion_abierta": return { title: "🗳️ ¡Ya puedes rajar!", body: `Las votaciones de ${J} están abiertas.`, path: `${m}/votar` };
@@ -130,7 +131,8 @@ function texts(n: NotifRow, forPush: boolean): { title: string; body: string; pa
 
 export function renderInbox(n: NotifRow): { icon: string; title: string; body: string; path: string } {
   const t = texts(n, false);
-  return { icon: KINDS[n.kind]?.icon ?? "🔔", ...t, path: safePath(t.path) };
+  // El emoji inicial del título es para el push; en la bandeja ya está el icono.
+  return { icon: KINDS[n.kind]?.icon ?? "🔔", ...t, title: t.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ""), path: safePath(t.path) };
 }
 
 export function renderPush(items: NotifRow[]): { title: string; body: string; path: string; tag: string } {

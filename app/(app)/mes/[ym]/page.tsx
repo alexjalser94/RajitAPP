@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/session";
+import { todayMadrid } from "@/lib/matches";
 import { MonthlyAwards } from "./monthly-awards";
 
 type Result = { player_id: string; display_name: string; votes: number };
@@ -24,13 +25,20 @@ export default async function MesPage({ params }: PageProps<"/mes/[ym]">) {
       return { title, res: (data ?? []) as Result[] };
     }),
   );
+  // Navegación acotada: del primer mes con partidos en el calendario al mes actual.
+  const { data: firstMatch, error: firstError } = await supabase.from("matches").select("played_on").order("played_on").limit(1);
+  if (firstError) console.error("matches:", firstError.message);
+  const now = todayMadrid().slice(0, 7);
+  const first = firstMatch?.[0]?.played_on.slice(0, 7) ?? now;
+  const prev = [shift(ym, -1), now].sort()[0];
+  const next = [shift(ym, 1), first].sort()[1];
   const label = new Date(`${month}T00:00:00Z`).toLocaleDateString("es-ES", { timeZone: "UTC", month: "long", year: "numeric" });
 
   return (
     <>
       <nav className="flex items-center justify-between text-sm text-muted">
-        <Link href={`/mes/${shift(ym, -1)}`} className="min-h-11 content-center">← Anterior</Link>
-        <Link href={`/mes/${shift(ym, 1)}`} className="min-h-11 content-center">Siguiente →</Link>
+        {prev >= first ? <Link href={`/mes/${prev}`} className="min-h-11 content-center">← Anterior</Link> : <span />}
+        {next <= now ? <Link href={`/mes/${next}`} className="min-h-11 content-center">Siguiente →</Link> : <span />}
       </nav>
       <h1 className="first-letter:uppercase">{label}</h1>
       <MonthlyAwards supabase={supabase} month={month} />

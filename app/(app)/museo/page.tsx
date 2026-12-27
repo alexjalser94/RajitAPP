@@ -34,7 +34,7 @@ export default async function MuseoPage({ searchParams }: { searchParams: Promis
       <Link href="/museo/gala" className="btn w-full">🎤 Gala del vestuario</Link>
 
       <form className="flex gap-2" role="search">
-        <input type="search" name="q" defaultValue={q} maxLength={80} className="input min-w-0 flex-1" aria-label="Buscar en el palmarés" placeholder="Temporada, premio o jugador" />
+        <input type="search" name="q" defaultValue={q} maxLength={80} className="input min-w-0 flex-1" aria-label="Buscar en el palmarés" placeholder="Año, premio o jugador" />
         <button className="btn">Buscar</button>
       </form>
       {q && (

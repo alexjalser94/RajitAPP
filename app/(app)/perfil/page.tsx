@@ -15,12 +15,13 @@ import { XpBar } from "../xp-bar";
 
 export default async function PerfilPage() {
   const { supabase, user, player } = await requireMember();
-  const [{ data: trophies }, urls, canSeeWrapped, market] = await Promise.all([
+  const [{ data: trophies, error: trophiesError }, urls, canSeeWrapped, market] = await Promise.all([
     supabase.rpc("my_trophies", { p_year: new Date().getFullYear() }),
     signAvatars(supabase, [player.avatar_path]),
     wrappedAvailable(supabase),
     marketValues(supabase),
   ]);
+  if (trophiesError) console.error("my_trophies:", trophiesError.code, trophiesError.message);
   return (
     <>
       <header className="flex items-start justify-between gap-3">
@@ -54,7 +55,9 @@ export default async function PerfilPage() {
         <XpBar supabase={supabase} playerId={player.id} link />
       </Suspense>
       <MarketCard supabase={supabase} playerId={player.id} mv={market[player.id]} info />
-      <TrophyPages trophies={(trophies ?? []) as ProfileTrophy[]} />
+      {trophiesError
+        ? <p className="card text-sm text-muted" role="alert">No se han podido cargar los trofeos. Vuelve a entrar en un momento.</p>
+        : <TrophyPages trophies={(trophies ?? []) as ProfileTrophy[]} />}
       <Suspense fallback={null}>
         <MyComments />
       </Suspense>

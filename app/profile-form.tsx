@@ -169,7 +169,7 @@ export function ProfileForm(props: {
       <fieldset>
         <legend className="label">Posiciones</legend>
         <p className="mb-1.5 text-xs text-muted">Toca para añadir otras posiciones · mantén pulsado para tu favorita (máx. 3)</p>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-1.5">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-1.5">
           {POSITIONS.map((p) => {
             const on = positions.includes(p);
             const fav = positions[0] === p;

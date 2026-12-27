@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { RANKINGS, type FormRank, type PlayerForm } from "@/lib/form";
+import { RANKINGS, fmtTrend, formLevel, trendArrow, type FormRank, type PlayerForm } from "@/lib/form";
 import { FormBadge } from "@/lib/form-ui";
 import { POSITIONS, normalizePositions } from "@/lib/positions";
 import { Avatar } from "../../ui";
@@ -20,23 +20,29 @@ export function Termometro({ players: all, forms, ranks, pos, solid, urls, meId 
     .sort((a, b) => by.get(b.id)!.form! - by.get(a.id)!.form! || name(a, b));
   const evalu = players.filter((p) => by.get(p.id)?.form == null).sort(name);
   const names = new Map(all.map((p) => [p.id, p.display_name]));
-  const row = (p: P, i: number | null) => (
+  const row = (p: P, i: number | null) => {
+    const f = by.get(p.id);
+    return (
     <li key={p.id} className={`row flex items-center gap-3 rounded-xl px-2 py-2 ${p.id === meId ? "bg-[var(--brand-tint)] font-semibold text-accent" : ""}`} data-testid="forma-row">
       <span className="min-w-6 shrink-0 text-center font-mono text-muted">{i == null ? "–" : i + 1}</span>
       <Avatar url={urls[p.avatar_path ?? ""]} name={p.display_name} size={32} />
-      <Link href={`/jugadores/${p.id}`} className="flex min-h-11 min-w-0 flex-1 items-center"><span className="truncate">{p.display_name}{p.id === meId ? " (tú)" : ""}</span></Link>
-      <FormBadge f={by.get(p.id)} />
+      <Link href={`/jugadores/${p.id}`} className="flex min-h-11 min-w-0 flex-1 items-center"><span className="min-w-0">
+        <span className="block truncate">{p.display_name}{p.id === meId ? " (tú)" : ""}</span>
+        {f?.form != null && <span className="block text-[11px] font-normal text-muted">{formLevel(f.form)} · <span className={f.trend == null ? "" : f.trend >= 3 ? "text-success" : f.trend <= -3 ? "text-danger" : ""}>{trendArrow(f.trend)} {fmtTrend(f.trend)}</span></span>}
+      </span></Link>
+      <FormBadge f={f} compact />
     </li>
-  );
+    );
+  };
   if (!all.length) return <p className="card text-sm text-muted">Aún no hay jugadores.</p>;
   return (
     <>
       <p className="text-xs text-muted">Forma de los últimos 5 partidos jugados (la nota pesa 80 %, premios 15 %, chapas 5 %) menos la falta de rodaje. Con menos de 5 partidos es provisional; tras 4 partidos seguidos sin jugar, inactivo.</p>
       <nav className="flex flex-wrap gap-2" aria-label="Filtros del termómetro">
         {[null, ...POSITIONS].map((p) => (
-          <Link key={p ?? "todas"} href={href(p, solid)} className="chip min-h-11 flex-1 justify-center text-xs" aria-pressed={p === pos}>{p ?? "Todas"}</Link>
+          <Link key={p ?? "todas"} href={href(p, solid)} className="chip min-h-11 flex-auto justify-center text-xs" aria-pressed={p === pos}>{p ?? "Todas"}</Link>
         ))}
-        <Link href={href(pos, !solid)} className="chip min-h-11 flex-1 justify-center whitespace-nowrap text-xs" aria-pressed={solid}>Sin provisionales</Link>
+        <Link href={href(pos, !solid)} className="chip min-h-11 flex-auto justify-center whitespace-nowrap text-xs" aria-pressed={solid}>Sin provisionales</Link>
       </nav>
       {rank.length > 0 ? <ol className="card flex flex-col gap-1" aria-label="Termómetro de forma">{rank.map((p, i) => row(p, i))}</ol>
         : <p className="card text-sm text-muted">{pos || solid ? "Nadie en activo con estos filtros." : "Nadie tiene aún forma: hace falta un partido jugado con nota."}</p>}

@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.72";
+export const APP_VERSION = "1.1.0";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,22 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.1.0",
+    date: "2026-12-27",
+    title: "Repaso en el móvil",
+    summary: "Arreglos para que todo se lea y se toque bien desde el teléfono.",
+    items: [
+      ...h("27 dic · Móvil", [
+        ["Las pestañas de la clasificación, el botón «No puedo ir», las posiciones del perfil y la cabecera de El Rajitas ya no se cortan ni se pisan."],
+        ["La forma sale una sola vez en Inicio y en la ficha, y en el ranking los nombres tienen más sitio."],
+        ["Las notificaciones ya no repiten el icono, y los premios y récords dicen «1 gol» o «1 partido»."],
+        ["En los premios del mes, «Anterior» y «Siguiente» se quedan entre el primer mes con partidos y el actual."],
+        ["Si los trofeos no se pueden cargar, el perfil lo dice en vez de mostrar la vitrina vacía."],
+        ["La pantalla de trofeos tiene más margen para terminar de cargar cuando toca recalcular los récords.", m(172)],
+      ]),
+    ],
+  },
   {
     version: "1.0.72",
     date: "2026-12-27",

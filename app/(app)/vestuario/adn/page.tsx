@@ -21,7 +21,7 @@ export default async function AdnPage({ searchParams }: PageProps<"/vestuario/ad
     <>
       <Link href="/vestuario" className="inline-flex min-h-11 items-center text-sm text-muted">← Vestuario</Link>
       <h1>ADN de la plantilla</h1>
-      <AdnCard supabase={supabase} playerId={me.id} />
+      <AdnCard supabase={supabase} playerId={me.id} catalogLink={false} />
       <form className="flex gap-2">
         <select name="t" defaultValue={season ?? ""} aria-label="Temporada" className="min-h-11 flex-1">
           {seasons.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}

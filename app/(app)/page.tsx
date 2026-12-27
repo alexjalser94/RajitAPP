@@ -5,7 +5,7 @@ import { lazyResultSync } from "@/lib/lazy-sync";
 import { lazyNotify } from "@/lib/push";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, fmtVotingTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
 import type { MatchChallenges } from "@/lib/challenges";
-import { TEAM_STREAKS, formLevel, rustLabel, teamLevel, trendLabel, type PlayerForm, type TeamForm } from "@/lib/form";
+import { TEAM_STREAKS, formLevel, teamLevel, trendLabel, type PlayerForm, type TeamForm } from "@/lib/form";
 import { FormBadge } from "@/lib/form-ui";
 import { editionDate, headline, issueLabel, sectionOf, type Issue, type MyCoachQ, type MyInterview } from "@/lib/press";
 import { modalityLabel } from "@/lib/challenges";
@@ -115,10 +115,10 @@ export default async function Home() {
         <Link href={`/jugadores/${player.id}`} className="card flex items-center justify-between gap-3" data-testid="forma-home">
           <span className="min-w-0">
             <span className="block text-sm text-muted">Tu forma</span>
-            <span className="block font-semibold">{myForm.form == null ? "Sin datos" : `${formLevel(myForm.form)}${myForm.rusty ? ` · ${rustLabel(myForm.misses, myForm.penalty)}` : ""}`}</span>
+            <span className="block font-semibold">{myForm.form == null ? "Sin datos" : formLevel(myForm.form)}</span>
             {myForm.form != null && <span className="text-xs text-muted">Tendencia: {trendLabel(myForm.trend) ?? "sin datos"}</span>}
           </span>
-          <FormBadge f={myForm} />
+          <FormBadge f={myForm} compact />
         </Link>
       )}
       {team && team.n > 0 && (
