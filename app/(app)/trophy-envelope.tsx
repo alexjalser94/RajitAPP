@@ -40,8 +40,8 @@ export function TrophyEnvelope() {
   if (!queue.length) return null;
   const done = idx >= queue.length;
   const t = queue[Math.min(idx, queue.length - 1)];
-  const evolved = t.grade >= 2; // Madera es el primer desbloqueo
-  const anyEvolved = queue.some((x) => x.grade >= 2);
+  const evolved = t.evolved; // un primer desbloqueo puede nacer ya en Bronce o más
+  const anyEvolved = queue.some((x) => x.evolved);
 
   function finish() {
     const pending = queue.slice(opened ? idx + 1 : idx).map((x) => x.key);
@@ -109,7 +109,7 @@ export function TrophyEnvelope() {
           </h2>
           {opened && (
             <p role="status">
-              {evolved && <strong>ha evolucionado a {GRADES[t.grade].label} · </strong>}
+              {t.grade >= 2 && <strong>{evolved ? "ha evolucionado a " : ""}{GRADES[t.grade].label} · </strong>}
               {RARITIES[t.rarity]?.label}
             </p>
           )}

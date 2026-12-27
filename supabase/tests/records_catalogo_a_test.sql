@@ -92,6 +92,7 @@ insert into public.ratings (match_id, target_id, kind, score)
 select a.match_id, a.player_id, 'player'::public.rating_kind, 4 + (ascii(right(a.player_id::text, 1)) + v) % 6
   from public.attendance a, generate_series(1, 5) v where a.match_id >= pg_temp.m(8) and a.match_id <= pg_temp.m(30);
 update public.records_cache set at = '-infinity' where id = 1;
+analyze; -- como en producción: con las estadísticas de una BD casi vacía el plan tarda el triple
 select performs_ok('select public.records_cache_refresh()', 3000, 'refresco < 3 s con 30 partidos y 20 jugadores');
 select ok((select count(*) from public.record_rows) > 500, 'con filas');
 

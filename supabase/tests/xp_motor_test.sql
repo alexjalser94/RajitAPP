@@ -113,8 +113,8 @@ select pg_temp.sync();
 select is((select amount || ' ' || revision from public.xp_entries where player_id = pg_temp.pl(1) and key = 'goal:' || pg_temp.mt(1)), '40 2', 'gol corregido 3 a 2: -20, misma clave');
 update public.matches set published = false where id = pg_temp.mt(1);
 select pg_temp.sync();
-select is((select count(*) || ' ' || count(voided_at) from public.xp_entries where match_id = pg_temp.mt(1)),
-          (select count(*) || ' ' || count(*) from public.xp_entries where match_id = pg_temp.mt(1)), 'partido retirado: anulado, no borrado');
+select ok((select bool_and((voided_at is null) = (rule = 'xp_vote')) from public.xp_entries where match_id = pg_temp.mt(1)),
+          'partido retirado: anulado, no borrado; el voto ya abonado no se mueve (0168)');
 update public.matches set published = true where id = pg_temp.mt(1);
 select pg_temp.sync();
 select is((select count(voided_at)::int from public.xp_entries), 0, 'restituido');
@@ -138,13 +138,34 @@ select set_eq('select player_id, sum(amount) from public.xp_entries where voided
               'votar en la temporada en curso, o en un amistoso posterior a la acabada, no cambia ningún total');
 insert into public.ballots (match_id, voter_id) values (pg_temp.mt(3), pg_temp.pl(2)); -- tercer recibo: ya hay resultados
 update public.seasons set ends_on = current_date - 1 where id = 983;
+-- 0168: un partido de 2001/02 que nadie cerró no bloquea ni anula los lotes de otras temporadas.
+insert into public.matches (id, opponent, played_on, voting_closes_at, published, finished) values (pg_temp.mt(6), 'Rival', '2001-03-01', '2001-03-03', true, false);
 select pg_temp.sync();
 select is(pg_temp.xp(8, 'vote:%') || ' ' || pg_temp.xp(1, 'vote:' || pg_temp.mt(3)), '100 50', 'al acabar la siguiente, todo junto');
 insert into public.matches (id, opponent, played_on, voting_closes_at, published, finished) values (pg_temp.mt(5), 'Rival', current_date - 2, now() + interval '1 day', true, true);
 update public.xp_entries set voided_at = now() where key like 'vote:%' and season_id = 983;
 select pg_temp.sync();
 select is(pg_temp.xp(8, 'vote:%'), 0, 'con una votación abierta la temporada no ha acabado');
-delete from public.matches where id = pg_temp.mt(5);
+delete from public.matches where id in (pg_temp.mt(5), pg_temp.mt(6));
+select pg_temp.sync();
+select is((select string_agg(distinct season_id::text, ' ') from public.xp_entries where key = 'vote:' || pg_temp.mt(4) and voided_at is null), '983',
+          'el amistoso de verano cuenta en la temporada de su lote, no en la ya cerrada (0168)');
+
+-- 0168: reabrir una temporada ya abonada no mueve el total de nadie, y lo votado después va con el lote siguiente.
+create temp table lote as select player_id, sum(amount) s from public.xp_entries where voided_at is null and rule = 'xp_vote' group by 1;
+create function pg_temp.igual(t text) returns text language sql as $$
+  select set_eq('select player_id, sum(amount) from public.xp_entries where voided_at is null and rule = ''xp_vote'' group by 1', 'select player_id, s from lote', t) $$;
+insert into public.matches (id, opponent, played_on, voting_closes_at, published, finished) values (pg_temp.mt(5), 'Rival', current_date - 4, now() - interval '1 hour', true, false);
+select pg_temp.sync();
+select pg_temp.igual('temporada reabierta: nada se anula');
+update public.matches set finished = true, voting_closes_at = now() - interval '1 hour' where id = pg_temp.mt(5);
+insert into public.ballots (match_id, voter_id) values (pg_temp.mt(5), pg_temp.pl(8));
+select pg_temp.sync();
+select pg_temp.igual('vuelta a cerrar: el voto nuevo no sale suelto');
+update public.seasons set ends_on = current_date - 3 where id = 983;
+insert into public.seasons (id, label, starts_on, ends_on) overriding system value values (984, '2004/05', current_date - 2, current_date - 1);
+select pg_temp.sync();
+select is((select amount || ' ' || season_id from public.xp_entries where key = 'vote:' || pg_temp.mt(5) and voided_at is null), '50 984', 'se abona con el lote siguiente');
 
 -- Trofeos: base al primer grado y diferencias acumuladas después.
 update public.trophies set rarity = 'rare' where key = 'constante'; -- no hay ninguno raro con la escala de la spec

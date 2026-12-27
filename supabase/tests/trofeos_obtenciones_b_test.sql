@@ -258,7 +258,7 @@ select pg_temp.como(1);
 do $$ declare i int; begin for i in 1..12 loop perform public.trophies_sync(pg_temp.pl(i)); end loop; end $$;
 insert into public.player_trophies (player_id, trophy_key)
 select pg_temp.pl(2), key from public.trophies where private on conflict do nothing;
-select is((select count(*)::int from public.trophies where private), 15, '15 privados');
+select is((select count(*)::int from public.trophies where private), 16, '16 privados');
 select is((select count(*)::int from public.trophy_showcase(pg_temp.pl(2)) s join public.trophies t using (key) where t.private), 0,
           'ajeno: ningún privado');
 select is_empty($$select 1 from public.trophy_showcase(pg_temp.pl(2))
@@ -266,8 +266,8 @@ select is_empty($$select 1 from public.trophy_showcase(pg_temp.pl(2))
 select is((select count(*)::int from public.trophy_showcase(pg_temp.pl(2)) s join public.trophies t using (key) where t.secret and s.descripcion <> ''), 0,
           'ajeno: secretos sin descripción');
 select pg_temp.como(2);
-select is((select count(*)::int from public.trophy_showcase(pg_temp.pl(2)) s join public.trophies t using (key) where t.private), 15,
-          'el propio ve las 15');
+select is((select count(*)::int from public.trophy_showcase(pg_temp.pl(2)) s join public.trophies t using (key) where t.private), 16,
+          'el propio ve los 16');
 select pg_temp.como(1);
 select is_empty($$select 1 from public.trophy_exclusivity() x join public.trophies t using (key) where t.private and x.pct is not null$$,
                 'privados sin porcentaje');
@@ -296,7 +296,9 @@ insert into public.player_trophies (player_id, trophy_key, seen, seen_grade) val
 on conflict (player_id, trophy_key) do update set seen = true, seen_grade = 1;
 insert into public.trophy_occurrences (player_id, trophy_key, occ_key)
 select pg_temp.pl(1), 'torpe', 'x' || i from generate_series(1, 3) i;
-select ok((select grade = 2 and rarity = 'common' from public.unseen_trophies() where key = 'torpe'), 'ascenso de grado avisa');
+select ok((select grade = 2 and rarity = 'common' and evolved from public.unseen_trophies() where key = 'torpe'), 'ascenso de grado avisa');
+update public.player_trophies set seen = false, seen_grade = default where player_id = pg_temp.pl(1) and trophy_key = 'torpe';
+select ok((select grade = 2 and not evolved from public.unseen_trophies() where key = 'torpe'), 'primer desbloqueo ya en Bronce: nuevo, no evolucionado (0168)');
 select public.mark_trophies_seen(array['torpe']);
 select is_empty($$select 1 from public.unseen_trophies() where key = 'torpe'$$, 'y se marca');
 update public.players set active = false where id not in (select pg_temp.pl(i) from generate_series(1, 4) i);

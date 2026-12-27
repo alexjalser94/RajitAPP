@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.0.68";
+export const APP_VERSION = "1.0.69";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,19 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.0.69",
+    date: "2026-12-27",
+    title: "Ajustes de XP y trofeos",
+    summary: "La XP de votar es más discreta y el sobre distingue un trofeo nuevo de uno que evoluciona.",
+    items: [
+      ...h("27 dic · Ajustes", [
+        ["La XP de votar se abona una sola vez por temporada: corregir o reabrir un partido ya no mueve la de nadie, y un partido antiguo sin cerrar no la bloquea.", m(168)],
+        ["«El rajador comprometido» pasa a ser un trofeo privado: solo lo ves tú.", m(168)],
+        ["Un trofeo que consigues por primera vez ya en Bronce o más sale como nuevo, no como evolucionado.", m(168)],
+      ]),
+    ],
+  },
   {
     version: "1.0.68",
     date: "2026-12-27",

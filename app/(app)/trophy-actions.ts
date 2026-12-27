@@ -4,7 +4,7 @@ import { getSession } from "@/lib/session";
 
 import type { Rarity } from "@/lib/trophy-grades";
 
-export type NewTrophy = { key: string; label: string; emoji: string; grade: number; rarity: Rarity };
+export type NewTrophy = { key: string; label: string; emoji: string; grade: number; rarity: Rarity; evolved: boolean };
 export type TrophyDetail = {
   history: { grade: number; n: number; effective_on: string | null }[];
   /** % de cuentas activas en `grade` o más; null = privado o menos de 5 elegibles. */
