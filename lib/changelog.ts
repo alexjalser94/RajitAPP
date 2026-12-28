@@ -35,6 +35,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       ...h("28 dic · Velocidad", [
         ["Los menús responden antes y volver a una pantalla que acabas de ver es inmediato."],
         ["Los trofeos nuevos se comprueban en segundo plano, sin frenar la navegación."],
+        ["La música se pausa al salir de la app y sigue al volver."],
       ]),
     ],
   },
