@@ -38,6 +38,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const { data: m } = await supabase.from("matches").select(MATCH_COLS).eq("id", id).maybeSingle<Match>();
   // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
   if (!m) notFound();
+  const status = votingStatus(m);
 
   const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }, { data: rivalRows }, { data: posRows }, { data: teamRows }, { data: voteRows }, { data: allScores }, { data: missionData }, { data: summaryIds }, { data: adminPlayers }, { data: aliases }, { data: adminSignups }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,starter,goalkeeper,players(display_name,avatar_path,positions)").eq("match_id", id),
@@ -49,7 +50,8 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     supabase.rpc("match_signup_roster", { p_match: id }),
     supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
     supabase.from("match_assists").select(ASSIST_COLS).eq("match_id", id),
-    supabase.rpc("match_live_results", { p_match: id }),
+    // Solo se muestra con la votación abierta.
+    status === "open" ? supabase.rpc("match_live_results", { p_match: id }) : { data: null },
     supabase.rpc("report_edit_open", { p_match: id }),
     supabase.rpc("match_rival", { p_match: id }),
     supabase.from("match_lineup_positions").select("player_id,x,y").eq("match_id", id),
@@ -78,7 +80,6 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   type Att = { player_id: string; role: string; starter: boolean; goalkeeper: boolean; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
   const mine = attendance.some((a) => a.player_id === player.id);
-  const status = votingStatus(m);
   const mission = missionData as Mission | null;
   const res = (results ?? []) as Result[];
   // Resumen en directo (0069): con >= 3 votos y habiendo votado, aunque la votación siga abierta.

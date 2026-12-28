@@ -136,25 +136,26 @@ type RankingProps = { tab: keyof typeof TABS; order: "valor" | "sube" | "baja"; 
 async function Ranking({ tab, order, pos, solid, season }: RankingProps) {
   const { supabase, player } = await requireMember();
   const year = new Date().getFullYear();
+  // Forma y Coleccionistas tienen su propia lista y no van en directo.
+  const own = tab === "forma" || tab === "coleccion";
+  // Solo Medias, MVP y ÑVP pintan datos de season_rankings_live.
+  const ranked = !own && tab !== "valor";
   // Toda la temporada (0078: p_year se ignora). Incluye los partidos abiertos con >= 3 votos en los que ya voté (0069).
   const [{ data, error }, market, { data: players, error: playersError }, live, { data: forms, error: formsError }, { data: lv, error: lvError }, { data: ranks, error: ranksError }] = await Promise.all([
-    supabase.rpc("season_rankings_live", { p_year: year }),
-    marketValues(supabase, tab === "valor"),
+    ranked ? supabase.rpc("season_rankings_live", { p_year: year }) : Promise.resolve({ data: [], error: null }),
+    own ? Promise.resolve({} as Awaited<ReturnType<typeof marketValues>>) : marketValues(supabase, tab === "valor"),
     supabase.from("players").select("id,display_name,avatar_path,positions").eq("active", true),
-    myOpenVotes(supabase, player.id),
+    ranked ? myOpenVotes(supabase, player.id) : Promise.resolve({ voted: [] as string[], pending: [] as string[] }),
     tab === "forma" ? supabase.rpc("player_form") : Promise.resolve({ data: [], error: null }),
-    supabase.rpc("xp_levels"),
+    own ? Promise.resolve({ data: [], error: null }) : supabase.rpc("xp_levels"),
     tab === "forma" ? supabase.rpc("form_rankings") : Promise.resolve({ data: [], error: null }),
   ]);
   // Datos principales de la pestaña mostrada: mejor error.tsx que una tabla a ceros (formsError/ranksError solo existen en Forma).
-  const failed = playersError ?? formsError ?? ranksError ?? (tab === "medias" || tab === "mvp" || tab === "nvp" ? error : null);
+  const failed = playersError ?? formsError ?? ranksError ?? error;
   if (failed) throw new Error(`clasificacion (${tab}): ${failed.message}`);
-  if (error) console.error("season_rankings_live", error.message);
   if (lvError) console.error("xp_levels:", lvError.message);
   const levels = new Map(((lv ?? []) as Level[]).map((l) => [l.player_id, l]));
   const { value, fmt } = TABS[tab];
-  // Forma y Coleccionistas tienen su propia lista y no van en directo.
-  const own = tab === "forma" || tab === "coleccion";
   const all = (players ?? []) as { id: string; display_name: string; avatar_path: string | null; positions: string[] }[];
   const byId = new Map(((data ?? []) as Row[]).map((r) => [r.player_id, r]));
   // Todos los jugadores activos salen siempre: sin datos, a 0 (y con su valor de mercado actual).
@@ -179,8 +180,8 @@ async function Ranking({ tab, order, pos, solid, season }: RankingProps) {
       {tab === "valor" && <MarketInfo label="Valor de mercado" />}
       {tab === "forma" && <Termometro players={all} forms={(forms ?? []) as PlayerForm[]} ranks={(ranks ?? []) as FormRank[]} pos={pos} solid={solid} urls={urls} meId={player.id} />}
       {tab === "coleccion" && <Coleccionistas supabase={supabase} season={season} players={all} urls={urls} meId={player.id} />}
-      {tab !== "valor" && !own && live.pending.length > 0 && <p className="card text-sm text-muted">Vota para ver el ranking en directo.</p>}
-      {tab !== "valor" && !own && live.voted.length > 0 && <LivePoll rpc="season_rankings_live" args={{ p_year: year }} signature={dataSignature(data)} />}
+      {ranked && live.pending.length > 0 && <p className="card text-sm text-muted">Vota para ver el ranking en directo.</p>}
+      {ranked && live.voted.length > 0 && <LivePoll rpc="season_rankings_live" args={{ p_year: year }} signature={dataSignature(data)} />}
       {own ? null : !rows.length ? (
         <p className="card text-sm text-muted">Aún no hay datos visibles esta temporada.</p>
       ) : (

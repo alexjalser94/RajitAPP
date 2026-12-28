@@ -25,9 +25,7 @@ import { contractNote, type PlayerHumometer } from "@/lib/humometro";
 import type { Contract, ContractOffer } from "@/lib/contract";
 import { CartaCard } from "./carta-card";
 import type { PlayerCard } from "@/lib/cards";
-import { RECORDS, recordDef, type PersonalRecord } from "@/lib/records";
-import { fmtValue } from "../../records/format";
-import Link from "next/link";
+import { RecordsCard } from "./records-card";
 import type { FormPoint, PlayerForm } from "@/lib/form";
 import type { Season } from "@/lib/seasons";
 import type { PlayerChallenges } from "@/lib/challenges";
@@ -61,7 +59,9 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
     if (res.error) console.error("match_reports", res.error.message);
     return res;
   });
-  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live, { data: retos }, { data: pf }, { data: fh }, { data: rb }, { data: pc }, { data: ct }, { data: hm }, { data: of }, { data: vi, error: viErr }, { data: tr, error: trErr }, { data: seasons }] = await Promise.all([
+  // Lenta (~2 s): arranca ya, pero la espera RecordsCard para no retener la ficha.
+  const recordsReq = supabase.rpc("player_records", { p_player: id }).then((r) => r);
+  const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live, { data: retos }, { data: pf }, { data: fh }, { data: pc }, { data: ct }, { data: hm }, { data: of }, { data: vi, error: viErr }, { data: tr, error: trErr }, { data: seasons }] = await Promise.all([
     supabase.from("players").select("id,display_name,positions,avatar_path,pending").eq("id", id).maybeSingle<Pick<Player, "id" | "display_name" | "positions" | "avatar_path" | "pending">>(),
     supabase.rpc("player_feedback", { p_player: id }),
     marketValues(supabase).catch(() => ({} as Awaited<ReturnType<typeof marketValues>>)),
@@ -71,7 +71,6 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
     supabase.rpc("player_challenges", { p_player: id }),
     supabase.rpc("player_form", { p_player: id }),
     supabase.rpc("form_history", { p_player: id }),
-    supabase.rpc("player_records", { p_player: id }),
     supabase.rpc("player_card", { p_player: id }),
     supabase.rpc("player_contract", { p_player: id }),
     supabase.rpc("player_humometer", { p_player: id }),
@@ -130,49 +129,9 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
       {!p.pending && <VitrinaCard s={vi as Showcase | null} self={p.id === me.id} />}
       {!p.pending && <TrofeosCard trophies={(tr ?? []) as ShowcaseTrophy[]} />}
       {!!w && <StatsCard w={w} acts={acts} />}
-      {(() => {
-        const own = (rb ?? []) as PersonalRecord[];
-        const mine = new Set(own.filter((r) => r.holds && !r.provisional).map((r) => r.key));
-        const defs = RECORDS.filter((r) => mine.has(r.key));
-        return own.length > 0 && (
-          <>
-            {defs.length > 0 && (
-              <section className="card space-y-2" data-testid="records-jugador">
-                <h2 className="font-semibold">Récords que posee</h2>
-                <ul className="space-y-1 text-sm">{defs.map((d) => <li key={d.key}><Link href={`/records/${d.key}`} className="inline-flex min-h-11 items-center">{d.emoji} {d.label}</Link></li>)}</ul>
-                <Link href="/records" className="inline-flex min-h-11 items-center text-sm text-accent underline">Ver el Libro de Récords</Link>
-              </section>
-            )}
-            <section className="card space-y-2" data-testid="records-personales">
-              <h2 className="font-semibold">Marcas personales</h2>
-              <p className="text-xs text-muted">Superadas esta temporada: {own.filter((r) => r.improved_season).length}</p>
-              {([[false, "Mejores"], [true, "Peores"]] as const).map(([neg, title]) => (
-                <details key={title}>
-                  <summary className="min-h-11 content-center font-semibold">{title} ({own.filter((r) => r.neg === neg).length})</summary>
-                  <ul className="space-y-1 text-sm">
-                    {own.filter((r) => r.neg === neg).map((r) => {
-                      const d = recordDef(r);
-                      return (
-                        <li key={r.key}>
-                          <Link href={`/records/${r.key}`} className="flex min-h-11 items-center gap-2">
-                            <span className="min-w-0 flex-1">{d.emoji} {d.label}
-                              <span className="block text-xs text-muted">
-                                {r.holds ? (r.shared ? "Récord del equipo, compartido" : "Récord del equipo") : `Récord: ${fmtValue(r.key, d.unit, r.absolute, d.section)}`}
-                                {r.provisional ? " · provisional" : ""}
-                              </span>
-                            </span>
-                            <span className="shrink-0 font-mono">{fmtValue(r.key, d.unit, r.value, d.section)}</span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </details>
-              ))}
-            </section>
-          </>
-        );
-      })()}
+      <Suspense fallback={null}>
+        <RecordsCard req={recordsReq} />
+      </Suspense>
       {!p.pending && <QuimicaCard supabase={supabase} playerId={p.id} />}
       {!p.pending && <GoalsCard supabase={supabase} playerId={p.id} />}
       {!!retos && <RetosCard c={retos as PlayerChallenges} />}
