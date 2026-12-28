@@ -2,7 +2,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { cronAuthorized } from "@/lib/cron-auth";
 import { dispatchNotifications } from "@/lib/push";
-import { fetchCompetitionHtml, parseCompetitionCalendar, parseStandings, votingCloses, votingClosePatch, type WebMatch } from "@/lib/league";
+import { fetchCompetitionHtml, parseCompetitionCalendar, fetchStandingsNow, votingCloses, votingClosePatch, type WebMatch } from "@/lib/league";
 import { seasonAt, type SeasonWindow } from "@/lib/seasons";
 
 const FIELDS = ["played_on", "kickoff", "is_home", "opponent", "goals_for", "goals_against", "finished", "venue"] as const;
@@ -12,7 +12,7 @@ export type SyncResult = { ok: boolean; status: number; error?: string; dry: boo
 const fmt = (m: WebMatch) =>
   `J${m.jornada} ${m.played_on} ${m.kickoff} ${m.is_home ? "L" : "V"} ${m.opponent} ` + (m.finished ? `${m.goals_for}-${m.goals_against}` : "sin jugar");
 
-// Las rutas cron tienen maxDuration=30. La web pagina (una petición por página), así que acotar cada petición no basta:
+// Las rutas de sincronización tienen maxDuration=60. La web pagina (una petición por página), así que acotar cada petición no basta:
 // tope global para la lectura y el resto queda para BD y avisos.
 const FETCH_BUDGET_MS = 18_000;
 
@@ -57,20 +57,6 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
     const season = (date: string) => seasonAt(windows as SeasonWindow[], date);
     const slot = (date: string, jornada: number) => `${season(date)?.id}:${jornada}`;
     const rows = new Map((dbRows as Row[]).map((r) => [slot(r.played_on, r.jornada), r]));
-
-    // Snapshot de clasificación para Misiones v2 (0115). Un fallo aquí nunca rompe el sync de partidos.
-    if (!dry) {
-      try {
-        const st = parseStandings(html.data);
-        if (!st.ok) console.warn("[sync-calendario] clasificación:", st.error);
-        else {
-          const { error } = await sb.rpc("league_standings_save", { p_rows: st.data.map((r) => ({ pos: r.pos, name: r.name, pj: r.pj, isUs: r.isUs })) });
-          if (error) console.error("[sync-calendario] league_standings_save:", error.message);
-        }
-      } catch (e) {
-        console.error("[sync-calendario] clasificación:", e instanceof Error ? e.message : e);
-      }
-    }
 
     const todayMad = madridDate();
     const yesterdayMad = madridDate(-1);
@@ -122,6 +108,18 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
       changes.push(`UPDATE ${fmt(m)} [${Object.keys(patch).join(",")}]`);
     }
     if (changes.length && !dry) console.log(`[sync-calendario] ${changes.length} cambios: ${changes.join(" | ")}`);
+    // Snapshot de clasificación para Misiones v2 (0115). Va al final: ni un fallo ni una web lenta frenan los partidos.
+    if (!dry) {
+      try {
+        // La página del calendario solo trae los puestos cercanos al nuestro: hay que pedir la tabla completa aparte.
+        const st = await fetchStandingsNow();
+        const { error } = await sb.rpc("league_standings_save", { p_rows: st.map((r) => ({ pos: r.pos, name: r.name, pj: r.pj, isUs: r.isUs })) });
+        if (error) console.error("[sync-calendario] league_standings_save:", error.message);
+      } catch (e) {
+        console.error("[sync-calendario] clasificación:", e instanceof Error ? e.message : e);
+      }
+    }
+
     return { ok: true, status: 200, dry, changes };
   } catch (e) {
     console.error("[sync-calendario]", e instanceof Error ? e.message : e);

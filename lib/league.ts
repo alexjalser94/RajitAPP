@@ -124,6 +124,11 @@ async function fetchCompleteStandings(): Promise<StandingRow[]> {
   // dato bueno y se refresca en segundo plano; si la web falla, ese dato sigue sirviéndose hasta 7 días.
   "use cache: remote";
   cacheLife({ stale: 300, revalidate: 900, expire: 604_800 });
+  return fetchStandingsNow();
+}
+
+// Sin caché, para la foto que guarda la sincronización (no puede fechar como nuevo un dato viejo). Lanza si falla.
+export async function fetchStandingsNow(): Promise<StandingRow[]> {
   // La página del equipo limita la tabla a tres puestos. La competición carga la clasificación completa
   // bajo demanda mediante este POST público, usando el CSRF y la cookie efímeros de su propia página.
   const first = await fetchRetry(COMPETITION_URL, { cache: "no-store" }, 1, 8000);
