@@ -1,10 +1,11 @@
 import type { createClient } from "@/lib/supabase/server";
 import { rpcErrorMessage, safeMessage } from "@/lib/session";
+import { GoalList } from "../../goal-list";
 import { DIFFICULTY, GRADE_LABEL, STATE_LABEL, fmtReward, goalName, goalTarget, type GoalCommitment } from "@/lib/goals";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
-// Compromiso público de temporada y boletines de temporadas liquidadas (0102). Nunca los objetivos privados en curso.
+// Objetivos en curso, compromiso y boletines de cualquier jugador (0102, 0179), en solo lectura.
 export async function GoalsCard({ supabase, playerId }: { supabase: Db; playerId: string }) {
   const { data, error } = await supabase.rpc("player_goal_commitment", { p_player: playerId });
   if (error) {
@@ -16,7 +17,9 @@ export async function GoalsCard({ supabase, playerId }: { supabase: Db; playerId
     );
   }
   const c = data as GoalCommitment | null;
-  if (!c || (!c.current && !c.history.length)) return null;
+  if (!c || (!c.current && !c.goals.length && !c.history.length)) return null;
+  // El compromiso v1 ya sale en su propia línea.
+  const goals = c.current ? c.goals.filter((g) => g.rules_version === 2 || g.slot !== 5) : c.goals;
   return (
     <section className="card space-y-2" data-testid="objetivos-jugador">
       <h2 className="font-semibold">Objetivos de temporada</h2>
@@ -28,6 +31,7 @@ export async function GoalsCard({ supabase, playerId }: { supabase: Db; playerId
           </span>
         </p>
       )}
+      {goals.length > 0 && <GoalList slots={goals} />}
       {c.history.map((h) => (
         <details key={h.season_id}>
           <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">

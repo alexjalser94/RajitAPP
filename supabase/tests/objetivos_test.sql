@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(46);
 
 -- 0102 Objetivos de temporada. 901 = temporada pasada (objetivos sembrados a mano, se liquida); 902 = vigente
 -- (se materializa). p1..p5 jugadores, p6 admin, p7 alta reciente (P < 3). Sin notas: solo métricas de informes
@@ -123,6 +123,25 @@ select throws_ok($$select public.goal_commit(1)$$, 'P0001', 'El plazo para elegi
 select is(public.player_goal_commitment(pg_temp.p(1))->'current'->>'slot', '5', 'otro miembro ve el compromiso firmado');
 select ok(not (public.player_goal_commitment(pg_temp.p(1))->'current' ? 'void_reason'), 'sin motivo de anulación');
 select is(jsonb_array_length(public.player_goal_commitment(pg_temp.p(1))->'history'), 0, 'sin boletines antes de liquidar');
+
+-- 4b (0179): un tercero ve los objetivos en curso, sin motivo, línea base ni opciones; leer no escribe
+select is(jsonb_array_length(public.player_goal_commitment(pg_temp.p(1))->'goals'), 5, 'tercero ve los 4 automáticos y el compromiso');
+select ok((select bool_and(s ? 't' and s ? 'state' and s ? 'reward' and not (s ?| array['void_reason', 'baseline', 'options']))
+             from jsonb_array_elements(public.player_goal_commitment(pg_temp.p(1))->'goals') s), 'meta y estado, sin motivo ni línea base');
+select is(jsonb_array_length(public.player_goal_commitment(pg_temp.p(3))->'goals'), 4, 'las opciones sin firmar no salen');
+reset role;
+create temp table antes as select (select count(*) from public.season_goals) g, (select count(*) from public.season_goal_settlements) s;
+grant select on antes to authenticated;
+set local role authenticated;
+select lives_ok($$select public.player_goal_commitment(pg_temp.p(7))$$, 'lectura de quien no tiene objetivos');
+reset role;
+select ok((select g = (select count(*) from public.season_goals) and s = (select count(*) from public.season_goal_settlements) from antes),
+  'leer a otro no crea ni liquida');
+select ok(not has_function_privilege('anon', 'public.player_goal_commitment(uuid)', 'execute'), 'anon no ve objetivos');
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
+select throws_ok($$select public.player_goal_commitment(pg_temp.p(1))$$, '42501', null, 'no miembro: nada');
+select pg_temp.as_user(2);
 
 -- 5 liquidación de 901
 select is(public.my_goals(901)->'settlement', 'null'::jsonb, 'sin museo certificado: no liquida');

@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(30);
+select plan(31);
 
 update private.goal_state set since = '-infinity';
 delete from public.seasons;
@@ -78,6 +78,10 @@ select is(public.goal_options()->>'position', 'MED', 'posición favorita');
 select throws_ok($$select public.goal_sign(array['goles:1','goles:2','mvp:1','dandy:1','amarillas:4'])$$, 'P0001', null, 'familias repetidas');
 select is(jsonb_array_length(public.goal_sign(array['goles:5','mvp:2','dandy:2','amarillas:4','nota:7'])), 5, 'firma 5');
 select throws_ok($$select public.goal_sign(array['goles:5','mvp:2','dandy:2','amarillas:4','nota:7'])$$, 'P0001', null, 'solo una vez');
+select pg_temp.as_user(1);
+select ok((select count(*) = 5 and bool_and(g ? 't' and g ? 'state' and not (g ?| array['void_reason', 'baseline', 'options']))
+             from jsonb_array_elements(public.player_goal_commitment(pg_temp.p(2))->'goals') g), '0179: otro miembro ve sus cinco v2, sin privados');
+select pg_temp.as_user(2);
 select throws_ok($$select * from public.season_goal_payments$$, '42501', null, 'pagos sin acceso directo');
 reset role;
 select is((select count(*) from private.season_goals_replaced where player_id = pg_temp.p(2)), 1::bigint, 'v1 sustituidos archivados');

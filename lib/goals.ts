@@ -35,6 +35,7 @@ export type MyGoals = {
 };
 export type GoalCommitment = {
   current: (GoalSlot & { committed_at: string }) | null;
+  goals: GoalSlot[];
   history: { season_id: number; season: string; grade: string | null; total: number; bonus: number; completed: number; valid: number; goals: GoalSlot[] | null }[];
 };
 

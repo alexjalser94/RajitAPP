@@ -20,12 +20,12 @@ test.beforeAll(async () => {
 test.afterAll(cleanup);
 test.describe.configure({ mode: "serial" });
 
-test("a) objetivos privados y compromiso firmado inmutable", async ({ page }) => {
+test("a) objetivos propios y compromiso firmado inmutable", async ({ page }) => {
   await login(page, U("a"));
   await page.goto("/perfil");
   await page.getByRole("link", { name: "Mis objetivos de temporada" }).click();
   await expect(page).toHaveURL(/\/perfil\/objetivos$/);
-  await expect(page.getByTestId("objetivo")).toHaveCount(4);
+  await expect(page.getByTestId("objetivos").getByTestId("objetivo")).toHaveCount(4);
   const offer = page.getByTestId("objetivos-compromiso");
   await expect(offer).toBeVisible();
   await shot(page, "objetivos-oferta");
@@ -33,7 +33,7 @@ test("a) objetivos privados y compromiso firmado inmutable", async ({ page }) =>
   let dialog = "";
   page.once("dialog", (d) => { dialog = d.message(); void d.accept(); });
   await offer.getByRole("button", { name: "Firmar" }).first().click();
-  await expect(page.getByTestId("objetivo")).toHaveCount(5);
+  await expect(page.getByTestId("objetivos").getByTestId("objetivo")).toHaveCount(5);
   expect(dialog).toContain("no se puede cambiar");
   await expect(page.getByTestId("objetivos-compromiso")).toHaveCount(0);
   // exact: el constructor v2 (0128) tiene «Confirmar mis cinco objetivos», que contiene «firmar».
@@ -41,12 +41,14 @@ test("a) objetivos privados y compromiso firmado inmutable", async ({ page }) =>
   await shot(page, "objetivos-firmado");
 });
 
-test("b) otro jugador solo ve el compromiso público", async ({ page }) => {
+test("b) otro jugador ve los objetivos en solo lectura", async ({ page }) => {
   await login(page, U("b"));
   await page.goto(`/jugadores/${psql(`select id from public.players where username = '${U("a")}'`)}`);
   const card = page.getByTestId("objetivos-jugador");
   await expect(card.getByTestId("compromiso-publico")).toHaveCount(1);
-  await expect(card).not.toContainText("Fácil"); // los automáticos (uno es fácil) no salen; el compromiso nunca es fácil
+  await expect(card.getByTestId("objetivo")).toHaveCount(4); // los automáticos; el compromiso va en su línea
+  await expect(card).toContainText("Fácil");
+  await expect(card.getByRole("button")).toHaveCount(0);
   await expect(card.locator("details")).toHaveCount(0);
   await card.scrollIntoViewIfNeeded();
   await shot(page, "objetivos-perfil-ajeno");
