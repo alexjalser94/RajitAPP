@@ -74,6 +74,10 @@ test("a) carta en el perfil del jugador", async ({ page }) => {
   await expect(card).toContainText("Comparar con mi carta");
   await expect(card.getByTestId("carta")).toHaveAttribute("aria-label", /media \d+/);
   await expect(card.getByTestId("carta-fondo")).toHaveAttribute("src", /\/cartas\/base\/\w+\.webp$/);
+  // Colección de otro jugador, en solo lectura.
+  await card.getByRole("link", { name: "Ver su colección de cartas" }).click();
+  await expect(page.getByTestId("album").getByTestId("edicion").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Mostrar/ })).toHaveCount(0);
   await page.goto(`/jugadores/${pid("g")}`);
   await expect(page.getByTestId("carta-jugador")).toContainText("PAR");
   await page.screenshot({ path: "test-results/cartas-jugador.png", fullPage: true });

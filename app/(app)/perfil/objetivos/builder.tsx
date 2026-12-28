@@ -28,7 +28,7 @@ export function Builder({ options, planned, deadline }: { options: GoalChoice[];
     <section className="card space-y-3" data-testid="objetivos-constructor">
       <h2 className="font-semibold">Renegocia tus objetivos</h2>
       <p className="text-sm text-muted">
-        Elige cinco categorías distintas antes del {deadline}. Quedan {planned} partidos y solo cuenta lo que hagas desde la firma.
+        Elige cinco categorías distintas antes del {deadline}. Quedan unos {planned} partidos y solo cuenta lo que hagas desde la firma.
         Es voluntario: si no firmas, conservas tus objetivos actuales.
       </p>
       {families.length < 5 ? (

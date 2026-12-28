@@ -53,6 +53,7 @@ export function CartaCard({ c, name, position, self, photo }: { c: PlayerCard | 
           {h.map((p) => `${p.jornada ? `J${p.jornada}` : p.played_on.slice(5)} ${Math.round(p.overall)}`).join(" · ")}
         </p>
       )}
+      {!self && <Link href={`/perfil/cartas?de=${c.player_id}`} className="mr-4 inline-flex min-h-11 items-center text-sm text-accent underline">Ver su colección de cartas</Link>}
       <Link href={self ? "/perfil/cartas" : `/perfil/cartas?vs=${c.player_id}`} className="inline-flex min-h-11 items-center text-sm text-accent underline">
         {self ? "Ver mi álbum de cartas" : "Comparar con mi carta"}
       </Link>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { requireMember, signAvatars } from "@/lib/session";
 import { normalizePositions } from "@/lib/positions";
 import { ATTR_LABELS, EDITIONS, RARITIES, SOON_EDITIONS, compareCards, editionBackground, editionFamily, editionInfo, type CardAlbum, type PlayerCard } from "@/lib/cards";
@@ -10,13 +11,23 @@ const UUID = /^[0-9a-f-]{36}$/i;
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
 
 // Álbum de cartas (0094): ediciones desbloqueadas, siluetas pendientes, filtro por rareza y comparador (?vs=).
+// Con ?de= es la colección de otro jugador, en solo lectura.
 export default async function CartasPage({ searchParams }: PageProps<"/perfil/cartas">) {
   const sp = await searchParams;
   const rar = typeof sp.r === "string" && RARITIES.some((r) => r.key === sp.r) ? sp.r : null;
-  const vs = typeof sp.vs === "string" && UUID.test(sp.vs) ? sp.vs : null;
+  let vs = typeof sp.vs === "string" && UUID.test(sp.vs) ? sp.vs : null;
   const fam = sp.f === "fifa" || sp.f === "originals" ? sp.f : null;
   const season = typeof sp.t === "string" ? sp.t : null;
-  const { supabase, player } = await requireMember();
+  const { supabase, player: me_ } = await requireMember();
+  const de = typeof sp.de === "string" && UUID.test(sp.de) && sp.de !== me_.id ? sp.de : null;
+  let player: Pick<typeof me_, "id" | "display_name" | "positions" | "avatar_path"> = me_;
+  if (de) {
+    vs = null;
+    const { data, error } = await supabase.from("players").select("id,display_name,positions,avatar_path").eq("id", de).maybeSingle<typeof player>();
+    if (error) throw new Error(`players: ${error.message}`);
+    if (!data) notFound();
+    player = data;
+  }
   const [{ data: mine }, { data: album }, other, { data: camp }] = await Promise.all([
     supabase.rpc("player_card", { p_player: player.id }),
     supabase.rpc("card_album", { p_player: player.id }),
@@ -24,7 +35,7 @@ export default async function CartasPage({ searchParams }: PageProps<"/perfil/ca
       supabase.rpc("player_card", { p_player: vs }),
       supabase.from("players").select("display_name,positions,avatar_path").eq("id", vs).maybeSingle<{ display_name: string; positions: string[] | null; avatar_path: string | null }>(),
     ]) : null,
-    supabase.rpc("my_card_campaign"),
+    de ? { data: null } : supabase.rpc("my_card_campaign"),
   ]);
   const pendingVotes = ((camp as { targets: { done: boolean }[] } | null)?.targets ?? []).some((t) => !t.done);
   const me = mine as PlayerCard | null;
@@ -33,7 +44,7 @@ export default async function CartasPage({ searchParams }: PageProps<"/perfil/ca
   const eds = a.editions.filter((e) => (!rar || e.rarity === rar) && (!fam || (e.family ?? editionFamily(e.edition)) === fam) && (!season || e.season === season));
   const href = (o: { r?: string | null; f?: string | null; t?: string | null }) => {
     const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ r: rar, f: fam, t: season, ...o })) if (v) q.set(k, v);
+    for (const [k, v] of Object.entries({ de, r: rar, f: fam, t: season, ...o })) if (v) q.set(k, v);
     return `/perfil/cartas${q.size ? `?${q}` : ""}`;
   };
   const shown = a.editions.some((e) => e.visible);
@@ -46,10 +57,10 @@ export default async function CartasPage({ searchParams }: PageProps<"/perfil/ca
   return (
     <>
       <header>
-        <h1>Mis cartas</h1>
-        <p className="text-sm text-muted">Media y atributos salen de tus notas, chapas, premios y forma (solo votaciones cerradas).</p>
+        <h1>{de ? `Cartas de ${player.display_name}` : "Mis cartas"}</h1>
+        <p className="text-sm text-muted">Media y atributos salen de {de ? "sus" : "tus"} notas, chapas, premios y forma (solo votaciones cerradas).</p>
         {pendingVotes && <Link href="/cartas/valorar" className="btn inline-flex min-h-11 items-center">Valorar a tus compañeros</Link>}
-        <Link href="/perfil/objetivos" className="inline-flex min-h-11 items-center text-sm text-accent underline">Mis objetivos de temporada</Link>
+        {de && <Link href={`/jugadores/${de}`} className="inline-flex min-h-11 items-center text-sm text-accent underline">Volver a su ficha</Link>}
       </header>
       {me?.display_invalid && <p role="status" className="card border-brand text-sm">Tu carta visible ya no está en tu colección: se muestra la carta base.</p>}
       {me && <PlayerCardView name={player.display_name} position={myPos} card={me} photo={myPhoto} />}
@@ -108,7 +119,7 @@ export default async function CartasPage({ searchParams }: PageProps<"/perfil/ca
               <li key={`${e.edition}-${e.match_id}`} className="space-y-1 text-center" data-testid="edicion">
                 <PlayerCardView small name={player.display_name} position={myPos} card={{ ...e, version: me?.version }} edition={e.edition} photo={myPhoto} />
                 <p className="text-[11px] text-muted">{e.visible && <strong>★ Visible · </strong>}{e.jornada ? `J${e.jornada} · ` : ""}{fmtDate(e.played_on)} · {e.season}{e.legacy && " · Carta anterior a v2"}</p>
-                {!e.visible && (
+                {!de && !e.visible && (
                   <ActionForm action={setCardDisplay.bind(null, e.edition, e.match_id)}>
                     <button className="btn-ghost min-h-11 text-xs">Mostrar en mi perfil</button>
                   </ActionForm>

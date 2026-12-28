@@ -29,6 +29,7 @@ export async function certifySeason(season: number): Promise<ActionState> {
 export async function setShowcase(season: number | null, key: string | null): Promise<ActionState> {
   const res = await call("set_showcase", { p_season: season, p_key: key }, key ? "Premio destacado." : "Destacado quitado.");
   revalidatePath("/jugadores", "layout");
+  revalidatePath("/perfil");
   return res;
 }
 

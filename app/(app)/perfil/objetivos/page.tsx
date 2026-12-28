@@ -43,7 +43,7 @@ export default async function ObjetivosPage() {
           )}
           <section className="card space-y-3" data-testid="objetivos">
             <p className="text-xs text-muted">
-              {v2 ? `Objetivos firmados. Solo cuentan los partidos posteriores a la firma${g.planned ? ` (quedaban ${g.planned})` : ""}.` : `${g.played} jugados${g.planned ? ` de ${g.planned} previstos` : ""}`}
+              {v2 ? `Objetivos firmados. Solo cuentan los partidos posteriores a la firma${g.planned ? ` (quedaban unos ${g.planned})` : ""}.` : `${g.played} jugados${g.planned ? ` de ${g.planned} previstos` : ""}`}
             </p>
             <ul className="space-y-3">
               {g.slots.map((s) => {

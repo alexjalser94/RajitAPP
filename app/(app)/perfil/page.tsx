@@ -8,18 +8,16 @@ import { ActionForm } from "../../ui";
 import { changePassword, sendSuggestion } from "./actions";
 import { wrappedAvailable } from "@/lib/wrapped-availability";
 import { TrophyPages, type ProfileTrophy } from "./trophy-pages";
-import { MarketCard, marketValues } from "@/lib/market";
+import { Ficha } from "../jugadores/[id]/ficha";
 import { APP_VERSION } from "@/lib/changelog";
 import { ChangelogButton } from "./changelog-button";
-import { XpBar } from "../xp-bar";
 import Loading from "../loading";
 
 export default async function PerfilPage() {
   const { supabase, user, player } = await requireMember();
-  const [urls, canSeeWrapped, market] = await Promise.all([
+  const [urls, canSeeWrapped] = await Promise.all([
     signAvatars(supabase, [player.avatar_path]),
     wrappedAvailable(supabase),
-    marketValues(supabase),
   ]);
   return (
     <>
@@ -50,18 +48,19 @@ export default async function PerfilPage() {
         avatarPath={player.avatar_path}
         avatarUrl={urls[player.avatar_path ?? ""]}
       />
-      <Suspense fallback={null}>
-        <XpBar supabase={supabase} playerId={player.id} link />
-      </Suspense>
-      <MarketCard supabase={supabase} playerId={player.id} mv={market[player.id]} info />
       <Suspense fallback={<Loading />}>
-        <Trofeos supabase={supabase} />
+        <Ficha id={player.id} trofeos={
+          <Suspense fallback={<Loading />}>
+            <Trofeos supabase={supabase} />
+          </Suspense>
+        } />
       </Suspense>
       <Suspense fallback={null}>
         <MyComments />
       </Suspense>
       <Link className="btn-ghost w-full" href={`/jugadores/${player.id}`}>Lo que dicen de ti</Link>
       <Link className="btn-ghost w-full" href="/perfil/cartas">Mis cartas</Link>
+      <Link className="btn-ghost w-full" href="/perfil/objetivos">Mis objetivos de temporada</Link>
       <Link className="btn-ghost w-full" href="/perfil/notificaciones">🔔 Notificaciones</Link>
       <section className="card">
         <h2 className="font-semibold">Wrapped de temporada</h2>

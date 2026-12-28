@@ -12,6 +12,7 @@ export async function respondOffer(id: string, accept: boolean): Promise<ActionS
     const { error } = await supabase.rpc("contract_offer_respond", { p_offer: id, p_accept: accept });
     if (error) throw new Error(rpcErrorMessage(error.message));
     revalidatePath("/jugadores/[id]", "page");
+    revalidatePath("/perfil");
     return { ok: accept ? "Oferta aceptada." : "Oferta rechazada. No pasa nada." };
   } catch (e) {
     return { error: safeMessage(e instanceof Error ? e.message : String(e)) };

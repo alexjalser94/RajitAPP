@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(26);
+select plan(30);
 
 update private.goal_state set since = '-infinity';
 delete from public.seasons;
@@ -31,6 +31,22 @@ insert into public.match_reports (match_id, player_id, goals)
 select m.id, pg_temp.p(n), case when n = 1 then 1 else 0 end from public.matches m, generate_series(1, 3) n where m.finished;
 
 insert into public.ballots (match_id, voter_id) select m.id, pg_temp.p(v) from public.matches m, generate_series(1, 3) v where m.finished;
+
+-- 0177: restantes sobre la temporada completa (6 pasados).
+select is(public.goal2_remaining(901), 24, 'calendario completo: los partidos por jugar');
+update public.matches set cancelled = true where jornada > 15;
+select is(public.goal2_remaining(901), 14, 'calendario incompleto: planned_default menos los pasados');
+insert into public.seasons (id, label, starts_on, ends_on) overriding system value values
+  (900, '2025/26', current_date - 500, current_date - 101);
+insert into public.matches (jornada, played_on, opponent, published, voting_closes_at)
+select 100 + n, current_date - 400 + n, 'A' || n, true, now() from generate_series(1, 30) n;
+select is(public.goal2_remaining(901), 24, 'calendario incompleto: temporada anterior menos los pasados');
+update public.matches set cancelled = true where jornada between 11 and 15;
+select is(public.goal2_remaining(901), 0, 'sin partidos por jugar no hay restantes');
+delete from public.matches where jornada > 100;
+delete from public.seasons where id = 900;
+update public.matches set cancelled = false;
+
 select pg_temp.as_user(1);
 select public.goal_materialize(901);
 

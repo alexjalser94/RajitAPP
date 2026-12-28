@@ -22,7 +22,7 @@ test.describe.configure({ mode: "serial" });
 
 test("a) objetivos privados y compromiso firmado inmutable", async ({ page }) => {
   await login(page, U("a"));
-  await page.goto("/perfil/cartas");
+  await page.goto("/perfil");
   await page.getByRole("link", { name: "Mis objetivos de temporada" }).click();
   await expect(page).toHaveURL(/\/perfil\/objetivos$/);
   await expect(page.getByTestId("objetivo")).toHaveCount(4);
