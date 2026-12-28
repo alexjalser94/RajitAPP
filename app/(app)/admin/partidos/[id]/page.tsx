@@ -14,7 +14,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
   if (!player.is_admin) notFound();
   const [{ data: m }, { data: players }, { data: att }, { data: signups }, { data: reps }, { data: aliases }, { data: asts }] = await Promise.all([
     supabase.from("matches").select(MATCH_COLS).eq("id", id).maybeSingle<Match>(),
-    supabase.from("players").select(PLAYER_COLS).eq("active", true).order("display_name"),
+    supabase.from("players").select(PLAYER_COLS).order("display_name"),
     supabase.from("attendance").select("player_id,role,starter,goalkeeper").eq("match_id", id),
     supabase.from("match_signups").select("player_id,status").eq("match_id", id),
     supabase.from("match_reports").select(REPORT_COLS).eq("match_id", id),
@@ -22,9 +22,11 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
     supabase.from("match_assists").select(ASSIST_COLS).eq("match_id", id),
   ]);
   if (!m) notFound();
-  const ps = (players ?? []) as Player[];
   const roles = Object.fromEntries((att ?? []).map((a) => [a.player_id, a.role]));
   const lineupFlags = Object.fromEntries((att ?? []).map((a) => [a.player_id, a as { starter: boolean; goalkeeper: boolean }]));
+  // Los desactivados solo salen si ya constan en el partido: si faltan del formulario, guardar borra su asistencia o el DT.
+  const ps = ((players ?? []) as Player[]).filter((p) => p.active || roles[p.id] || p.id === m.coach_player_id);
+  const activePs = ps.filter((p) => p.active);
   const deadlinePassed = votingDeadlinePassed(m);
   // Los ausentes (p. ej. importados de WhatsApp) no cuentan como convocados.
   const signed = new Set((signups ?? []).filter((s) => s.status !== "rejected" && s.status !== "absent").map((s) => s.player_id));
@@ -151,7 +153,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
       </Section>
 
       <Section fold icon="chat" title="Convocatoria desde WhatsApp" desc="Pega el mensaje del grupo">
-        <WhatsappImport action={applyWhatsapp.bind(null, id)} players={ps} aliases={aliases ?? []}
+        <WhatsappImport action={applyWhatsapp.bind(null, id)} players={activePs} aliases={aliases ?? []}
           playedOn={m.played_on} opponent={m.opponent} locked={locked} />
       </Section>
 
@@ -160,7 +162,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/parti
           <label className="label" htmlFor="add-player">Jugador</label>
           <select id="add-player" name="player" required defaultValue="" className="input">
             <option value="" disabled>Elige jugador</option>
-            {ps.filter((p) => !signed.has(p.id) && !roles[p.id]).map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
+            {activePs.filter((p) => !signed.has(p.id) && !roles[p.id]).map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
           </select>
           <label className="label" htmlFor="add-role">Rol</label>
           <select id="add-role" name="signup_role" defaultValue="player" className="input">

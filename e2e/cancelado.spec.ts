@@ -106,3 +106,19 @@ test("e) cancelar con recibos muestra el error de la RPC", async ({ page }) => {
   await expect(page.getByText("No se puede cancelar un partido terminado o con votos emitidos.")).toBeVisible();
   await page.screenshot({ path: "test-results/e-con-recibos.png", fullPage: true });
 });
+
+test("f) guardar un partido no borra la asistencia ni el DT de un jugador desactivado", async ({ page }) => {
+  psql(`insert into public.players (username, display_name, positions, active, pending) values ('e2e_baja', '@e2e_baja', '{MC}', false, true)`);
+  const baja = "(select id from public.players where username = 'e2e_baja')";
+  psql(`insert into public.attendance (match_id, player_id, role) values ('${M1}', ${baja}, 'played');
+        update public.matches set coach_player_id = ${baja} where id = '${M1}';`);
+  await login(page, USERS.admin);
+  await page.goto(`/admin/partidos/${M1}`);
+  await page.getByRole("button", { name: "Guardar datos" }).click();
+  await expect(page.getByText("Guardado.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Guardar asistencia" }).click();
+  await expect(page.getByText("Asistencia guardada.")).toBeVisible();
+  expect(psql(`select count(*) from public.attendance a join public.matches m on m.id = a.match_id
+               where m.id = '${M1}' and a.player_id = ${baja} and m.coach_player_id = a.player_id`).trim()).toBe("1");
+  await expect(page.locator("#add-player option", { hasText: "@e2e_baja" })).toHaveCount(0);
+});

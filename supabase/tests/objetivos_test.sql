@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(49);
 
 -- 0102 Objetivos de temporada. 901 = temporada pasada (objetivos sembrados a mano, se liquida); 902 = vigente
 -- (se materializa). p1..p5 jugadores, p6 admin, p7 alta reciente (P < 3). Sin notas: solo métricas de informes
@@ -171,6 +171,17 @@ select is(public.goal_resettle(901), 5, 'admin re-liquida');
 reset role;
 select is((select array_agg(total order by player_id) from public.season_goal_settlements where season_id = 901),
   array[10, 53, 3, -2, 0]::numeric[], 'resettle idempotente');
+
+-- 6 (0180): vigente ya liquidada: el compromiso firmado sale solo en el boletín; boletín sin objetivos = []
+insert into public.season_goal_settlements (season_id, player_id, match_id, total, completed, valid)
+select 902, pg_temp.p(n), 'c1020000-0000-0000-0000-000000000013', 0, 0, 0 from unnest(array[1, 7]) n;
+set local role authenticated;
+select pg_temp.as_user(2);
+select is(public.player_goal_commitment(pg_temp.p(1))->'current', 'null'::jsonb, 'liquidada la vigente: sin compromiso en curso');
+select ok(jsonb_path_exists(public.player_goal_commitment(pg_temp.p(1)), '$.history[*] ? (@.season_id == 902).goals[*] ? (@.slot == 5)'),
+  'el compromiso firmado sigue en el boletín');
+select is(public.player_goal_commitment(pg_temp.p(7))->'history'->0->'goals', '[]'::jsonb, 'boletín sin objetivos: lista vacía');
+reset role;
 
 select * from finish();
 rollback;

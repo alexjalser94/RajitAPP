@@ -108,7 +108,7 @@ export default async function CartasPage({ searchParams }: PageProps<"/perfil/ca
           <Link href={href({ r: null })} className={`chip ${!rar ? "font-bold" : ""}`}>Cualquier rareza</Link>
           {RARITIES.map((r) => <Link key={r.key} href={href({ r: r.key })} className={`chip ${rar === r.key ? "font-bold" : ""}`}>{r.label}</Link>)}
         </nav>
-        {shown && (
+        {!de && shown && (
           <ActionForm action={setCardDisplay.bind(null, null, null)}>
             <button className="btn-ghost min-h-11">Mostrar carta base</button>
           </ActionForm>

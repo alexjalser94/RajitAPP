@@ -64,6 +64,11 @@ test.afterAll(cleanup);
 test.describe.configure({ mode: "serial" });
 
 test("a) carta en el perfil del jugador", async ({ page }) => {
+  // a muestra una edición: su «Mostrar carta base» no debe salir a quien mira su colección.
+  await login(page, U("a"));
+  await page.goto("/perfil/cartas");
+  await page.getByRole("button", { name: "Mostrar en mi perfil" }).first().click();
+  await expect(page.getByRole("button", { name: "Mostrar carta base" })).toBeVisible();
   await login(page, U("v1"));
   await page.goto(`/jugadores/${pid("a")}`);
   const card = page.getByTestId("carta-jugador");

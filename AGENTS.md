@@ -245,6 +245,7 @@ npm run test:e2e          # Playwright (e2e/): solo contra Supabase LOCAL y app 
 | 0177 | Objetivos v2 sobre la temporada completa (v1.1.13): `goal2_remaining` = max(calendario, temporada anterior o `planned_default`) menos los pasados; 0 sin partidos por jugar. Lo firmado no se recalcula. Test `objetivos_v2_test.sql` |
 | 0178 | `press_records_forma` salta las marcas de `records_cache` cuyo partido ya no existe (v1.1.14): la FK de `news` impedía la generación completa y el ejemplar semanal. Test `prensa_semanal_test.sql` |
 | 0179 | Objetivos visibles para todos (v1.1.15): `player_goal_commitment` añade `goals` (activos y firmados de la temporada vigente, sin `void_reason`, línea base ni opciones; solo lectura). Test `objetivos_test.sql` |
+| 0180 | Arreglos de 0179 (v1.1.16): `player_goal_commitment` no devuelve `current` con la temporada vigente ya liquidada (queda en `history`) y `history[].goals` es `[]` en vez de null. Test `objetivos_test.sql` |
 `match_signups` (0011): inscripción del jugador a un partido (`pending` → `approved`/`rejected` por el admin → tras jugarse `attended`/`absent` con `confirm_attendance`, que escribe en `attendance`). Solo lectura directa (propias o admin); escritura solo por RPC. No se relaciona con `ballots` ni votos. Con el primer recibo del partido la alineación (`attendance`) queda congelada.
 
 Posiciones en BD: `POR`, `DFC`, `MC`, `DEL` (las antiguas `LD`, `LI`, `MCD`, `MCO`, `MP`, `ED`, `EI` se muestran agrupadas, ver `lib/positions.ts`).
