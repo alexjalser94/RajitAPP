@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.1.10";
+export const APP_VERSION = "1.1.11";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,15 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.1.11",
+    date: "2026-12-28",
+    title: "Avisos y récords más rápidos",
+    summary: "La base de datos trabaja menos al abrir cada pantalla.",
+    items: [
+      ...h("28 dic · Velocidad", [["Los avisos y los récords en peligro se calculan más rápido.", m(176)]]),
+    ],
+  },
   {
     version: "1.1.10",
     date: "2026-12-28",
