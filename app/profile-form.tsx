@@ -56,7 +56,7 @@ export function ProfileForm(props: {
   const [preview, setPreview] = useState(props.avatarUrl);
   const [processing, setProcessing] = useState(false);
   const [notice, setNotice] = useState("");
-  const isCutout = useRef(false);
+  const original = useRef<Blob | null>(null); // solo si la foto elegida se ha recortado
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -68,8 +68,9 @@ export function ProfileForm(props: {
     setProcessing(true);
     try {
       const cutout = await cutoutAvatar(file);
-      const blob = cutout ?? (await resize(file));
-      isCutout.current = !!cutout;
+      const resized = await resize(file);
+      const blob = cutout ?? resized;
+      original.current = cutout ? resized : null;
       setPhoto(blob);
       setPreview(URL.createObjectURL(blob));
       if (!cutout) setNotice("No se pudo quitar el fondo; se usará la foto tal cual.");
@@ -91,8 +92,14 @@ export function ProfileForm(props: {
     const supabase = createClient();
     let path = props.avatarPath;
     if (photo) {
-      path = isCutout.current ? cutoutPath(props.userId, photo) : `${props.userId}/avatar.${photo.type === "image/webp" ? "webp" : "jpg"}`;
-      const { error } = await supabase.storage.from("avatars").upload(path, photo, { upsert: true, contentType: photo.type });
+      const plain = original.current ?? photo;
+      path = `${props.userId}/avatar.${plain.type === "image/webp" ? "webp" : "jpg"}`;
+      // La original se guarda siempre: permite rehacer el recorte sin volver a pedir la foto.
+      let { error } = await supabase.storage.from("avatars").upload(path, plain, { upsert: true, contentType: plain.type });
+      if (!error && original.current) {
+        path = cutoutPath(props.userId, photo);
+        ({ error } = await supabase.storage.from("avatars").upload(path, photo, { upsert: true, contentType: photo.type }));
+      }
       if (error) {
         setPending(false);
         return setError("No se pudo subir la foto. Prueba con otra o inténtalo de nuevo.");

@@ -2,7 +2,7 @@
 import type { FaceDetector as Detector, ImageSegmenter as Segmenter } from "@mediapipe/tasks-vision";
 
 const OUT = 512;
-const TIMEOUT_MS = 45_000;
+const TIMEOUT_MS = 90_000; // el modelo pesa 16 MB
 const BASE = "/mediapipe";
 
 /** Cuadrado de recorte a partir de la caja de la cara: sitio arriba para el pelo y abajo para los hombros. */
@@ -38,7 +38,7 @@ async function process(file: Blob): Promise<Blob | null> {
     ctx.drawImage(bmp, -x * k, -y * k, bmp.width * k, bmp.height * k);
 
     segmenter = await ImageSegmenter.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: `${BASE}/selfie_segmenter.tflite` },
+      baseOptions: { modelAssetPath: `${BASE}/selfie_multiclass_256x256.tflite` },
       runningMode: "IMAGE",
       outputConfidenceMasks: true,
       outputCategoryMask: false,
@@ -46,11 +46,11 @@ async function process(file: Blob): Promise<Blob | null> {
     const img = ctx.getImageData(0, 0, OUT, OUT);
     const result = segmenter.segment(canvas);
     try {
-      const mask = result.confidenceMasks?.at(-1);
+      const mask = result.confidenceMasks?.[0]; // clase 0 = fondo
       if (!mask || mask.width !== OUT || mask.height !== OUT) return null;
-      const person = mask.getAsFloat32Array();
+      const background = mask.getAsFloat32Array();
       // Borde más limpio: por debajo de 0,2 es fondo y por encima de 0,8 es persona.
-      for (let i = 0; i < person.length; i++) img.data[i * 4 + 3] *= Math.min(1, Math.max(0, (person[i] - 0.2) / 0.6));
+      for (let i = 0; i < background.length; i++) img.data[i * 4 + 3] *= Math.min(1, Math.max(0, (1 - background[i] - 0.2) / 0.6));
     } finally {
       result.close();
     }
@@ -85,4 +85,4 @@ export async function cutoutAvatar(file: Blob): Promise<Blob | null> {
 }
 
 // Nombre nuevo en cada recorte: así nunca pisa una foto guardada a la vez desde otro sitio.
-export const cutoutPath = (uid: string, blob: Blob) => `${uid}/cutout-${Date.now()}.${blob.type === "image/webp" ? "webp" : "png"}`;
+export const cutoutPath = (uid: string, blob: Blob) => `${uid}/cutout2-${Date.now()}.${blob.type === "image/webp" ? "webp" : "png"}`;
