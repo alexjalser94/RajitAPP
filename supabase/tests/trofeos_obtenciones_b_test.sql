@@ -235,7 +235,7 @@ create temp table pasos (n int, quedan boolean);
 do $$ declare i int := 0; q boolean := true; begin
   while q and i < 30 loop i := i + 1; q := public.progress_cron('trofeos'); insert into pasos values (i, q); end loop;
 end $$;
-select ok((select count(*) from pasos) between 2 * n and 2 * n + 1, 'dos tandas por jugador (más el libro de récords)') from cron_n;
+select ok((select count(*) from pasos) between 2 * n and 2 * n + 2, 'dos tandas por jugador (más la huella de 0175 y el libro de récords)') from cron_n;
 select is((select count(*)::int from public.player_progress where trophies_at is not null), n, 'todos con trophies_at') from cron_n;
 select ok(not public.progress_cron('trofeos'), 'ya hecho por hoy');
 -- Un jugador que falla queda marcado y sigue con el siguiente.

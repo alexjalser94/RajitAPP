@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.1.8";
+export const APP_VERSION = "1.1.9";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,17 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.1.9",
+    date: "2026-12-28",
+    title: "Navegar sin esperas",
+    summary: "Los trofeos y los récords se calculan aparte y ya no frenan la app.",
+    items: [
+      ...h("28 dic · Trofeos y récords", [
+        ["Tu perfil, las fichas y el Libro de Récords se abren sin recalcular nada. Los trofeos y récords nuevos llegan solos, normalmente en las horas siguientes a cambiar los datos de un partido o cerrarse su votación.", m(175)],
+      ]),
+    ],
+  },
   {
     version: "1.1.8",
     date: "2026-12-28",

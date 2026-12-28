@@ -12,14 +12,11 @@ const CHECK_EVERY = 5 * 60 * 1000;
 const STORAGE_KEY = "trophies-checked-at";
 const CHECK_DELAY = 3000;
 
-// Recalcula los trofeos (my_trophies, lenta) y devuelve los ganados sin ver. Se llama desde el navegador
+// Trofeos ganados sin ver. Solo lee: los concede /api/cron/progreso (0175). Se llama desde el navegador
 // para no retener la navegación como hacía un Server Action.
 async function checkTrophies(): Promise<NewTrophy[]> {
-  const supabase = createClient();
-  const { error } = await supabase.rpc("my_trophies", { p_year: new Date().getFullYear() });
-  if (error) console.error("my_trophies:", error.message);
-  const { data, error: e2 } = await supabase.rpc("unseen_trophies");
-  if (e2) console.error("unseen_trophies:", e2.message);
+  const { data, error } = await createClient().rpc("unseen_trophies");
+  if (error) console.error("unseen_trophies:", error.message);
   return (data ?? []) as NewTrophy[];
 }
 

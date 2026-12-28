@@ -4,11 +4,12 @@ import { adminClient } from "@/lib/supabase/admin";
 export const maxDuration = 60;
 
 const BUDGET_MS = 55_000; // margen hasta maxDuration para responder
-const CALL_MS = 10_000;
+const CALL_MS = 10_000; // mínimo para empezar otra vuelta
+const MAX_CALL_MS = 30_000; // statement_timeout de progress_cron: el refresco de récords pasa de 10 s
 const FINAL_RESERVE_MS = 15_000; // para rajadas, adn y xp
 
-// Bearer CRON_SECRET como el resto de /api/cron/*. progress_cron hace UNA cosa por llamada (bajo los 8 s de la API) y
-// es reanudable: lo que no quepa en esta ejecución lo sigue la siguiente.
+// Bearer CRON_SECRET como el resto de /api/cron/*. progress_cron hace UNA cosa por llamada y es reanudable: lo que no
+// quepa en esta ejecución lo sigue la siguiente. Sin datos nuevos el paso de trofeos no calcula nada (0175).
 export async function GET(req: Request) {
   if (!cronAuthorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
   const db = adminClient();
@@ -20,9 +21,9 @@ export async function GET(req: Request) {
   const left = () => BUDGET_MS - (Date.now() - t0);
   const errors: string[] = [];
   const skipped: string[] = [];
-  const step = async (p_step: string) => {
+  const step = async (p_step: string, reserve = 0) => {
     try {
-      const { data, error } = await db.rpc("progress_cron", { p_step }).abortSignal(AbortSignal.timeout(Math.min(CALL_MS, left())));
+      const { data, error } = await db.rpc("progress_cron", { p_step }).abortSignal(AbortSignal.timeout(Math.min(MAX_CALL_MS, left() - reserve)));
       if (!error) return data === true;
       console.error("[progreso] cron", p_step, error.message);
     } catch (e) {
@@ -36,7 +37,7 @@ export async function GET(req: Request) {
   let pending = true;
   // Solo empieza otra vuelta si cabe entera sin comerse la reserva.
   while (pending && left() >= FINAL_RESERVE_MS + CALL_MS) {
-    pending = await step("trofeos");
+    pending = await step("trofeos", FINAL_RESERVE_MS);
     calls++;
   }
   for (const s of ["rajadas", "adn", "xp"]) {
