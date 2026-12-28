@@ -18,6 +18,9 @@ node_modules/
 # testing
 /coverage
 
+# wasm de MediaPipe (lo copia scripts/mediapipe-wasm.mjs)
+/public/mediapipe/wasm/
+
 # next.js
 /.next/
 /out/

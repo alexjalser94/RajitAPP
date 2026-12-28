@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireMember } from "@/lib/session";
 import { Brand, ProfileLink, TabBar } from "../ui";
+import { AvatarCutoutSync } from "./avatar-cutout-sync";
 import { ThemeToggle } from "../theme-toggle";
 import { InstallPrompt } from "./install-button";
 import { MusicToggle } from "./music-toggle";
@@ -37,7 +38,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 // Guard de sesión (redirige si no es miembro) + barra de pestañas.
 async function MemberTabBar() {
-  const { supabase, player } = await requireMember();
+  const { supabase, user, player } = await requireMember();
   const [signups, tickets] = player.is_admin
     ? await Promise.all([
         supabase.from("match_signups").select("match_id", { count: "exact", head: true }).eq("status", "pending"),
@@ -55,6 +56,7 @@ async function MemberTabBar() {
       {esAtrapasuenos && <OtroDiaPopup />}
 
       <TrophyEnvelope />
+      <AvatarCutoutSync uid={user.id} path={player.avatar_path} />
     </>
   );
 }

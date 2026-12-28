@@ -174,7 +174,7 @@ export function SwRegister() {
 export function Avatar({ url, name, size = 40, square = false }: { url?: string; name: string; size?: number; square?: boolean }) {
   return url ? (
     // eslint-disable-next-line @next/next/no-img-element -- URL firmada de Supabase
-    <img src={url} alt="" width={size} height={size} className={`shrink-0 object-cover ${square ? "rounded-[var(--me-radius)]" : "rounded-full"}`} style={{ width: size, height: size }} />
+    <img src={url} alt="" width={size} height={size} className={`shrink-0 bg-raised object-cover ${square ? "rounded-[var(--me-radius)]" : "rounded-full"}`} style={{ width: size, height: size }} />
   ) : (
     <span
       aria-hidden

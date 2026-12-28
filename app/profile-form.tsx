@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { cutoutAvatar, cutoutPath } from "@/lib/avatar-cutout";
 import { POSITIONS, normalizePositions, positionLabel, setFavorite, togglePosition, type PosResult } from "@/lib/positions";
 import { Avatar } from "./ui";
 
@@ -53,6 +54,9 @@ export function ProfileForm(props: {
   const [photoMenu, setPhotoMenu] = useState(false);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState(props.avatarUrl);
+  const [processing, setProcessing] = useState(false);
+  const [notice, setNotice] = useState("");
+  const isCutout = useRef(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -60,12 +64,19 @@ export function ProfileForm(props: {
     const file = e.target.files?.[0];
     if (!file) return;
     setError("");
+    setNotice("");
+    setProcessing(true);
     try {
-      const blob = await resize(file);
+      const cutout = await cutoutAvatar(file);
+      const blob = cutout ?? (await resize(file));
+      isCutout.current = !!cutout;
       setPhoto(blob);
       setPreview(URL.createObjectURL(blob));
+      if (!cutout) setNotice("No se pudo quitar el fondo; se usará la foto tal cual.");
     } catch {
       setError("No se pudo leer la foto. Prueba con otra.");
+    } finally {
+      setProcessing(false);
     }
   }
 
@@ -80,7 +91,7 @@ export function ProfileForm(props: {
     const supabase = createClient();
     let path = props.avatarPath;
     if (photo) {
-      path = `${props.userId}/avatar.${photo.type === "image/webp" ? "webp" : "jpg"}`;
+      path = isCutout.current ? cutoutPath(props.userId, photo) : `${props.userId}/avatar.${photo.type === "image/webp" ? "webp" : "jpg"}`;
       const { error } = await supabase.storage.from("avatars").upload(path, photo, { upsert: true, contentType: photo.type });
       if (error) {
         setPending(false);
@@ -116,7 +127,7 @@ export function ProfileForm(props: {
   const save = (
     <button
       className={`btn shrink-0 ${complete ? "w-full" : "!px-0 w-11"}`}
-      disabled={pending}
+      disabled={pending || processing}
       aria-busy={pending}
       aria-label="Guardar perfil"
       title="Guardar perfil"
@@ -130,7 +141,7 @@ export function ProfileForm(props: {
     <form onSubmit={onSubmit} className={`flex flex-col gap-4 ${complete ? "" : "card"}`}>
       <div className="flex items-start gap-3">
         <div className="relative shrink-0" onKeyDown={(e) => e.key === "Escape" && setPhotoMenu(false)}>
-          <button type="button" className="relative block size-24 rounded-full focus-visible:shadow-[var(--me-focus)]" aria-label="Cambiar foto" aria-haspopup="menu" aria-expanded={photoMenu} title="Cambiar foto" onClick={() => setPhotoMenu((v) => !v)}>
+          <button type="button" className="relative block size-24 rounded-full focus-visible:shadow-[var(--me-focus)]" aria-label="Cambiar foto" aria-haspopup="menu" aria-expanded={photoMenu} disabled={processing} title="Cambiar foto" onClick={() => setPhotoMenu((v) => !v)}>
             <Avatar url={preview} name={name || "?"} size={96} />
             <span aria-hidden="true" className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full border border-line bg-[var(--me-brand)] text-[var(--me-on-brand)]">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -200,6 +211,7 @@ export function ProfileForm(props: {
         {positions[0] && <p className="mt-1.5 text-xs text-muted">⭐ Favorita: {positionLabel(positions[0])}</p>}
         {posMsg && <p role="status" className="mt-1 text-xs text-danger font-semibold">{posMsg}</p>}
       </fieldset>
+      {(processing || notice) && <p role="status" className="text-sm text-muted">{processing ? "Procesando la foto…" : notice}</p>}
       {error && <p role="alert" className="text-sm text-danger font-semibold">{error}</p>}
       {complete && save}
     </form>

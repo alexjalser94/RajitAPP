@@ -1,18 +1,21 @@
 {
   "name": "rajitapp",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "private": true,
   "scripts": {
+    "predev": "node scripts/mediapipe-wasm.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/mediapipe-wasm.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "test:e2e": "playwright test",
     "test:concurrencia": "node e2e/concurrencia-retos.mjs",
-    "test": "node --test lib/whatsapp.test.mjs lib/browser.test.mjs lib/lineup.test.mjs lib/similarity.test.mjs lib/positions.test.mjs lib/form.test.mjs lib/affinity.test.mjs lib/cards.test.mjs lib/missions.test.mjs lib/press.test.mjs lib/changelog.test.mjs lib/seasons.test.mjs lib/monthly.test.mjs lib/museum.test.mjs lib/records.test.mjs lib/goals.test.mjs lib/contract.test.mjs lib/humometro.test.mjs lib/notifications.test.mjs lib/card-drafts.test.mjs lib/push-sync.test.mjs lib/trophy-grades.test.mjs lib/xp.test.mjs lib/adn.test.mjs lib/cron-auth.test.mjs",
+    "test": "node --test lib/whatsapp.test.mjs lib/browser.test.mjs lib/lineup.test.mjs lib/similarity.test.mjs lib/positions.test.mjs lib/form.test.mjs lib/affinity.test.mjs lib/cards.test.mjs lib/missions.test.mjs lib/press.test.mjs lib/changelog.test.mjs lib/seasons.test.mjs lib/monthly.test.mjs lib/museum.test.mjs lib/records.test.mjs lib/goals.test.mjs lib/contract.test.mjs lib/humometro.test.mjs lib/notifications.test.mjs lib/card-drafts.test.mjs lib/push-sync.test.mjs lib/trophy-grades.test.mjs lib/xp.test.mjs lib/adn.test.mjs lib/cron-auth.test.mjs lib/avatar-cutout.test.mjs",
     "test:concurrencia-misiones": "node e2e/concurrencia-misiones.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.35",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "next": "16.5.2",
