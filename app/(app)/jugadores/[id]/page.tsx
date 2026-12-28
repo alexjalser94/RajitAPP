@@ -45,7 +45,8 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
   const seasonsReq = supabase.rpc("season_list").then((r) => r);
   // Informe público del partido (match_reports: sin autor de voto), solo partidos publicados y terminados de la temporada actual (0098).
   const reportsReq = seasonsReq.then(async ({ data, error }) => {
-    if (error) console.error("season_list", error.message);
+    // Sin temporadas los informes saldrían vacíos y desaparecerían en silencio goles y tarjetas: que salte error.tsx.
+    if (error) throw new Error(`season_list: ${error.message}`);
     // season_list viene de más reciente a más antigua: la primera temporada se extiende hacia atrás y la última hacia delante.
     const list = (data ?? []) as Season[];
     const i = list.findIndex((s) => s.is_current);

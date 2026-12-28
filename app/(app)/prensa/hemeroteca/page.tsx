@@ -10,7 +10,8 @@ const PAGE = 20;
 // Hemeroteca: ejemplares publicados, del más reciente al más antiguo. El histórico sin numerar sale como «Archivo».
 export default async function HemerotecaPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  const page = Math.max(0, Number(sp.p ?? 0) || 0);
+  // Entero >= 0 y con p_offset (page * PAGE) dentro de int4.
+  const page = Math.min(Math.max(0, Math.floor(Number(sp.p)) || 0), Math.floor(2147483647 / PAGE));
   const type = sp.t === "extra" || sp.t === "ordinaria" ? sp.t : null;
   const { supabase } = await requireMember();
   const { data, error } = await supabase.rpc("press_issues", { p_type: type, p_limit: PAGE, p_offset: page * PAGE });

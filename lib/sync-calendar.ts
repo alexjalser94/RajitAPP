@@ -1,5 +1,6 @@
 // Sincroniza public.matches con la web de la liga. Solo servidor (usa la service role key).
 import { createClient } from "@supabase/supabase-js";
+import { cronAuthorized } from "@/lib/cron-auth";
 import { dispatchNotifications } from "@/lib/push";
 import { fetchCompetitionHtml, parseCompetitionCalendar, parseStandings, votingCloses, votingClosePatch, type WebMatch } from "@/lib/league";
 import { seasonAt, type SeasonWindow } from "@/lib/seasons";
@@ -10,6 +11,26 @@ export type SyncResult = { ok: boolean; status: number; error?: string; dry: boo
 
 const fmt = (m: WebMatch) =>
   `J${m.jornada} ${m.played_on} ${m.kickoff} ${m.is_home ? "L" : "V"} ${m.opponent} ` + (m.finished ? `${m.goals_for}-${m.goals_against}` : "sin jugar");
+
+// Las rutas cron tienen maxDuration=30. La web pagina (una petición por página), así que acotar cada petición no basta:
+// tope global para la lectura y el resto queda para BD y avisos.
+const FETCH_BUDGET_MS = 18_000;
+
+async function fetchWithBudget(): ReturnType<typeof fetchCompetitionHtml> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<{ ok: false; error: string }>((resolve) => {
+    timer = setTimeout(() => {
+      const error = `no se pudo leer la web de la liga: más de ${FETCH_BUDGET_MS / 1000} s`;
+      console.error(`[sync-calendario] ${error}`);
+      resolve({ ok: false, error });
+    }, FETCH_BUDGET_MS);
+  });
+  try {
+    return await Promise.race([fetchCompetitionHtml(2, 6_000), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const madridDate = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
 
@@ -22,7 +43,7 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
   if (!url || !key) return fail(500, "falta SUPABASE_SERVICE_ROLE_KEY o NEXT_PUBLIC_SUPABASE_URL en el servidor; no se ha tocado nada");
 
   try {
-    const html = await fetchCompetitionHtml();
+    const html = await fetchWithBudget();
     if (!html.ok) return fail(502, html.error);
     const cal = parseCompetitionCalendar(html.data);
     if (!cal.ok) return fail(502, cal.error);
@@ -88,8 +109,15 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
       }
       if (!Object.keys(patch).length) continue;
       if (!dry) {
-        const { error } = await sb.from("matches").update(patch).eq("id", row.id);
+        let update = sb.from("matches").update(patch).eq("id", row.id);
+        // Si recalcula el cierre, solo escribe si sigue siendo el leído: el admin puede haberlo cerrado o ampliado entretanto.
+        if (patch.voting_closes_at !== undefined) update = update.eq("voting_closes_at", row.voting_closes_at as string);
+        const { data: updated, error } = await update.select("id");
         if (error) return { ...fail(500, `UPDATE J${m.jornada}: ${error.message}`), changes };
+        if (!updated?.length) {
+          console.warn(`[sync-calendario] J${m.jornada}: no se actualizó ninguna fila (el cierre cambió durante la sincronización); se reintenta en el próximo cron`);
+          continue;
+        }
       }
       changes.push(`UPDATE ${fmt(m)} [${Object.keys(patch).join(",")}]`);
     }
@@ -103,8 +131,7 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
 
 // Handler comun de las rutas /api/cron/*: Bearer CRON_SECRET obligatorio.
 export async function cronResponse(req: Request, today: boolean): Promise<Response> {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ error: "unauthorized" }, { status: 401 });
+  if (!cronAuthorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
   const dry = new URL(req.url).searchParams.get("dry") === "1";
   const r = await syncCalendar({ today, dry });
   // Despacho de notificaciones (bandeja + push); un fallo aqui nunca cambia la respuesta del sync.

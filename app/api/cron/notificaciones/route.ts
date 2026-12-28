@@ -1,3 +1,4 @@
+import { cronAuthorized } from "@/lib/cron-auth";
 import { dispatchNotifications } from "@/lib/push";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -5,8 +6,7 @@ export const maxDuration = 60;
 
 // Bearer CRON_SECRET como el resto de /api/cron/*. ?dry=1: solo bandeja, sin envio. ?reminders=0: sin recordatorios.
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ error: "unauthorized" }, { status: 401 });
+  if (!cronAuthorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
   // Genera y publica El Rajitas antes del barrido; si falla o tarda, los avisos salen igual. Limite propio: press_generate
   // captura el statement_timeout y sigue, y el despacho necesita sus 20 s dentro de maxDuration.
   try {

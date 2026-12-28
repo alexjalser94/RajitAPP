@@ -1,21 +1,28 @@
+import { cronAuthorized } from "@/lib/cron-auth";
 import { adminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
 
+const BUDGET_MS = 55_000; // margen hasta maxDuration para responder
+const CALL_MS = 10_000;
+const FINAL_RESERVE_MS = 15_000; // para rajadas, adn y xp
+
 // Bearer CRON_SECRET como el resto de /api/cron/*. progress_cron hace UNA cosa por llamada (bajo los 8 s de la API) y
 // es reanudable: lo que no quepa en esta ejecución lo sigue la siguiente.
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ error: "unauthorized" }, { status: 401 });
+  if (!cronAuthorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
   const db = adminClient();
   if (!db) {
     console.error("[progreso] cron: falta configuracion de Supabase");
     return Response.json({ error: "config" }, { status: 500 });
   }
+  const t0 = Date.now();
+  const left = () => BUDGET_MS - (Date.now() - t0);
   const errors: string[] = [];
+  const skipped: string[] = [];
   const step = async (p_step: string) => {
     try {
-      const { data, error } = await db.rpc("progress_cron", { p_step }).abortSignal(AbortSignal.timeout(10_000));
+      const { data, error } = await db.rpc("progress_cron", { p_step }).abortSignal(AbortSignal.timeout(Math.min(CALL_MS, left())));
       if (!error) return data === true;
       console.error("[progreso] cron", p_step, error.message);
     } catch (e) {
@@ -25,15 +32,21 @@ export async function GET(req: Request) {
     return false;
   };
 
-  const t0 = Date.now();
   let calls = 0;
   let pending = true;
-  while (pending && Date.now() - t0 < 40_000) {
+  // Solo empieza otra vuelta si cabe entera sin comerse la reserva.
+  while (pending && left() >= FINAL_RESERVE_MS + CALL_MS) {
     pending = await step("trofeos");
     calls++;
   }
-  for (const s of ["rajadas", "adn", "xp"]) await step(s);
-  const out = { calls, pending, errors, ms: Date.now() - t0 };
+  for (const s of ["rajadas", "adn", "xp"]) {
+    if (left() >= 1_000) await step(s);
+    else {
+      skipped.push(s);
+      console.warn("[progreso] cron", s, "omitido por falta de tiempo; queda para la siguiente ejecución");
+    }
+  }
+  const out = { calls, pending, errors, skipped, ms: Date.now() - t0 };
   console.info("[progreso] cron", JSON.stringify(out));
   return Response.json(out, { status: errors.length ? 500 : 200 });
 }
