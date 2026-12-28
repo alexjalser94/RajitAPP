@@ -5,7 +5,8 @@ import { XP_FAMILIES, prestigeLabel, rankLabel, xpConcept } from "@/lib/xp";
 import { ActionForm, Avatar } from "../../ui";
 import { RankBadge } from "../rank-badge";
 import { XpBar, xpFmt, type XpProfile } from "../xp-bar";
-import { markXpSeen, saveCosmetics } from "./actions";
+import { markXpSeen } from "./actions";
+import { CosmeticsForm, type Cosmetic } from "./cosmetics-form";
 
 const PAGE = 50;
 const SCOPES = { history: "Histórica", season: "Temporada", prestige: "Prestigio" } as const;
@@ -16,7 +17,6 @@ type Entry = {
   jornada: number | null; opponent: string | null; effective_on: string | null;
 };
 type Rank = { pos: number; player_id: string; xp: number; prestige: number; level: number };
-type Cosmetic = { id: string; kind: keyof typeof KINDS; level: number; name: string; unlocked: boolean; selected: boolean };
 
 export default async function TrayectoriaPage({ searchParams }: PageProps<"/trayectoria">) {
   const sp = await searchParams;
@@ -153,18 +153,7 @@ export default async function TrayectoriaPage({ searchParams }: PageProps<"/tray
               ))}
             </ul>
             {/* La key rehace los desplegables con lo guardado: React reinicia el formulario tras la acción. */}
-            <ActionForm key={cos.filter((c) => c.selected).map((c) => c.id).join()} action={saveCosmetics} className="flex flex-col gap-2">
-              {Object.entries(KINDS).map(([k, label]) => (
-                <label key={k} className="flex flex-col gap-1 text-sm">
-                  {label}
-                  <select name={k} className="input" defaultValue={cos.find((c) => c.kind === k && c.selected)?.id ?? ""}>
-                    <option value="">Predeterminado</option>
-                    {cos.filter((c) => c.kind === k && c.unlocked).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </label>
-              ))}
-              <button className="btn-ghost">Guardar</button>
-            </ActionForm>
+            <CosmeticsForm key={cos.filter((c) => c.selected).map((c) => c.id).join()} cos={cos} kinds={KINDS} x={x} />
           </>
         )}
       </section>

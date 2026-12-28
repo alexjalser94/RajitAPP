@@ -6,7 +6,7 @@ import { lazyNotify } from "@/lib/push";
 import { MATCH_COLS, ResultChip, fmtDate, fmtTime, fmtVotingTime, pendingWork, todayMadrid, type Match } from "@/lib/matches";
 import type { MatchChallenges } from "@/lib/challenges";
 import { TEAM_STREAKS, formLevel, teamLevel, trendLabel, type PlayerForm, type TeamForm } from "@/lib/form";
-import { FormBadge } from "@/lib/form-ui";
+import { FormBadge, TeamResults } from "@/lib/form-ui";
 import { editionDate, headline, issueLabel, sectionOf, type Issue, type MyCoachQ, type MyInterview } from "@/lib/press";
 import { modalityLabel } from "@/lib/challenges";
 import { recordLabel } from "@/lib/records";
@@ -120,17 +120,13 @@ async function Principal({ supabase, playerId }: { supabase: Db; playerId: strin
         <MiForma supabase={supabase} playerId={playerId} />
       </Suspense>
       {team && team.n > 0 && (
-        <Link href="/clasificacion" className="card block" data-testid="forma-equipo">
+        <Link href="/clasificacion?t=forma#equipo" className="card block" data-testid="forma-equipo">
           <span className="flex items-center justify-between gap-3">
             <span className="min-w-0">
               <span className="block text-sm text-muted">Forma del equipo</span>
               <span className="block font-semibold">{team.form == null ? "En evaluación" : `${teamLevel(team.form)} · ${team.form}`}</span>
             </span>
-            <span className="flex gap-1 font-mono text-sm font-bold">
-              {[...team.last].reverse().map((l) => (
-                <span key={l.match_id} title={`${l.gf}-${l.ga}`} className={l.res === "V" ? "text-success" : l.res === "D" ? "text-danger" : "text-muted"}>{l.res}</span>
-              ))}
-            </span>
+            <TeamResults last={team.last} />
           </span>
           {(() => {
             const on = (Object.keys(TEAM_STREAKS) as (keyof typeof TEAM_STREAKS)[]).filter((k) => team.streaks[k].current >= 2);

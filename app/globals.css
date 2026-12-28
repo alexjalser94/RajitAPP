@@ -565,3 +565,46 @@ body {
 .xp-card[data-background="background_gold"] { background-image: linear-gradient(135deg, color-mix(in srgb, #d4a017 24%, transparent), transparent 70%); }
 .xp-card[data-background="background_exclusive"] { background-image: radial-gradient(circle at top right, color-mix(in srgb, var(--me-brand) 30%, transparent), transparent 65%); }
 @keyframes xp-frame { to { border-color: #d4a017; } }
+
+/* El Rajitas ((app)/prensa/): periódico antiguo en blanco y negro, también con tema oscuro.
+   Las variables calculadas en :root (acento, foco, fondos tintados) hay que redefinirlas aquí. */
+.rajitas {
+  color-scheme: light;
+  --me-canvas: #efe8d6;
+  --me-surface: #efe8d6;
+  --me-surface-hover: #e0d7bf;
+  --me-text: #1a1814;
+  --me-text-secondary: #38342b;
+  --me-text-muted: #4d483d;
+  --me-brand: #1a1814;
+  --me-on-brand: #efe8d6;
+  --me-border: rgb(26 24 20 / 0.45);
+  --me-border-strong: #1a1814;
+  --me-success-source: #1a1814;
+  --me-warning-source: #1a1814;
+  --me-critical-source: #5c1010;
+  --me-font-ui: Georgia, "Times New Roman", serif;
+  --me-focus: 0 0 0 2px #efe8d6, 0 0 0 4px #1a1814;
+  --accent-text: #1a1814;
+  --danger-bg: transparent;
+  --brand-tint: rgb(26 24 20 / 0.1);
+  --card-shadow: none;
+  --card-shadow-hover: none;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--me-space-4);
+  padding: var(--me-space-3);
+  background: radial-gradient(ellipse at center, #f3eddd 55%, #e6dcc2);
+  color: var(--me-text);
+  font-family: var(--me-font-ui);
+  filter: grayscale(1);
+}
+.rajitas .card { border-radius: 0; padding-inline: var(--me-space-3); }
+.rajitas a.text-accent, .rajitas a.text-muted { text-decoration: underline; }
+.rajitas-nombre { border-top: 3px double; font-size: clamp(2rem, 11vw, 4rem); line-height: 1.15; font-weight: 900; text-transform: uppercase; letter-spacing: -0.03em; }
+.rajitas-fecha { border-block: 3px double; padding-block: 4px; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; }
+.rajitas-cintillo { margin-top: 8px; background: var(--me-text); color: var(--me-canvas); font-weight: 700; text-transform: uppercase; letter-spacing: .2em; }
+.rajitas-titular { font-size: clamp(1.5rem, 8vw, 3.5rem); line-height: 1.05; font-weight: 900; text-transform: uppercase; overflow-wrap: anywhere; }
+.rajitas-vineta { margin-block: 8px; border-block: 1px solid; padding-block: 8px; font-size: 4.5rem; line-height: 1.2; }
+.rajitas-cuerpo { text-align: justify; hyphens: auto; column-gap: var(--me-space-4); column-rule: 1px solid var(--me-border); }

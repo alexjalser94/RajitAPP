@@ -28,7 +28,7 @@ export async function Coleccionistas({ supabase, season, players, urls, meId }: 
     <>
       <nav className="flex gap-2" aria-label="Periodo de coleccionistas">
         {([[false, "Histórico", ""], [true, "Esta temporada", "&o=temporada"]] as const).map(([v, label, q]) => (
-          <Link key={label} href={`/clasificacion?t=coleccion${q}`} className="chip flex-1 justify-center text-xs" aria-pressed={v === season}>{label}</Link>
+          <Link key={label} href={`/clasificacion?t=coleccion${q}`} scroll={false}className="chip flex-1 justify-center text-xs" aria-pressed={v === season}>{label}</Link>
         ))}
       </nav>
       {error ? (

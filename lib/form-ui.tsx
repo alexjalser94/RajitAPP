@@ -1,4 +1,15 @@
-import { fmtTrend, formLevel, levelTone, rustLabel, trendArrow, type PlayerForm } from "@/lib/form";
+import { fmtTrend, formLevel, levelTone, rustLabel, trendArrow, type PlayerForm, type TeamForm } from "@/lib/form";
+
+// Últimos resultados del equipo, del más antiguo al más reciente.
+export function TeamResults({ last }: { last: TeamForm["last"] }) {
+  return (
+    <span className="flex gap-1 font-mono text-sm font-bold">
+      {[...last].reverse().map((l) => (
+        <span key={l.match_id} title={`${l.gf}-${l.ga}`} className={l.res === "V" ? "text-success" : l.res === "D" ? "text-danger" : "text-muted"}>{l.res}</span>
+      ))}
+    </span>
+  );
+}
 
 // Índice + nivel + tendencia; «Sin datos» si no hay ningún partido con nota.
 // compact: sin nivel ni tendencia, para donde la pantalla ya los escribe al lado.

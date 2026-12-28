@@ -2,7 +2,7 @@ import Link from "next/link";
 import { modalityLabel } from "@/lib/challenges";
 import { recordLabel } from "@/lib/records";
 import { label as humoLabel } from "@/lib/humometro";
-import { COACH_QUESTION, NO_COMMENT, QUESTION, headline, sectionOf, type News } from "@/lib/press";
+import { COACH_QUESTION, NO_COMMENT, QUESTION, frontPage, headline, sectionOf, type News } from "@/lib/press";
 import { NewsReactions } from "./press-ui";
 
 const fmt = (d: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : "");
@@ -10,15 +10,25 @@ const fmt = (d: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateStr
 // Noticia de El Rajitas. full = con zona mixta (página de detalle).
 export function NewsCard({ n, full = false, cover = false }: { n: News; full?: boolean; cover?: boolean }) {
   const h = headline(n, modalityLabel, recordLabel, humoLabel);
+  const front = cover ? frontPage(n) : null;
   return (
     <article className="card min-w-0 break-words" data-testid="noticia">
       <p className="text-xs uppercase tracking-wide text-accent">
         {sectionOf(n)}{n.played_on ? ` · ${fmt(n.played_on)}` : ""}{n.revision > 1 ? " · Rectificada" : ""}
       </p>
-      <h2 className={`mt-1 font-serif font-extrabold ${cover ? "text-3xl" : "text-xl"}`}>
+      {front && (
+        <div className="text-center" data-portada={front.id}>
+          <p className="rajitas-cintillo">{front.kicker}</p>
+          <p className="rajitas-titular">{front.banner}</p>
+          <p className="rajitas-vineta" aria-hidden>{front.emoji}</p>
+        </div>
+      )}
+      <h2 className={`mt-1 font-serif font-extrabold ${cover ? "text-2xl" : "text-xl"}`}>
         {full ? h.title : <Link href={`/prensa/${n.id}`}>{h.title}</Link>}
       </h2>
-      {h.body.map((b, i) => <p key={i} className="text-sm">{b}</p>)}
+      <div className={`rajitas-cuerpo text-sm ${cover ? "sm:columns-2" : ""}`}>
+        {h.body.map((b, i) => <p key={i}>{b}</p>)}
+      </div>
       {n.kind === "mensual" && typeof n.params.month === "string" && (
         <Link href={`/mes/${n.params.month}`} className="mt-1 block text-sm text-muted">Ver todos los premios →</Link>
       )}

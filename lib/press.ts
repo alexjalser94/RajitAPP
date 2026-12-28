@@ -248,3 +248,26 @@ export function headline(n: News, modalityLabel: (k: string) => string = (k) => 
     body: [`${who(id)} completa una misión legendaria: +${eur(p.reward)} y ${String(p.xp ?? 0)} XP.`],
   };
 }
+
+export type FrontPage = { id: string; kicker: string; banner: string; emoji: string };
+const SECTION_EMOJI: Record<News["kind"], string> = {
+  portada: "📰", mercado: "💰", reto: "🥊", mision: "🕵️", mensual: "📅", museo: "🏛️", objetivo: "🎯", gala: "🎩",
+  contrato: "✍️", record: "📈", forma: "🌡️", humo: "💨", adn: "🧬", xp: "🎖️", trofeo: "💎", rajada: "🗣️",
+};
+/** Plantilla de portada según lo más destacado del marcador; el orden de las condiciones es la precedencia. */
+export function frontPage(n: Pick<News, "kind" | "params">): FrontPage {
+  const t = (id: string, kicker: string, banner: string, emoji: string) => ({ id, kicker, banner, emoji });
+  const { gf, ga } = n.params;
+  // Sin marcador no hay crónica que inventar: plantilla de sección.
+  if (n.kind !== "portada" || gf == null || ga == null) return t("seccion", "Última hora", sectionOf(n), SECTION_EMOJI[n.kind]);
+  const f = Number(gf), a = Number(ga), d = f - a;
+  if (d >= 4) return t("goleada-favor", "¡Extra! ¡Extra!", "¡Goleada!", "⚽");
+  if (d <= -4) return t("goleada-contra", "¡Extra! ¡Extra!", "¡Descalabro!", "🌧️");
+  if (d > 0 && a === 0) return t("porteria-cero", "¡Extra!", "¡Cerrojazo!", "🧤");
+  if (f + a >= 10) return t("festival", "¡Extra!", "¡Festival de goles!", "🎆");
+  if (d === 1) return t("minima-victoria", "Final de infarto", "¡Por la mínima!", "😅");
+  if (d === -1) return t("minima-derrota", "Crónica negra", "Por un solo gol", "💔");
+  if (d > 0) return t("victoria", "Deportes", "¡Victoria!", "🏆");
+  if (d < 0) return t("derrota", "Deportes", "Derrota", "🥀");
+  return t("empate", "Deportes", "Tablas", "🤝");
+}

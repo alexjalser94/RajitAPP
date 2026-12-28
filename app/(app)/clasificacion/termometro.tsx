@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { RANKINGS, fmtTrend, formLevel, trendArrow, type FormRank, type PlayerForm } from "@/lib/form";
-import { FormBadge } from "@/lib/form-ui";
+import { RANKINGS, TEAM_STREAKS, fmtTrend, formLevel, teamLevel, trendArrow, type FormRank, type PlayerForm, type TeamForm } from "@/lib/form";
+import { FormBadge, TeamResults } from "@/lib/form-ui";
 import { POSITIONS, normalizePositions } from "@/lib/positions";
 import { Avatar } from "../../ui";
 
 type P = { id: string; display_name: string; avatar_path: string | null; positions: string[] };
 
 // Termómetro de forma (0137): ranking por índice; inactivos (4 o más ausencias seguidas) y sin datos van aparte.
-export function Termometro({ players: all, forms, ranks, pos, solid, urls, meId }: {
-  players: P[]; forms: PlayerForm[]; ranks: FormRank[]; pos: string | null; solid: boolean; urls: Record<string, string>; meId: string;
+export function Termometro({ team, players: all, forms, ranks, pos, solid, urls, meId }: {
+  team: TeamForm | null; players: P[]; forms: PlayerForm[]; ranks: FormRank[]; pos: string | null; solid: boolean; urls: Record<string, string>; meId: string;
 }) {
   const by = new Map(forms.map((f) => [f.player_id, f]));
   const players = all.filter((p) => (!pos || normalizePositions(p.positions)[0] === pos) && (!solid || by.get(p.id)?.provisional === false));
@@ -35,14 +35,26 @@ export function Termometro({ players: all, forms, ranks, pos, solid, urls, meId 
     );
   };
   if (!all.length) return <p className="card text-sm text-muted">Aún no hay jugadores.</p>;
+  const on = team ? (Object.keys(TEAM_STREAKS) as (keyof typeof TEAM_STREAKS)[]).filter((k) => team.streaks[k].current >= 2) : [];
   return (
     <>
+      {team && (
+        <section id="equipo" className="card" data-testid="forma-equipo-detalle">
+          <h2 className="text-sm text-muted">Forma del equipo</h2>
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 font-semibold">{team.form == null ? "En evaluación" : `${teamLevel(team.form)} · ${team.form}`}</p>
+            <TeamResults last={team.last} />
+          </div>
+          {on.length > 0 && <p className="mt-1 text-xs text-muted">Rachas: {on.map((k) => `${team.streaks[k].current} ${TEAM_STREAKS[k]}`).join(" · ")}</p>}
+          {team.last.some((l) => l.incomplete) && <p className="mt-1 text-xs text-muted">Incompleta: algún partido no tiene nota colectiva y cuenta como neutral.</p>}
+        </section>
+      )}
       <p className="text-xs text-muted">Forma de los últimos 5 partidos jugados (la nota pesa 80 %, premios 15 %, chapas 5 %) menos la falta de rodaje. Con menos de 5 partidos es provisional; tras 4 partidos seguidos sin jugar, inactivo.</p>
       <nav className="flex flex-wrap gap-2" aria-label="Filtros del termómetro">
         {[null, ...POSITIONS].map((p) => (
-          <Link key={p ?? "todas"} href={href(p, solid)} className="chip min-h-11 flex-auto justify-center text-xs" aria-pressed={p === pos}>{p ?? "Todas"}</Link>
+          <Link key={p ?? "todas"} href={href(p, solid)} scroll={false}className="chip min-h-11 flex-auto justify-center text-xs" aria-pressed={p === pos}>{p ?? "Todas"}</Link>
         ))}
-        <Link href={href(pos, !solid)} className="chip min-h-11 flex-auto justify-center whitespace-nowrap text-xs" aria-pressed={solid}>Sin provisionales</Link>
+        <Link href={href(pos, !solid)} scroll={false}className="chip min-h-11 flex-auto justify-center whitespace-nowrap text-xs" aria-pressed={solid}>Sin provisionales</Link>
       </nav>
       {rank.length > 0 ? <ol className="card flex flex-col gap-1" aria-label="Termómetro de forma">{rank.map((p, i) => row(p, i))}</ol>
         : <p className="card text-sm text-muted">{pos || solid ? "Nadie en activo con estos filtros." : "Nadie tiene aún forma: hace falta un partido jugado con nota."}</p>}

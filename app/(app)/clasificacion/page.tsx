@@ -8,7 +8,7 @@ import { dataSignature } from "@/lib/live-signature";
 import { LivePoll } from "../live-poll";
 import Loading from "../loading";
 import { myOpenVotes } from "@/lib/live-votes";
-import type { FormRank, PlayerForm } from "@/lib/form";
+import type { FormRank, PlayerForm, TeamForm } from "@/lib/form";
 import { POSITIONS } from "@/lib/positions";
 import { Termometro } from "./termometro";
 import { Coleccionistas } from "./coleccionistas";
@@ -110,7 +110,7 @@ async function Rankings({ searchParams }: Pick<PageProps<"/clasificacion">, "sea
     <>
       <nav className="flex flex-wrap gap-2" aria-label="Clasificaciones">
         {(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) => (
-          <Link key={k} href={`/clasificacion?t=${k}`} className="chip flex-auto justify-center whitespace-nowrap" aria-pressed={k === tab}>
+          <Link key={k} href={`/clasificacion?t=${k}`} scroll={false}className="chip flex-auto justify-center whitespace-nowrap" aria-pressed={k === tab}>
             {TABS[k].label}
           </Link>
         ))}
@@ -118,7 +118,7 @@ async function Rankings({ searchParams }: Pick<PageProps<"/clasificacion">, "sea
       {tab === "valor" && (
         <nav className="flex flex-wrap gap-2" aria-label="Orden del valor de mercado">
           {([["valor", "Valor"], ["sube", "▲ Mayores subidas"], ["baja", "▼ Mayores bajadas"]] as const).map(([k, label]) => (
-            <Link key={k} href={`/clasificacion?t=valor${k === "valor" ? "" : `&o=${k}`}`} className="chip min-h-11 flex-1 justify-center text-xs" aria-pressed={k === order}>
+            <Link key={k} href={`/clasificacion?t=valor${k === "valor" ? "" : `&o=${k}`}`} scroll={false}className="chip min-h-11 flex-1 justify-center text-xs" aria-pressed={k === order}>
               {label}
             </Link>
           ))}
@@ -141,7 +141,7 @@ async function Ranking({ tab, order, pos, solid, season }: RankingProps) {
   // Solo Medias, MVP y ÑVP pintan datos de season_rankings_live.
   const ranked = !own && tab !== "valor";
   // Toda la temporada (0078: p_year se ignora). Incluye los partidos abiertos con >= 3 votos en los que ya voté (0069).
-  const [{ data, error }, market, { data: players, error: playersError }, live, { data: forms, error: formsError }, { data: lv, error: lvError }, { data: ranks, error: ranksError }] = await Promise.all([
+  const [{ data, error }, market, { data: players, error: playersError }, live, { data: forms, error: formsError }, { data: lv, error: lvError }, { data: ranks, error: ranksError }, { data: team, error: teamError }] = await Promise.all([
     ranked ? supabase.rpc("season_rankings_live", { p_year: year }) : Promise.resolve({ data: [], error: null }),
     own ? Promise.resolve({} as Awaited<ReturnType<typeof marketValues>>) : marketValues(supabase, tab === "valor"),
     supabase.from("players").select("id,display_name,avatar_path,positions").eq("active", true),
@@ -149,11 +149,13 @@ async function Ranking({ tab, order, pos, solid, season }: RankingProps) {
     tab === "forma" ? supabase.rpc("player_form") : Promise.resolve({ data: [], error: null }),
     own ? Promise.resolve({ data: [], error: null }) : supabase.rpc("xp_levels"),
     tab === "forma" ? supabase.rpc("form_rankings") : Promise.resolve({ data: [], error: null }),
+    tab === "forma" ? supabase.rpc("team_form") : Promise.resolve({ data: null, error: null }),
   ]);
   // Datos principales de la pestaña mostrada: mejor error.tsx que una tabla a ceros (formsError/ranksError solo existen en Forma).
   const failed = playersError ?? formsError ?? ranksError ?? error;
   if (failed) throw new Error(`clasificacion (${tab}): ${failed.message}`);
   if (lvError) console.error("xp_levels:", lvError.message);
+  if (teamError) console.error("team_form:", teamError.message);
   const levels = new Map(((lv ?? []) as Level[]).map((l) => [l.player_id, l]));
   const { value, fmt } = TABS[tab];
   const all = (players ?? []) as { id: string; display_name: string; avatar_path: string | null; positions: string[] }[];
@@ -178,7 +180,7 @@ async function Ranking({ tab, order, pos, solid, season }: RankingProps) {
   return (
     <>
       {tab === "valor" && <MarketInfo label="Valor de mercado" />}
-      {tab === "forma" && <Termometro players={all} forms={(forms ?? []) as PlayerForm[]} ranks={(ranks ?? []) as FormRank[]} pos={pos} solid={solid} urls={urls} meId={player.id} />}
+      {tab === "forma" && <Termometro team={team as TeamForm | null} players={all} forms={(forms ?? []) as PlayerForm[]} ranks={(ranks ?? []) as FormRank[]} pos={pos} solid={solid} urls={urls} meId={player.id} />}
       {tab === "coleccion" && <Coleccionistas supabase={supabase} season={season} players={all} urls={urls} meId={player.id} />}
       {ranked && live.pending.length > 0 && <p className="card text-sm text-muted">Vota para ver el ranking en directo.</p>}
       {ranked && live.voted.length > 0 && <LivePoll rpc="season_rankings_live" args={{ p_year: year }} signature={dataSignature(data)} />}
