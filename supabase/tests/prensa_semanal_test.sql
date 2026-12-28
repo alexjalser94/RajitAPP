@@ -1,9 +1,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(54);
 
 -- 0114: El Rajitas semanal. Fechas relativas al lunes actual (Europe/Madrid): W1 = L-21, W2 = L-14, W3 = L-7.
 update public.matches set published = false; -- aísla de la semilla
+update public.records_cache set j = '[]'::jsonb where id = 1;
 create temp table d as
 select l - 21 w1, l - 14 w2, l - 7 w3, l
   from (select t - (extract(isodow from t)::int - 1) l from (select (now() at time zone 'Europe/Madrid')::date t) x) y;
@@ -239,6 +240,13 @@ select is((select count(*)::int from public.press_issue_items it join public.pre
              join public.news n on n.id = it.news_id
             where i.week_start = (select w3 from d) and n.event_key = 'portada:c9614000-0000-0000-0000-000000000004'), 1,
           'incluye la portada del último partido');
+
+-- 0178: la copia de récords cita un partido borrado. No rompe la generación ni sube la línea base.
+update public.records_cache set j = '[{"key":"goles_favor","value":99,"dir":"max","times_broken":1,
+  "holders":[{"match_id":"c9614000-0000-0000-0000-0000000000ff"}]}]'::jsonb where id = 1;
+update public.press_state set record_base = '{"goles_favor":1}' where id;
+select lives_ok($$ select public.press_records_forma() $$, 'récord de un partido borrado: no falla');
+select is((select record_base->>'goles_favor' from public.press_state), '1', 'ni mueve la línea base');
 
 select * from finish();
 rollback;
