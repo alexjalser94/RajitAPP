@@ -93,8 +93,8 @@ export function ProfileForm(props: {
     let path = props.avatarPath;
     if (photo) {
       const plain = original.current ?? photo;
-      path = `${props.userId}/avatar.${plain.type === "image/webp" ? "webp" : "jpg"}`;
-      // La original se guarda siempre: permite rehacer el recorte sin volver a pedir la foto.
+      // Con recorte, la original va como original.*: nunca es la foto de perfil y solo la lee su dueño (0174).
+      path = `${props.userId}/${original.current ? "original" : "avatar"}.${plain.type === "image/webp" ? "webp" : "jpg"}`;
       let { error } = await supabase.storage.from("avatars").upload(path, plain, { upsert: true, contentType: plain.type });
       if (!error && original.current) {
         path = cutoutPath(props.userId, photo);

@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.1.7";
+export const APP_VERSION = "1.1.8";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,18 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.1.8",
+    date: "2026-12-28",
+    title: "Tu foto original, solo tuya",
+    summary: "La foto que subes con fondo ya solo la puedes ver tú.",
+    items: [
+      ...h("28 dic · Fotos", [
+        ["Los demás ven tu foto de perfil actual; la original con fondo ya no la puede abrir nadie más. Si tu foto no se ha podido recortar, se sigue viendo como hasta ahora.", m(174)],
+        ["La foto queda dentro del marco de la carta, con los bordes difuminados."],
+      ]),
+    ],
+  },
   {
     version: "1.1.7",
     date: "2026-12-28",

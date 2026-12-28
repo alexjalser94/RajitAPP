@@ -41,9 +41,9 @@ export function PlayerCardView({ name, position, card, edition, small, photo, no
       <p className="absolute left-[13%] top-[25%] text-[6cqw] font-bold">{card.gk ? "POR" : (position ?? "—")}</p>
       <img src="/rajit-logo-mono.svg" alt="" width={36} height={36} loading="lazy" decoding="async"
         className={`absolute left-[12%] top-[34%] w-[13%] max-w-[18%] ${dark ? "" : "invert"}`} />
-      <div className="absolute left-[29%] top-[8%] flex h-[49%] w-[61%] items-end justify-center">
+      <div className="absolute left-[30%] top-[9%] flex h-[49%] w-[59%] items-end justify-center">
         {photo
-          ? <img src={photo} alt="" loading="lazy" decoding="async" className="size-full object-contain object-bottom drop-shadow-[0_4px_6px_rgb(0_0_0/0.5)]" />
+          ? <img src={photo} alt="" loading="lazy" decoding="async" className="aspect-square w-full object-contain [mask-image:radial-gradient(ellipse_54%_74%_at_50%_40%,#000_72%,transparent_100%)]" />
           : <svg viewBox="0 0 100 100" className="h-4/5 opacity-40" aria-hidden fill="currentColor"><circle cx="50" cy="32" r="20" /><path d="M10 100c0-26 18-42 40-42s40 16 40 42z" /></svg>}
       </div>
       <p className="absolute left-[9%] top-[59.5%] w-[82%] truncate text-center text-[7.8cqw] font-extrabold uppercase tracking-tight [font-stretch:condensed]">{name}</p>

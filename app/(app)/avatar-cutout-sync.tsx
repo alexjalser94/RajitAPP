@@ -32,7 +32,7 @@ export function AvatarCutoutSync({ uid, path }: { uid: string; path: string | nu
         if (v1) {
           const list = await supabase.storage.from("avatars").list(uid, { sortBy: { column: "updated_at", order: "desc" } });
           if (list.error) throw list.error;
-          const original = list.data.find((f) => f.name.startsWith("avatar."));
+          const original = list.data.find((f) => /^(original|avatar)\./.test(f.name));
           if (!original) return;
           source = `${uid}/${original.name}`;
         }
