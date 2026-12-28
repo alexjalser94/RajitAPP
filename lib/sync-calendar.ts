@@ -1,7 +1,7 @@
 // Sincroniza public.matches con la web de la liga. Solo servidor (usa la service role key).
 import { createClient } from "@supabase/supabase-js";
 import { dispatchNotifications } from "@/lib/push";
-import { fetchCompetitionHtml, parseCompetitionCalendar, parseStandings, votingCloses, type WebMatch } from "@/lib/league";
+import { fetchCompetitionHtml, parseCompetitionCalendar, parseStandings, votingCloses, votingClosePatch, type WebMatch } from "@/lib/league";
 import { seasonAt, type SeasonWindow } from "@/lib/seasons";
 
 const FIELDS = ["played_on", "kickoff", "is_home", "opponent", "goals_for", "goals_against", "finished", "venue"] as const;
@@ -59,13 +59,13 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
       const row = rows.get(slot(m.played_on, m.jornada));
       if (today && !((m.played_on === todayMad || m.played_on === yesterdayMad) && m.finished && row && !row.finished)) continue;
       if (!row) {
-        adminId ??= (await sb.from("players").select("id").eq("is_admin", true).limit(1)).data?.[0]?.id;
-        if (!adminId) return fail(500, "no hay ningun player con is_admin=true para created_by");
-        changes.push(`INSERT ${fmt(m)}`);
         if (!dry) {
+          adminId ??= (await sb.from("players").select("id").eq("is_admin", true).limit(1)).data?.[0]?.id;
+          if (!adminId) return fail(500, "no hay ningun player con is_admin=true para created_by");
           const { error } = await sb.from("matches").insert({ ...m, venue: m.venue ?? null, published: false, voting_closes_at: votingCloses(m.played_on), created_by: adminId });
           if (error) return { ...fail(500, `INSERT J${m.jornada}: ${error.message}`), changes };
         }
+        changes.push(`INSERT ${fmt(m)}`);
         continue;
       }
       // La web ya trae la temporada siguiente y el admin no la ha creado: no se pisa el partido ya jugado.
@@ -82,12 +82,16 @@ export async function syncCalendar({ today = false, dry = false } = {}): Promise
         const same = k === "opponent" ? String(m[k]).toLowerCase() === String(dbv).toLowerCase() : m[k] === dbv;
         if (m[k] !== undefined && !same) patch[k] = m[k];
       }
+      if (patch.played_on !== undefined) {
+        const close = votingClosePatch(row.played_on, row.voting_closes_at as string | null | undefined, m.played_on, row.finished, row.cancelled, !!row.published);
+        if (close) patch.voting_closes_at = close;
+      }
       if (!Object.keys(patch).length) continue;
-      changes.push(`UPDATE ${fmt(m)} [${Object.keys(patch).join(",")}]`);
       if (!dry) {
         const { error } = await sb.from("matches").update(patch).eq("id", row.id);
         if (error) return { ...fail(500, `UPDATE J${m.jornada}: ${error.message}`), changes };
       }
+      changes.push(`UPDATE ${fmt(m)} [${Object.keys(patch).join(",")}]`);
     }
     if (changes.length && !dry) console.log(`[sync-calendario] ${changes.length} cambios: ${changes.join(" | ")}`);
     return { ok: true, status: 200, dry, changes };

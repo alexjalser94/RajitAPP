@@ -66,26 +66,26 @@ export function votingMessage(m: Match, status: ReturnType<typeof votingStatus>)
 export const SIGNUP_ROLES = { player: "Jugador", coach: "DT", spectator: "Espectador" } as const;
 export type SignupRole = keyof typeof SIGNUP_ROLES;
 
-// Partidos publicados y abiertos en los que estoy convocado y aún no he votado.
-export async function pendingVotes(supabase: Db, me: string): Promise<Match[]> {
-  const [{ data: att }, { data: ballots }] = await Promise.all([
+// Lo que me falta en los partidos en los que estoy convocado (de `matches`, que ya trae la página):
+// votes = votación abierta sin mi voto; reports = votación abierta (o terminado) sin mi informe.
+export async function pendingWork(supabase: Db, me: string, matches: PromiseLike<Match[]>): Promise<{ votes: Match[]; reports: Match[] }> {
+  const [{ data: att }, { data: ballots }, { data: reps }, all] = await Promise.all([
     supabase.from("attendance").select("match_id").eq("player_id", me),
     supabase.from("ballots").select("match_id").eq("voter_id", me),
+    supabase.from("match_reports").select("match_id").eq("player_id", me),
+    matches,
   ]);
+  const listed = new Set((att ?? []).map((a) => a.match_id));
   const voted = new Set((ballots ?? []).map((b) => b.match_id));
-  const ids = (att ?? []).map((a) => a.match_id).filter((id) => !voted.has(id));
-  if (!ids.length) return [];
-  const now = new Date().toISOString();
-  const { data } = await supabase
-    .from("matches")
-    .select(MATCH_COLS)
-    .in("id", ids)
-    .eq("published", true)
-    .eq("cancelled", false)
-    .lte("voting_opens_at", now)
-    .gt("voting_closes_at", now)
-    .order("played_on");
-  return (data ?? []) as Match[];
+  const done = new Set((reps ?? []).map((r) => r.match_id));
+  const mine = all.filter((m) => listed.has(m.id) && !m.cancelled);
+  const candidates = mine.filter((m) => !done.has(m.id) && reportOpen(m));
+  // Fuera los que ya no admiten mi informe (temporada cerrada o plazo de un reto vencido).
+  const open = await Promise.all(candidates.map((m) => supabase.rpc("report_edit_open", { p_match: m.id })));
+  return {
+    votes: mine.filter((m) => !voted.has(m.id) && votingStatus(m) === "open"),
+    reports: candidates.filter((_, i) => open[i].data !== false),
+  };
 }
 
 export type MatchReport = {
@@ -165,28 +165,6 @@ export function GoalsBalance({ reports, goalsFor }: { reports: MatchReport[]; go
   if (sum === goalsFor) return <p className="mt-2 text-xs text-success">Los goles cuadran con el marcador ✓</p>;
   if (sum > goalsFor) return null;
   return <p className="mt-2 text-xs text-muted">Faltan {goalsFor - sum} goles por asignar al marcador ({sum} de {goalsFor})</p>;
-}
-
-// Partidos con la votación abierta (o terminados) en los que estoy en la alineación y aún no he dado mi informe.
-export async function pendingReports(supabase: Db, me: string): Promise<Match[]> {
-  const [{ data: att }, { data: reps }] = await Promise.all([
-    supabase.from("attendance").select("match_id").eq("player_id", me),
-    supabase.from("match_reports").select("match_id").eq("player_id", me),
-  ]);
-  const done = new Set((reps ?? []).map((r) => r.match_id));
-  const ids = (att ?? []).map((a) => a.match_id).filter((id) => !done.has(id));
-  if (!ids.length) return [];
-  const { data } = await supabase
-    .from("matches")
-    .select(MATCH_COLS)
-    .in("id", ids)
-    .eq("published", true)
-    .eq("cancelled", false)
-    .or(`finished.eq.true,voting_opens_at.lte.${new Date().toISOString()}`)
-    .order("played_on");
-  // Fuera los que ya no admiten mi informe (temporada cerrada o plazo de un reto vencido).
-  const open = await Promise.all((data ?? []).map((m) => supabase.rpc("report_edit_open", { p_match: m.id })));
-  return ((data ?? []) as Match[]).filter((_, i) => open[i].data !== false);
 }
 
 export function Score({ m }: { m: Pick<Match, "goals_for" | "goals_against"> }) {

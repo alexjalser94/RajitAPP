@@ -10,7 +10,8 @@ import { saveSeason } from "../actions";
 export default async function TemporadasPage() {
   const { supabase, player } = await requireMember();
   if (!player.is_admin) notFound();
-  const { data } = await supabase.rpc("season_list");
+  const { data, error } = await supabase.rpc("season_list");
+  if (error) throw new Error(`season_list: ${error.message}`);
   const seasons = (data ?? []) as Season[];
 
   return (

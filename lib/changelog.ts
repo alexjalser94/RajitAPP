@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.1.0";
+export const APP_VERSION = "1.1.1";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,26 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.1.1",
+    date: "2026-12-27",
+    title: "La app va más rápida",
+    summary: "Cambiar de menú responde al momento y las pantallas se van rellenando sin esperar a lo más lento.",
+    items: [
+      ...h("27 dic · Velocidad", [
+        ["Al tocar un menú o un partido, la pantalla cambia al instante y los datos van apareciendo."],
+        ["Inicio enseña primero lo que tienes pendiente y el próximo partido; la forma y El Rajitas llegan después."],
+        ["Si vuelves a una pantalla que acabas de ver, aparece sin volver a cargar."],
+        ["Si la web de la liga va lenta o se cae, ves la última clasificación guardada."],
+        ["En la clasificación, cambiar de pestaña ya no recarga toda la pantalla."],
+      ]),
+      ...h("27 dic · Arreglos", [
+        ["Si un partido se aplaza, el cierre de su votación se recalcula con la fecha nueva."],
+        ["Las estadísticas de la ficha del jugador cuentan solo la temporada actual."],
+        ["Si una pantalla no se puede cargar, lo dice y te deja reintentar."],
+      ]),
+    ],
+  },
   {
     version: "1.1.0",
     date: "2026-12-27",

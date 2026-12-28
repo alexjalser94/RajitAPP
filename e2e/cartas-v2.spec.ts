@@ -93,7 +93,8 @@ test("c) otra cuenta no ve el borrador ajeno y al salir se borran", async ({ pag
   // Se reinyecta el borrador de v2 como si no se hubiera limpiado: otra cuenta en el mismo navegador no lo ve.
   await page.evaluate(([k]) => localStorage.setItem(k, '{"RIT":50}'), v2Keys);
   await login(page, V3);
-  await page.goto("/cartas/valorar");
+  const res = await page.goto("/cartas/valorar");
+  expect(res?.headers()["cache-control"]).toContain("no-store"); // la caché de imágenes de /cartas/* no puede alcanzar a la página
   await expect(page.getByRole("button", { name: "Puntuar", exact: true }).first()).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("valorar-jugador")).not.toContainText("50");
   await page.goto("/perfil");

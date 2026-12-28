@@ -103,6 +103,8 @@ const scenarios = {
   },
 };
 
+// Se lee antes de tocar nada: si falla, el script aborta sin modificar since.
+const since = await q('select since from private.mission_seed');
 try {
   await seed();
   for (const [name, fn] of Object.entries(scenarios)) {
@@ -112,7 +114,11 @@ try {
       + ` violaciones ${stats.violations - before.violations}, inesperados ${stats.unexpected - before.unexpected}`);
   }
 } finally {
-  await cleanup();
+  try {
+    await cleanup();
+  } finally {
+    if (since) await q(`update private.mission_seed set since = '${since}'`); // después de cleanup, que lo pone a -infinity
+  }
 }
 console.log('TOTAL', JSON.stringify(stats));
 if (stats.deadlocks || stats.violations || stats.unexpected || stats.unsynced > stats.synced / 10) process.exit(1);

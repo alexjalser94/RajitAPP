@@ -33,6 +33,8 @@ function cleanup() {
         delete from auth.users where email like 'e2e\\_m%@rajitapp.vercel.app';`);
 }
 
+let since = ""; // valor previo de mission_seed.since; vacío = no se leyó, no se restaura
+
 test.beforeAll(async () => {
   expect(URL, "solo stack local").toMatch(/^http:\/\/(127\.0\.0\.1|localhost):54321/);
   cleanup();
@@ -44,6 +46,7 @@ test.beforeAll(async () => {
           values ('${data.user.id}', '${u}', '@${u}', '{MC}', 'x/a.png', true, now() - interval '400 days')`);
   }
   // Stack local: partidos de prueba anteriores al corte de misiones (0095) y TTL de prensa (0096) a cero.
+  since = psql("select since from private.mission_seed").trim();
   psql(`update private.mission_seed set since = '-infinity'; update public.press_state set last_run = '-infinity';`);
   psql(`insert into public.matches (id, played_on, kickoff, opponent, published, finished, voting_closes_at) values
           ('${M1}', (now() at time zone 'Europe/Madrid' + interval '12 hours')::date,
@@ -60,7 +63,10 @@ test.beforeAll(async () => {
           ('${M2}', ${pid("b")}, 'player', 'no_estorbes', 'facil', 1, 10);`);
 });
 
-test.afterAll(cleanup);
+test.afterAll(() => {
+  if (since) psql(`update private.mission_seed set since = '${since}'`);
+  cleanup();
+});
 test.describe.configure({ mode: "serial" });
 
 test("a) sobre de la misión: solo la propia y solo si me corresponde", async ({ page }) => {

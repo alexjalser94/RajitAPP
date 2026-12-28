@@ -22,7 +22,7 @@ function describe(code: number): [string, string] {
 }
 
 async function forecast(): Promise<Record<string, Weather>> {
-  "use cache";
+  "use cache: remote"; // compartida entre instancias; con la API caída se sirve la última previsión hasta 1 día
   cacheLife("hours");
   const r = await fetch(URL, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`open-meteo ${r.status}`);

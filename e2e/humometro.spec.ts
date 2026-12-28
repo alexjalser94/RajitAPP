@@ -60,6 +60,7 @@ test("a) pronóstico antiguo abierto: aviso, pasar a las reglas nuevas y editarl
   await page.goto(`/partidos/${FUT}`);
   const h = page.getByTestId("humometro");
   await expect(h).toContainText("sigue las reglas antiguas");
+  await page.waitForLoadState("networkidle"); // rellenar antes de que React hidrate pierde la nota
   const btn = h.getByRole("button", { name: "Actualizar pronóstico" });
   await expect(btn).toBeDisabled(); // faltan las dos categorías
   await h.getByLabel(/Nota esperada/).fill("7.5");

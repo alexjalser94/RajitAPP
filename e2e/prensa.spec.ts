@@ -37,6 +37,8 @@ function cleanup() {
         delete from auth.users where email like 'e2e\\_p%@rajitapp.vercel.app';`);
 }
 
+let since = ""; // valor previo de mission_seed.since; vacío = no se leyó, no se restaura
+
 test.beforeAll(async () => {
   expect(URL, "solo stack local").toMatch(/^http:\/\/(127\.0\.0\.1|localhost):54321/);
   cleanup();
@@ -48,10 +50,12 @@ test.beforeAll(async () => {
           values ('${data.user.id}', '${u}', '@${u}', '{MC}', 'x/a.png', true, now() - interval '400 days')`);
   }
   // Partido cerrado con 4 recibos: cada uno valora a los otros dos; a es MVP por los votos de b y c.
-  // Dos semanas atrás: el seed local tiene un partido sin cerrar la semana pasada y bloquearía el número. Stack local: partidos de prueba anteriores al corte de misiones (0095) y TTL de prensa (0096) a cero.
+  // Semana anterior a la del primer partido sin cerrar (el seed local tiene uno, fechado según el día y la hora del reset): en la misma semana bloquearía el número. Stack local: partidos de prueba anteriores al corte de misiones (0095) y TTL de prensa (0096) a cero.
+  since = psql("select since from private.mission_seed").trim();
   psql(`update private.mission_seed set since = '-infinity'; update public.press_state set last_run = '-infinity', weekly_run = '-infinity', complete_run = '-infinity';`);
   psql(`insert into public.matches (id, played_on, kickoff, opponent, published, finished, goals_for, goals_against, voting_closes_at)
-        values ('${MID}', (date_trunc('week', now() at time zone 'Europe/Madrid'))::date - 12, '20:00', 'e2e_Prensa', true, true, 1, 9, now() - interval '1 minute');
+        values ('${MID}', date_trunc('week', least((now() at time zone 'Europe/Madrid')::date,
+                  (select min(played_on) from public.matches where published and not cancelled and (not finished or now() < voting_closes_at))))::date - 5, '20:00', 'e2e_Prensa', true, true, 1, 9, now() - interval '1 minute');
         insert into public.attendance (match_id, player_id, role) select '${MID}', id, 'played' from public.players where username like 'e2e\\_p%';
         insert into public.ballots (match_id, voter_id) select '${MID}', id from public.players where username like 'e2e\\_p%';
         insert into public.ratings (match_id, target_id, kind, score)
@@ -62,7 +66,10 @@ test.beforeAll(async () => {
           ('${MID}', 'mvp', ${pid("a")}), ('${MID}', 'mvp', ${pid("a")}), ('${MID}', 'mvp', ${pid("b")});`);
 });
 
-test.afterAll(cleanup);
+test.afterAll(() => {
+  if (since) psql(`update private.mission_seed set since = '${since}'`);
+  cleanup();
+});
 test.describe.configure({ mode: "serial" });
 
 test("portada, reacción y entrevista del MVP", async ({ page }) => {

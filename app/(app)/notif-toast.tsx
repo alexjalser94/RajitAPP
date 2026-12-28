@@ -25,10 +25,11 @@ function text(n: Notif): [string, string] {
 }
 
 // Avisos breves de retos y misiones (my_notifications_v2). Mismo ciclo que RajadaAlert: consulta al montar,
-// al cambiar de ruta y al volver a la pestaña; cada aviso se marca leído al cerrarlo o abrir su enlace.
+// al cambiar de ruta (máx. 1/min) y al volver a la pestaña; cada aviso se marca leído al cerrarlo o abrir su enlace.
 export function NotifToast() {
   const [queue, setQueue] = useState<Notif[]>([]);
   const pathname = usePathname();
+  const last = useRef(0); // última consulta: al cambiar de ruta se repite como mucho una vez por minuto
   const open = useRef(false);
   const marking = useRef(false);
   useEffect(() => {
@@ -39,6 +40,7 @@ export function NotifToast() {
     let alive = true;
     function check() {
       if (open.current || marking.current || document.visibilityState !== "visible") return;
+      last.current = Date.now();
       createClient()
         .rpc("my_notifications_v2")
         .then(({ data, error }) => {
@@ -49,7 +51,7 @@ export function NotifToast() {
           }
         });
     }
-    check();
+    if (Date.now() - last.current > 60_000) check();
     document.addEventListener("visibilitychange", check);
     return () => {
       alive = false;

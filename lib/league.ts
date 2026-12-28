@@ -1,4 +1,4 @@
-import { cacheLife } from "next/cache";
+import { cacheLife } from "next/cache.js";
 
 // Calendario y clasificacion de FF Videosistemas (juegosmunicipales.lasrozas.es). Solo servidor.
 export const COMPETITION_URL = "https://juegosmunicipales.lasrozas.es/es/competition/view/129540-futbol-7-senior-primera-division-2627/results";
@@ -120,8 +120,10 @@ export async function fetchCompetitionHtml(attempts = 3, timeoutMs = 20000): Pro
 }
 
 async function fetchCompleteStandings(): Promise<StandingRow[]> {
-  "use cache";
-  cacheLife("minutes");
+  // Compartida entre instancias (la memoria de cada una se pierde al arrancar en frío). Pasados 15 min se sirve el último
+  // dato bueno y se refresca en segundo plano; si la web falla, ese dato sigue sirviéndose hasta 7 días.
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 900, expire: 604_800 });
   // La página del equipo limita la tabla a tres puestos. La competición carga la clasificación completa
   // bajo demanda mediante este POST público, usando el CSRF y la cookie efímeros de su propia página.
   const first = await fetchRetry(COMPETITION_URL, { cache: "no-store" }, 1, 8000);
@@ -169,4 +171,14 @@ export function votingCloses(playedOn: string): string {
     if (t.toLocaleString("sv-SE", { timeZone: "Europe/Madrid" }) === `${day} 00:00:00`) return t.toISOString();
   }
   throw new Error(`no se pudo calcular voting_closes_at para ${playedOn}`);
+}
+
+// Recalcula solo cierres que coinciden con el automático de la fecha anterior.
+export function votingClosePatch(oldPlayedOn: string, storedClose: string | null | undefined, newPlayedOn: string, finished: boolean, cancelled: boolean, published: boolean): string | undefined {
+  if (finished || cancelled || oldPlayedOn === newPlayedOn || !storedClose) return undefined;
+  const storedTime = Date.parse(storedClose);
+  // Publicado y con el plazo vencido: moverlo reabriría una votación con resultados ya visibles; lo decide el admin.
+  if (published && storedTime <= Date.now()) return undefined;
+  const automaticTime = Date.parse(votingCloses(oldPlayedOn));
+  return Number.isFinite(storedTime) && storedTime === automaticTime ? votingCloses(newPlayedOn) : undefined;
 }

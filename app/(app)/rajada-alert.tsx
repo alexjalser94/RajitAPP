@@ -11,18 +11,20 @@ export function RajadaAlert() {
   const [queue, setQueue] = useState<Notif[]>([]);
 
   const pathname = usePathname();
+  const last = useRef(0); // última consulta: al cambiar de ruta se repite como mucho una vez por minuto
   const open = useRef(false);
   const marking = useRef(false); // marcando como leida: no consultar (devolveria la misma)
   useEffect(() => {
     open.current = queue.length > 0;
   }, [queue]);
 
-  // Consulta al montar, al cambiar de ruta y al recuperar visibilidad (sin polling).
+  // Consulta al montar, al cambiar de ruta (máx. 1/min) y al recuperar visibilidad (sin polling).
   // Con el modal abierto no se vuelve a consultar: evita duplicados.
   useEffect(() => {
     let alive = true;
     function check() {
       if (open.current || marking.current || document.visibilityState !== "visible") return;
+      last.current = Date.now();
       createClient()
         .rpc("my_notifications")
         .then(({ data, error }) => {
@@ -30,7 +32,7 @@ export function RajadaAlert() {
           else if (alive && !open.current && !marking.current) setQueue(((data ?? []) as Notif[]).filter((n) => n.kind === "rajada"));
         });
     }
-    check();
+    if (Date.now() - last.current > 60_000) check();
     document.addEventListener("visibilitychange", check);
     return () => {
       alive = false;

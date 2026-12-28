@@ -29,6 +29,7 @@ import { RECORDS, recordDef, type PersonalRecord } from "@/lib/records";
 import { fmtValue } from "../../records/format";
 import Link from "next/link";
 import type { FormPoint, PlayerForm } from "@/lib/form";
+import type { Season } from "@/lib/seasons";
 import type { PlayerChallenges } from "@/lib/challenges";
 import { StatsCard, type StatsActions, type StatsWrapped as Wrapped } from "./stats-card";
 
@@ -41,14 +42,30 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase, player: me } = await requireMember();
   const year = new Date().getFullYear();
-  // Informe público del partido (match_reports: sin autor de voto), solo partidos publicados y terminados de la temporada (0078).
-  const { data: ms } = await supabase.from("matches").select("id").eq("published", true).eq("finished", true);
+  const seasonsReq = supabase.rpc("season_list").then((r) => r);
+  // Informe público del partido (match_reports: sin autor de voto), solo partidos publicados y terminados de la temporada actual (0098).
+  const reportsReq = seasonsReq.then(async ({ data, error }) => {
+    if (error) console.error("season_list", error.message);
+    // season_list viene de más reciente a más antigua: la primera temporada se extiende hacia atrás y la última hacia delante.
+    const list = (data ?? []) as Season[];
+    const i = list.findIndex((s) => s.is_current);
+    if (i < 0) return { data: [] };
+    let q = supabase.from("matches").select("id").eq("published", true).eq("finished", true);
+    if (i < list.length - 1) q = q.gte("played_on", list[i].starts_on);
+    if (i > 0) q = q.lt("played_on", list[i - 1].starts_on);
+    const { data: ms, error: msErr } = await q;
+    if (msErr) console.error("matches", msErr.message);
+    if (!ms?.length) return { data: [] };
+    const res = await supabase.from("match_reports").select(REPORT_COLS).eq("player_id", id).in("match_id", ms.map((m) => m.id));
+    if (res.error) console.error("match_reports", res.error.message);
+    return res;
+  });
   const [{ data: p }, { data: fb }, market, wrRes,{ data: reps }, live, { data: retos }, { data: pf }, { data: fh }, { data: rb }, { data: pc }, { data: ct }, { data: hm }, { data: of }, { data: vi, error: viErr }, { data: tr, error: trErr }, { data: seasons }] = await Promise.all([
     supabase.from("players").select("id,display_name,positions,avatar_path,pending").eq("id", id).maybeSingle<Pick<Player, "id" | "display_name" | "positions" | "avatar_path" | "pending">>(),
     supabase.rpc("player_feedback", { p_player: id }),
     marketValues(supabase).catch(() => ({} as Awaited<ReturnType<typeof marketValues>>)),
     supabase.rpc("season_wrapped", { p_year: year, p_player: id }).then((r) => r, () => ({ data: null, error: true as unknown as null })),
-    ms?.length ? supabase.from("match_reports").select(REPORT_COLS).eq("player_id", id).in("match_id", ms.map((m) => m.id)) : { data: [] },
+    reportsReq,
     myOpenVotes(supabase, me.id),
     supabase.rpc("player_challenges", { p_player: id }),
     supabase.rpc("player_form", { p_player: id }),
@@ -60,14 +77,14 @@ export default async function JugadorPage({ params }: PageProps<"/jugadores/[id]
     supabase.rpc("player_contract_offer", { p_player: id }),
     supabase.rpc("player_showcase", { p_player: id }),
     supabase.rpc("trophy_showcase", { p_player: id }),
-    supabase.rpc("season_list"),
+    seasonsReq,
   ]);
   if (!p) notFound();
   if (viErr) console.error("player_showcase", viErr.message);
   if (trErr) console.error("trophy_showcase", trErr.message);
   const hum = hm as PlayerHumometer | null;
   // La etiqueta del Wrapped son años naturales ("2026"); el resto de la app usa la de la temporada ("2026/27").
-  const season = ((seasons ?? []) as { label: string; is_current: boolean }[]).find((s) => s.is_current)?.label;
+  const season = ((seasons ?? []) as Season[]).find((s) => s.is_current)?.label;
   const w = wrRes.error || !wrRes.data ? null : { ...(wrRes.data as Wrapped), ...(season && { season }) };
   const rs = (reps ?? []) as unknown as MatchReport[];
   const sum = (k: keyof MatchReport) => rs.reduce((a, x) => a + (Number(x[k]) || 0), 0);

@@ -39,7 +39,7 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   // La RLS deja ver borradores solo si son próximos (para apuntarse) o al admin.
   if (!m) notFound();
 
-  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }, { data: rivalRows }, { data: posRows }, { data: teamRows }, { data: voteRows }, { data: allScores }] = await Promise.all([
+  const [{ data: att }, { data: ballot }, { data: results }, { data: comments }, { data: badges }, { data: signup }, { data: roster, error: rosterError }, { data: reps }, { data: asts }, { data: live }, { data: editOpen }, { data: rivalRows }, { data: posRows }, { data: teamRows }, { data: voteRows }, { data: allScores }, { data: missionData }, { data: summaryIds }, { data: adminPlayers }, { data: aliases }, { data: adminSignups }] = await Promise.all([
     supabase.from("attendance").select("player_id,role,starter,goalkeeper,players(display_name,avatar_path,positions)").eq("match_id", id),
     supabase.from("ballots").select("match_id").eq("match_id", id).eq("voter_id", player.id).maybeSingle(),
     supabase.rpc("match_results", { p_match: id }),
@@ -58,34 +58,30 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
     player.is_admin && m.published ? supabase.rpc("match_vote_status", { p_match: id }) : Promise.resolve({ data: null }),
     // Notas de cada objetivo (0085: solo final, k >= 3, sin autor ni orden de llegada).
     supabase.rpc("match_all_ratings", { p_match: id }),
+    // Misión secreta (0095): solo la propia; la RPC la asigna dentro de la ventana previa y nunca devuelve la de otro.
+    m.published && !m.cancelled ? supabase.rpc("my_mission", { p_match: id }) : { data: null },
+    supabase.rpc("matches_with_summary"),
+    // Solo admin: datos del importador de WhatsApp y ausentes confirmados ("No juegan", sin motivo).
+    ...(player.is_admin
+      ? [
+          supabase.from("players").select(PLAYER_COLS).eq("active", true).order("display_name"),
+          supabase.from("player_aliases").select("alias,player_id"),
+          supabase.from("match_signups").select("player_id,status").eq("match_id", id),
+        ] as const
+      : [{ data: null }, { data: null }, { data: null }] as const),
   ]);
   // Posiciones guardadas en el campo (0059). Si la tabla aún no existe, error → sin posiciones (1-2-3-1 por defecto).
   const saved = Object.fromEntries(((posRows ?? []) as { player_id: string; x: number; y: number }[]).map((p) => [p.player_id, { x: p.x, y: p.y }]));
-  // Solo admin: datos del importador de WhatsApp y ausentes confirmados ("No juegan", sin motivo).
-  const [{ data: adminPlayers }, { data: aliases }, { data: adminSignups }] = player.is_admin
-    ? await Promise.all([
-        supabase.from("players").select(PLAYER_COLS).eq("active", true).order("display_name"),
-        supabase.from("player_aliases").select("alias,player_id"),
-        supabase.from("match_signups").select("player_id,status").eq("match_id", id),
-      ])
-    : [{ data: null }, { data: null }, { data: null }];
   const rival = ((rivalRows ?? []) as { avg_score: number; tier: string }[])[0];
   const team = ((teamRows ?? []) as { avg_score: number | null; comments: string[] | null }[])[0];
   const votes = ((voteRows ?? []) as { voted: number; total: number; reports_missing?: number }[])[0];
   type Att = { player_id: string; role: string; starter: boolean; goalkeeper: boolean; players: { display_name: string; avatar_path: string | null; positions: string[] } | null };
   const attendance = (att ?? []) as unknown as Att[];
-  const urls = await signAvatars(supabase, attendance.map((a) => a.players?.avatar_path));
   const mine = attendance.some((a) => a.player_id === player.id);
-  // Informe cerrado con partidos aún por terminar: lo cierra el plazo de un reto, no la temporada.
-  const seasonLeft = editOpen === false && !!(await supabase.from("matches").select("id", { count: "exact", head: true })
-    .eq("finished", false).eq("cancelled", false)).count;
   const status = votingStatus(m);
-  // Misión secreta (0095): solo la propia; la RPC la asigna dentro de la ventana previa y nunca devuelve la de otro.
-  const { data: missionData } = m.published && !m.cancelled ? await supabase.rpc("my_mission", { p_match: id }) : { data: null };
   const mission = missionData as Mission | null;
   const res = (results ?? []) as Result[];
   // Resumen en directo (0069): con >= 3 votos y habiendo votado, aunque la votación siga abierta.
-  const { data: summaryIds } = await supabase.rpc("matches_with_summary");
   const liveSummary = ((summaryIds ?? []) as string[]).includes(id);
   const listed = new Set(attendance.map((a) => a.player_id));
   const reports = Object.fromEntries(((reps ?? []) as MatchReport[]).map((r) => [r.player_id, r]));
@@ -107,21 +103,31 @@ export default async function PartidoPage({ params }: PageProps<"/partidos/[id]"
   const applicants = ((roster ?? []) as SignupEntry[]).filter((entry) => !listed.has(entry.player_id));
 
   // Fotos de los inscritos sin alineación: el RPC solo devuelve id y nombre; el avatar sale de players.
-  const { data: appPlayers } = applicants.length
-    ? await supabase.from("players").select("id,avatar_path,positions").in("id", applicants.map((e) => e.player_id))
-    : { data: [] as { id: string; avatar_path: string | null; positions: string[] | null }[] };
+  const [{ data: appPlayers }, urls, left] = await Promise.all([
+    applicants.length
+      ? supabase.from("players").select("id,avatar_path,positions").in("id", applicants.map((e) => e.player_id))
+      : { data: [] as { id: string; avatar_path: string | null; positions: string[] | null }[] },
+    signAvatars(supabase, attendance.map((a) => a.players?.avatar_path)),
+    editOpen === false
+      ? supabase.from("matches").select("id", { count: "exact", head: true }).eq("finished", false).eq("cancelled", false)
+      : null,
+  ]);
+  // Informe cerrado con partidos aún por terminar: lo cierra el plazo de un reto, no la temporada.
+  const seasonLeft = !!left?.count;
   const appPaths = Object.fromEntries((appPlayers ?? []).map((p) => [p.id, p.avatar_path]));
   const appPos = Object.fromEntries((appPlayers ?? []).map((p) => [p.id, (p.positions ?? []) as string[]]));
   const going = signup && ["approved", "attended"].includes(signup.status);
   const notGoing = signup && ["absent", "rejected"].includes(signup.status);
-  const appUrls = await signAvatars(supabase, Object.values(appPaths));
 
   const ps = (adminPlayers ?? []) as Player[];
   const signups = (adminSignups ?? []) as { player_id: string; status: string }[];
   const locked = [...new Set([...listed, ...signups.filter((s) => s.status === "attended").map((s) => s.player_id), ...(m.coach_player_id ? [m.coach_player_id] : [])])];
   const absentIds = new Set(signups.filter((s) => s.status === "absent" && !listed.has(s.player_id)).map((s) => s.player_id));
   const absent = ps.filter((p) => absentIds.has(p.id));
-  const absUrls = await signAvatars(supabase, absent.map((p) => p.avatar_path));
+  const [appUrls, absUrls] = await Promise.all([
+    signAvatars(supabase, Object.values(appPaths)),
+    signAvatars(supabase, absent.map((p) => p.avatar_path)),
+  ]);
 
   return (
     <>

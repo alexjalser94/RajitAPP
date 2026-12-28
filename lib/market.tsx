@@ -146,8 +146,13 @@ export function FormArrow({ avg }: { avg: number | null | undefined }) {
 }
 
 // Formas de todos los jugadores (un solo RPC, sin N+1).
-export async function marketValues(supabase: Db) {
-  const { data } = await supabase.rpc("market_values", { p_year: null });
+// strict: la pantalla depende de estos datos y un fallo debe llegar a error.tsx.
+export async function marketValues(supabase: Db, strict = false) {
+  const { data, error } = await supabase.rpc("market_values", { p_year: null });
+  if (error) {
+    if (strict) throw new Error(`market_values: ${error.message}`);
+    console.error("market_values", error.message);
+  }
   return Object.fromEntries(((data ?? []) as MarketValue[]).map((m) => [m.player_id, m]));
 }
 

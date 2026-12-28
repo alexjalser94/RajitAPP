@@ -13,7 +13,8 @@ export default async function HemerotecaPage({ searchParams }: { searchParams: P
   const page = Math.max(0, Number(sp.p ?? 0) || 0);
   const type = sp.t === "extra" || sp.t === "ordinaria" ? sp.t : null;
   const { supabase } = await requireMember();
-  const { data } = await supabase.rpc("press_issues", { p_type: type, p_limit: PAGE, p_offset: page * PAGE });
+  const { data, error } = await supabase.rpc("press_issues", { p_type: type, p_limit: PAGE, p_offset: page * PAGE });
+  if (error) throw new Error(`press_issues: ${error.message}`);
   const rows = (data ?? []) as IssueRow[];
   const q = (p: number) => `/prensa/hemeroteca?p=${p}${type ? `&t=${type}` : ""}`;
   return (

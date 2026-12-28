@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { requireMember } from "@/lib/session";
 import { lazyResultSync } from "@/lib/lazy-sync";
 import { lazyNotify } from "@/lib/push";
-import { MATCH_COLS, ResultChip, fmtDate, fmtTime, fmtVotingTime, pendingReports, pendingVotes, todayMadrid, type Match } from "@/lib/matches";
+import { MATCH_COLS, ResultChip, fmtDate, fmtTime, fmtVotingTime, pendingWork, todayMadrid, type Match } from "@/lib/matches";
 import type { MatchChallenges } from "@/lib/challenges";
 import { TEAM_STREAKS, formLevel, teamLevel, trendLabel, type PlayerForm, type TeamForm } from "@/lib/form";
 import { FormBadge } from "@/lib/form-ui";
@@ -20,46 +20,13 @@ import { PushCard } from "./push-card";
 import { InstallButton } from "./install-button";
 import { StandingsChip, StandingsChipSkeleton } from "./standings-chip";
 import { ProfileTicker, ProfileTickerSkeleton } from "./profile-ticker";
+import Loading from "./loading";
 
+type Db = Awaited<ReturnType<typeof requireMember>>["supabase"];
+
+// Cada bloque llega cuando está listo: primero lo que hay que hacer y el próximo partido; lo lento (forma, prensa) no retiene el resto.
 export default async function Home() {
   const { supabase, player } = await requireMember();
-  // Sin filtro published: la RLS limita a miembros a lo publicado; el admin ve todo.
-  const [pending, reports, { data }, { data: pf }, { data: press }, { data: ivs }, { data: cqs }, { data: tf }, { data: cc, error: ccError }, { data: mw, error: mwError }] = await Promise.all([
-    pendingVotes(supabase, player.id),
-    pendingReports(supabase, player.id),
-    supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
-    supabase.rpc("player_form", { p_player: player.id }),
-    supabase.rpc("press_issue", { p_id: null }),
-    supabase.rpc("my_press_interviews"),
-    supabase.rpc("my_coach_questions"),
-    supabase.rpc("team_form"),
-    supabase.rpc("my_card_campaign"),
-    supabase.rpc("month_winners").limit(1),
-  ]);
-  if (mwError) console.error("month_winners:", mwError.message);
-  // Último mes certificado: solo Jugador y Paquete (0140).
-  const month = ((mw ?? []) as { month: string; awards: MonthAward[] }[])[0];
-  if (ccError) console.error("my_card_campaign:", ccError.message);
-  // Valoración de cartas (0112): solo lo que me falta, nunca cuántos han votado.
-  const campaign = (cc ?? null) as { closes_at: string; targets: { done: boolean }[] } | null;
-  const cardsLeft = campaign?.targets.filter((t) => !t.done).length ?? 0;
-  const issue = (press ?? null) as Issue | null;
-  const news = (issue?.items ?? []).slice(0, 3);
-  const interviews = [...((ivs ?? []) as MyInterview[]), ...((cqs ?? []) as MyCoachQ[])].filter((i) => i.status === "pending");
-  const team = (tf ?? null) as TeamForm | null;
-  const myForm = ((pf ?? []) as PlayerForm[])[0] ?? null;
-  const all = (data ?? []) as Match[];
-  lazyResultSync(all);
-  lazyNotify();
-  const today = todayMadrid();
-  const next = all.find((m) => !m.finished && !m.cancelled && m.played_on >= today);
-  // Retos recibidos pendientes de los próximos partidos (0090): solo el remitente y el enlace.
-  const incoming = (await Promise.all(all.filter((m) => !m.finished && !m.cancelled && m.published && m.played_on >= today).map(async (m) => {
-    const { data: c } = await supabase.rpc("match_challenges", { p_match: m.id });
-    return ((c as MatchChallenges | null)?.pending ?? []).filter((x) => x.incoming && x.status === "pending").map((x) => ({ ...x, match: m }));
-  }))).flat();
-  const last = [...all].reverse().find((m) => m.finished);
-
   return (
     <>
       <h1 className="sr-only">Inicio</h1>
@@ -75,7 +42,44 @@ export default async function Home() {
       <Suspense fallback={null}>
         <XpBar supabase={supabase} playerId={player.id} link />
       </Suspense>
-      {pending.map((m) => (
+      <Suspense fallback={<Loading />}>
+        <Principal supabase={supabase} playerId={player.id} />
+      </Suspense>
+    </>
+  );
+}
+
+async function Principal({ supabase, playerId }: { supabase: Db; playerId: string }) {
+  const today = todayMadrid();
+  // Sin filtro published: la RLS limita a miembros a lo publicado; el admin ve todo.
+  const matches = supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff").then(({ data }) => (data ?? []) as Match[]);
+  const [{ votes, reports }, all, incoming, { data: ivs }, { data: cqs }, { data: tf }, { data: cc, error: ccError }] = await Promise.all([
+    pendingWork(supabase, playerId, matches),
+    matches,
+    // Retos recibidos pendientes de los próximos partidos (0090): solo el remitente y el enlace.
+    matches.then(async (ms) => (await Promise.all(ms.filter((m) => !m.finished && !m.cancelled && m.published && m.played_on >= today).map(async (m) => {
+      const { data: c } = await supabase.rpc("match_challenges", { p_match: m.id });
+      return ((c as MatchChallenges | null)?.pending ?? []).filter((x) => x.incoming && x.status === "pending").map((x) => ({ ...x, match: m }));
+    }))).flat()),
+    supabase.rpc("my_press_interviews"),
+    supabase.rpc("my_coach_questions"),
+    supabase.rpc("team_form"),
+    supabase.rpc("my_card_campaign"),
+  ]);
+  if (ccError) console.error("my_card_campaign:", ccError.message);
+  // Valoración de cartas (0112): solo lo que me falta, nunca cuántos han votado.
+  const campaign = (cc ?? null) as { closes_at: string; targets: { done: boolean }[] } | null;
+  const cardsLeft = campaign?.targets.filter((t) => !t.done).length ?? 0;
+  const interviews = [...((ivs ?? []) as MyInterview[]), ...((cqs ?? []) as MyCoachQ[])].filter((i) => i.status === "pending");
+  const team = (tf ?? null) as TeamForm | null;
+  lazyResultSync(all);
+  lazyNotify();
+  const next = all.find((m) => !m.finished && !m.cancelled && m.played_on >= today);
+  const last = [...all].reverse().find((m) => m.finished);
+
+  return (
+    <>
+      {votes.map((m) => (
         <Link key={m.id} href={`/partidos/${m.id}/votar`} className="card block border-line-strong">
           <p className="text-sm text-accent">Pendiente de votar</p>
           <p className="text-lg font-semibold">vs {m.opponent}</p>
@@ -111,16 +115,9 @@ export default async function Home() {
           <Suspense fallback={null}><MatchWeather playedOn={next.played_on} kickoff={next.kickoff} /></Suspense>
         </Link>
       )}
-      {myForm && (
-        <Link href={`/jugadores/${player.id}`} className="card flex items-center justify-between gap-3" data-testid="forma-home">
-          <span className="min-w-0">
-            <span className="block text-sm text-muted">Tu forma</span>
-            <span className="block font-semibold">{myForm.form == null ? "Sin datos" : formLevel(myForm.form)}</span>
-            {myForm.form != null && <span className="text-xs text-muted">{trendLabel(myForm.trend) ? `Tendencia: ${trendLabel(myForm.trend)}` : "Sin tendencia"}</span>}
-          </span>
-          <FormBadge f={myForm} compact />
-        </Link>
-      )}
+      <Suspense fallback={<div className="card shimmer h-20" aria-hidden />}>
+        <MiForma supabase={supabase} playerId={playerId} />
+      </Suspense>
       {team && team.n > 0 && (
         <Link href="/clasificacion" className="card block" data-testid="forma-equipo">
           <span className="flex items-center justify-between gap-3">
@@ -166,29 +163,65 @@ export default async function Home() {
       <Suspense fallback={null}>
         <RecordsPeligro />
       </Suspense>
-
-      {month && month.awards.length > 0 && (
-        <Link href={`/mes/${month.month.slice(0, 7)}`} className="card block" data-testid="premios-mes">
-          <p className="text-sm text-muted">Premios de {new Date(`${month.month}T00:00:00Z`).toLocaleDateString("es-ES", { timeZone: "UTC", month: "long", year: "numeric" })}</p>
-          {MONTH_AWARDS.slice(0, 2).map((def) => {
-            const a = month.awards.find((x) => x.key === def.key);
-            return a && <p key={def.key} className="break-words font-semibold">{def.emoji} {def.label}: {a.holders.map((h) => h.display_name).join(" y ")}</p>;
-          })}
-        </Link>
-      )}
-      {(news.length > 0 || issue?.pending) && (
-        <section className="card" data-testid="ultima-hora">
-          <p className="text-xs uppercase tracking-wide text-accent">El Rajitas · {issue ? `${issueLabel(issue)} · ${editionDate(issue)}` : ""}</p>
-          {news.map((n, i) => (
-            <Link key={n.id} href={`/prensa/${n.id}`} className={`block ${i === 0 ? "mt-1 font-serif text-lg font-extrabold" : "mt-2 text-sm"}`}>
-              {i > 0 && <span className="text-muted">{sectionOf(n)} · </span>}{headline(n, modalityLabel, recordLabel, humoLabel).title}
-            </Link>
-          ))}
-          {issue?.pending && <p className="mt-2 text-sm text-muted">La redacción espera el cierre de votaciones.</p>}
-          <Link href="/prensa" className="mt-2 block text-sm text-muted">Leer El Rajitas →</Link>
-        </section>
-      )}
+      <Suspense fallback={null}>
+        <PremiosMes supabase={supabase} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <UltimaHora supabase={supabase} />
+      </Suspense>
       <InstallButton />
     </>
+  );
+}
+
+async function MiForma({ supabase, playerId }: { supabase: Db; playerId: string }) {
+  const { data } = await supabase.rpc("player_form", { p_player: playerId });
+  const myForm = ((data ?? []) as PlayerForm[])[0] ?? null;
+  if (!myForm) return null;
+  return (
+    <Link href={`/jugadores/${playerId}`} className="card flex items-center justify-between gap-3" data-testid="forma-home">
+      <span className="min-w-0">
+        <span className="block text-sm text-muted">Tu forma</span>
+        <span className="block font-semibold">{myForm.form == null ? "Sin datos" : formLevel(myForm.form)}</span>
+        {myForm.form != null && <span className="text-xs text-muted">{trendLabel(myForm.trend) ? `Tendencia: ${trendLabel(myForm.trend)}` : "Sin tendencia"}</span>}
+      </span>
+      <FormBadge f={myForm} compact />
+    </Link>
+  );
+}
+
+// Último mes certificado: solo Jugador y Paquete (0140).
+async function PremiosMes({ supabase }: { supabase: Db }) {
+  const { data, error } = await supabase.rpc("month_winners").limit(1);
+  if (error) console.error("month_winners:", error.message);
+  const month = ((data ?? []) as { month: string; awards: MonthAward[] }[])[0];
+  if (!month?.awards.length) return null;
+  return (
+    <Link href={`/mes/${month.month.slice(0, 7)}`} className="card block" data-testid="premios-mes">
+      <p className="text-sm text-muted">Premios de {new Date(`${month.month}T00:00:00Z`).toLocaleDateString("es-ES", { timeZone: "UTC", month: "long", year: "numeric" })}</p>
+      {MONTH_AWARDS.slice(0, 2).map((def) => {
+        const a = month.awards.find((x) => x.key === def.key);
+        return a && <p key={def.key} className="break-words font-semibold">{def.emoji} {def.label}: {a.holders.map((h) => h.display_name).join(" y ")}</p>;
+      })}
+    </Link>
+  );
+}
+
+async function UltimaHora({ supabase }: { supabase: Db }) {
+  const { data } = await supabase.rpc("press_issue", { p_id: null });
+  const issue = (data ?? null) as Issue | null;
+  const news = (issue?.items ?? []).slice(0, 3);
+  if (!news.length && !issue?.pending) return null;
+  return (
+    <section className="card" data-testid="ultima-hora">
+      <p className="text-xs uppercase tracking-wide text-accent">El Rajitas · {issue ? `${issueLabel(issue)} · ${editionDate(issue)}` : ""}</p>
+      {news.map((n, i) => (
+        <Link key={n.id} href={`/prensa/${n.id}`} className={`block ${i === 0 ? "mt-1 font-serif text-lg font-extrabold" : "mt-2 text-sm"}`}>
+          {i > 0 && <span className="text-muted">{sectionOf(n)} · </span>}{headline(n, modalityLabel, recordLabel, humoLabel).title}
+        </Link>
+      ))}
+      {issue?.pending && <p className="mt-2 text-sm text-muted">La redacción espera el cierre de votaciones.</p>}
+      <Link href="/prensa" className="mt-2 block text-sm text-muted">Leer El Rajitas →</Link>
+    </section>
   );
 }

@@ -63,7 +63,9 @@ const fmtScore = (s: number) => Number(s).toFixed(2).replace(".", ",");
 export default async function ResumenPage({ params }: PageProps<"/partidos/[id]/resumen">) {
   const { id } = await params;
   const { supabase, player } = await requireMember();
-  const { data } = await supabase.rpc("match_wrapped", { p_match: id });
+  const { data, error } = await supabase.rpc("match_wrapped", { p_match: id });
+  // 22P02: el id de la URL no es un uuid; sigue siendo "no encontrado".
+  if (error && error.code !== "22P02") throw new Error(`match_wrapped: ${error.message}`);
   const w = data as Wrapped | null;
   if (!w) {
     // Votación abierta: el resumen en directo solo para quien ya votó (y con al menos 3 votos).

@@ -12,16 +12,15 @@ import { MarketCard, marketValues } from "@/lib/market";
 import { APP_VERSION } from "@/lib/changelog";
 import { ChangelogButton } from "./changelog-button";
 import { XpBar } from "../xp-bar";
+import Loading from "../loading";
 
 export default async function PerfilPage() {
   const { supabase, user, player } = await requireMember();
-  const [{ data: trophies, error: trophiesError }, urls, canSeeWrapped, market] = await Promise.all([
-    supabase.rpc("my_trophies", { p_year: new Date().getFullYear() }),
+  const [urls, canSeeWrapped, market] = await Promise.all([
     signAvatars(supabase, [player.avatar_path]),
     wrappedAvailable(supabase),
     marketValues(supabase),
   ]);
-  if (trophiesError) console.error("my_trophies:", trophiesError.code, trophiesError.message);
   return (
     <>
       <header className="flex items-start justify-between gap-3">
@@ -55,9 +54,9 @@ export default async function PerfilPage() {
         <XpBar supabase={supabase} playerId={player.id} link />
       </Suspense>
       <MarketCard supabase={supabase} playerId={player.id} mv={market[player.id]} info />
-      {trophiesError
-        ? <p className="card text-sm text-muted" role="alert">No se han podido cargar los trofeos. Vuelve a entrar en un momento.</p>
-        : <TrophyPages trophies={(trophies ?? []) as ProfileTrophy[]} />}
+      <Suspense fallback={<Loading />}>
+        <Trofeos supabase={supabase} />
+      </Suspense>
       <Suspense fallback={null}>
         <MyComments />
       </Suspense>
@@ -89,4 +88,14 @@ export default async function PerfilPage() {
       </div>
     </>
   );
+}
+
+// my_trophies recalcula y es la consulta más lenta del perfil: no retiene el resto.
+async function Trofeos({ supabase }: Pick<Awaited<ReturnType<typeof requireMember>>, "supabase">) {
+  const { data, error } = await supabase.rpc("my_trophies", { p_year: new Date().getFullYear() });
+  if (error) {
+    console.error("my_trophies:", error.code, error.message);
+    return <p className="card text-sm text-muted" role="alert">No se han podido cargar los trofeos. Vuelve a entrar en un momento.</p>;
+  }
+  return <TrophyPages trophies={(data ?? []) as ProfileTrophy[]} />;
 }

@@ -10,7 +10,8 @@ export default async function NoticiaPage({ params }: PageProps<"/prensa/[id]">)
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const { supabase } = await requireMember();
-  const { data } = await supabase.rpc("press_news", { p_id: id });
+  const { data, error } = await supabase.rpc("press_news", { p_id: id });
+  if (error) throw new Error(`press_news: ${error.message}`);
   if (!data) notFound();
   return (
     <>

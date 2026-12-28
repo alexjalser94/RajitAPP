@@ -7,11 +7,31 @@ import { Suspense } from "react";
 import { TeamCrest } from "../../ui";
 import { MatchWeather } from "../match-weather";
 import { DownloadCalendar } from "./download-calendar";
+import Loading from "../loading";
 
-export default async function PartidosPage() {
+// La cabecera es estática (se precarga con el enlace); la lista llega después.
+export default function PartidosPage() {
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <h1>Partidos</h1>
+        <DownloadCalendar />
+      </div>
+      <Suspense fallback={<Loading />}>
+        <Lista />
+      </Suspense>
+    </>
+  );
+}
+
+async function Lista() {
   const { supabase, player } = await requireMember();
-  // Sin filtro published: la RLS ya limita a miembros a lo publicado y el admin ve todo.
-  const { data } = await supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff");
+  const [{ data }, { data: withSummary }] = await Promise.all([
+    // Sin filtro published: la RLS ya limita a miembros a lo publicado y el admin ve todo.
+    supabase.from("matches").select(MATCH_COLS).order("played_on").order("kickoff"),
+    // Ids con resumen disponible (final, o en vivo con >= 3 votos si ya voté: 0069), sin conteos.
+    supabase.rpc("matches_with_summary"),
+  ]);
   const allMatches = (data ?? []) as Match[];
   const dateKey = (m: Match) => `${m.played_on} ${m.kickoff ?? ""}`;
   const byRecent = (a: Match, b: Match) => dateKey(b).localeCompare(dateKey(a));
@@ -21,16 +41,10 @@ export default async function PartidosPage() {
   lazyResultSync(matches);
   lazyNotify();
   const s = seasonSummary(matches);
-  // Ids con resumen disponible (final, o en vivo con >= 3 votos si ya voté: 0069), sin conteos.
-  const { data: withSummary } = await supabase.rpc("matches_with_summary");
   const hasSummary = new Set((withSummary ?? []) as string[]);
 
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <h1>Partidos</h1>
-        <DownloadCalendar />
-      </div>
       {!matches.length && <p className="text-muted">Aún no hay partidos.</p>}
       {s.pj > 0 && (
         <section className="card">

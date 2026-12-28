@@ -2,21 +2,23 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { safePath } from "@/lib/notifications";
 
-// Campana con contador de no leidas. Sin sondeo: se refresca al montar, al cambiar de ruta,
+// Campana con contador de no leidas. Sin sondeo: se refresca al montar, al cambiar de ruta (máx. 1/min),
 // al volver a la pestana y con el evento/mensaje «rajit:notif» (SW, NotifToast, bandeja).
 export function NotifBell() {
   const [n, setN] = useState(0);
   const pathname = usePathname();
+  const last = useRef(0); // última consulta: al cambiar de ruta se repite como mucho una vez por minuto
   const router = useRouter();
 
   useEffect(() => {
     let alive = true;
     const load = () => {
       if (document.visibilityState !== "visible") return;
+      last.current = Date.now();
       createClient()
         .rpc("my_inbox_count")
         .then(({ data, error }) => {
@@ -28,7 +30,7 @@ export function NotifBell() {
       if (e.data?.type === "rajit:notif") load();
       else if (e.data?.type === "rajit:go") router.push(safePath(e.data.path));
     };
-    load();
+    if (Date.now() - last.current > 60_000) load();
     document.addEventListener("visibilitychange", load);
     window.addEventListener("rajit:notif", load);
     navigator.serviceWorker?.addEventListener("message", onMsg);
