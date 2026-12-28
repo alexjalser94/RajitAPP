@@ -19,10 +19,9 @@ export async function updateSession(request: NextRequest) {
       },
     },
   );
-  // Refresca el token; no meter codigo entre createServerClient y getUser.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Refresca el token caducado y verifica el JWT en local (ES256); no meter codigo entre createServerClient y getClaims.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims;
 
   // Sin sesion -> /login con 307 real (el layout (app) repite la comprobacion y la de perfil).
   const { pathname } = request.nextUrl;

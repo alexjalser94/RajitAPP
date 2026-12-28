@@ -3,12 +3,25 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { TROPHY_ANIM, TrophyIcon } from "@/lib/trophies";
 import { GRADES, RARITIES } from "@/lib/trophy-grades";
-import { checkTrophies, markTrophiesSeen, type NewTrophy } from "./trophy-actions";
+import { markTrophiesSeen, type NewTrophy } from "./trophy-actions";
 
 const CHECK_EVERY = 5 * 60 * 1000;
 const STORAGE_KEY = "trophies-checked-at";
+const CHECK_DELAY = 3000;
+
+// Recalcula los trofeos (my_trophies, lenta) y devuelve los ganados sin ver. Se llama desde el navegador
+// para no retener la navegación como hacía un Server Action.
+async function checkTrophies(): Promise<NewTrophy[]> {
+  const supabase = createClient();
+  const { error } = await supabase.rpc("my_trophies", { p_year: new Date().getFullYear() });
+  if (error) console.error("my_trophies:", error.message);
+  const { data, error: e2 } = await supabase.rpc("unseen_trophies");
+  if (e2) console.error("unseen_trophies:", e2.message);
+  return (data ?? []) as NewTrophy[];
+}
 
 // Sobre de trofeo nuevo: un sobre por trofeo; se marca como visto al abrirlo (o todos al saltar/cerrar).
 export function TrophyEnvelope() {
@@ -23,18 +36,24 @@ export function TrophyEnvelope() {
     if (busy.current) return;
     const last = Number(sessionStorage.getItem(STORAGE_KEY) ?? 0);
     if (Date.now() - last < CHECK_EVERY) return;
-    sessionStorage.setItem(STORAGE_KEY, String(Date.now()));
     busy.current = true;
-    checkTrophies()
-      .then((list) => {
-        busy.current = list.length > 0;
-        if (list.length) {
-          setIdx(0);
-          setOpened(false);
-          setQueue(list);
-        }
-      })
-      .catch(() => (busy.current = false));
+    // Sin limpieza: cambiar de pantalla no cancela la comprobación ya programada.
+    setTimeout(() => {
+      sessionStorage.setItem(STORAGE_KEY, String(Date.now()));
+      checkTrophies()
+        .then((list) => {
+          busy.current = list.length > 0;
+          if (list.length) {
+            setIdx(0);
+            setOpened(false);
+            setQueue(list);
+          }
+        })
+        .catch((e) => {
+          console.error("checkTrophies:", e);
+          busy.current = false;
+        });
+    }, CHECK_DELAY);
   }, [pathname]);
 
   if (!queue.length) return null;

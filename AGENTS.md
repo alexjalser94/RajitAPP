@@ -38,7 +38,7 @@ npm run test:e2e          # Playwright (e2e/): solo contra Supabase LOCAL y app 
 - Navegadores soportados: Safari/iOS 16.4+, Chrome 111+, Firefox 128+ (suelo de Tailwind 4: `color-mix`, `@property`, `:has`, `dvh`); por debajo no se da soporte. Entorno de instalación en `lib/browser.ts` (con tests).
 - Server Components por defecto; `"use client"` solo cuando haga falta interactividad.
 - `proxy.ts` sustituye a `middleware.ts` (renombrado en Next 16). Delega en `lib/supabase/middleware.ts`.
-- `@supabase/ssr` con `cookies.getAll` / `cookies.setAll`. No usar `get`/`set`/`remove` sueltos. No insertar código entre `createServerClient` y `auth.getUser()`.
+- `@supabase/ssr` con `cookies.getAll` / `cookies.setAll`. No usar `get`/`set`/`remove` sueltos. No insertar código entre `createServerClient` y `auth.getClaims()`.
 - Login con usuario + contraseña. El email es sintético: `usuario@rajitapp.vercel.app`. `SYNTHETIC_EMAIL_DOMAIN` (`lib/supabase/client.ts`) y `synthetic_domain()` (migración 0006) deben coincidir.
 - Acceso a sesión y jugador: `getSession()` / `requireMember()` en `lib/session.ts`. Los avatares (bucket privado) se sirven con URLs firmadas (`signAvatars`).
 - Texto de interfaz y comentarios en español.

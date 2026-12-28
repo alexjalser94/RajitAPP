@@ -26,8 +26,8 @@ export const getSession = cache(async () => {
   // de "unstable value Date.now()" al prerenderizar. connection() marca la lectura como de petición.
   await connection();
   const supabase = await createClient();
-  // El proxy ya ha validado esta misma petición contra Auth (getUser). Aquí se verifica la firma y la caducidad del JWT con la
-  // clave pública (getClaims recurre a getUser si la clave es simétrica) y la RLS lo vuelve a comprobar en cada consulta.
+  // Igual que el proxy: se verifica la firma y la caducidad del JWT con la clave pública (getClaims recurre a getUser si la
+  // clave es simétrica). Una sesión revocada vive hasta que caduque el JWT; la RLS y la consulta de players siguen aplicando.
   const { data: auth } = await supabase.auth.getClaims();
   const user = auth ? { id: auth.claims.sub } : null;
   if (!user) return { supabase, user: null, player: null };

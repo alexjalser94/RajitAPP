@@ -57,7 +57,8 @@ async function Principal({ supabase, playerId }: { supabase: Db; playerId: strin
     pendingWork(supabase, playerId, matches),
     matches,
     // Retos recibidos pendientes de los próximos partidos (0090): solo el remitente y el enlace.
-    matches.then(async (ms) => (await Promise.all(ms.filter((m) => !m.finished && !m.cancelled && m.published && m.played_on >= today).map(async (m) => {
+    // shortcut: solo los 2 primeros; un reto en un partido más lejano se ve en el aviso y en el partido.
+    matches.then(async (ms) => (await Promise.all(ms.filter((m) => !m.finished && !m.cancelled && m.published && m.played_on >= today).slice(0, 2).map(async (m) => {
       const { data: c } = await supabase.rpc("match_challenges", { p_match: m.id });
       return ((c as MatchChallenges | null)?.pending ?? []).filter((x) => x.incoming && x.status === "pending").map((x) => ({ ...x, match: m }));
     }))).flat()),

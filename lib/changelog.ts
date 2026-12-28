@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.1.4";
+export const APP_VERSION = "1.1.6";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,27 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.1.6",
+    date: "2026-12-28",
+    title: "La música, solo dentro de la app",
+    summary: "La Samba del Rajador ya no sigue sonando con la app en segundo plano.",
+    items: [
+      ...h("28 dic · Música", [["Al salir de la app la música se pausa y al volver sigue por donde iba."]]),
+    ],
+  },
+  {
+    version: "1.1.5",
+    date: "2026-12-28",
+    title: "Navegación más rápida",
+    summary: "Cambiar de pantalla en la app tarda bastante menos.",
+    items: [
+      ...h("28 dic · Velocidad", [
+        ["Los menús responden antes y volver a una pantalla que acabas de ver es inmediato."],
+        ["Los trofeos nuevos se comprueban en segundo plano, sin frenar la navegación."],
+      ]),
+    ],
+  },
   {
     version: "1.1.4",
     date: "2026-12-28",

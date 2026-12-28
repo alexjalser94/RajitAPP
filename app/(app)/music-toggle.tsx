@@ -31,20 +31,28 @@ export function MusicToggle() {
     }
   };
 
-  // Al volver a abrir la app, retoma la música si estaba sonando. Si el navegador lo bloquea
-  // (sin gesto previo), queda en pausa y basta con pulsar el botón.
+  // Solo suena con la app a la vista: en segundo plano se pausa. Al volver (o al reabrirla) la retoma si
+  // estaba sonando; si el navegador lo bloquea (sin gesto previo), basta con pulsar el botón.
   useEffect(() => {
     const el = audio.current;
     if (!el) return;
-    try {
-      if (localStorage.getItem(KEY) === "1") el.play().catch(() => {});
-    } catch {}
+    const resume = () => {
+      try {
+        if (localStorage.getItem(KEY) === "1") el.play().catch(() => {});
+      } catch {}
+    };
     const save = () => store(KEY + "t", String(el.currentTime));
+    const onVisibility = () => {
+      if (!document.hidden) return resume();
+      save();
+      el.pause(); // sin tocar KEY: la pausa no la ha pedido el jugador
+    };
+    resume();
     window.addEventListener("pagehide", save);
-    document.addEventListener("visibilitychange", save);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("pagehide", save);
-      document.removeEventListener("visibilitychange", save);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 

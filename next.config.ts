@@ -6,8 +6,8 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA ?? "dev" },
   cacheComponents: true,
   partialPrefetching: true,
-  // Volver a una pantalla vista hace menos de 30 s es inmediato (caché del propio navegador; las acciones que revalidan la vacían).
-  experimental: { staleTimes: { dynamic: 30 } },
+  // Volver a una pantalla vista hace menos de 2 min es inmediato (caché del propio navegador; las acciones que revalidan la vacían).
+  experimental: { staleTimes: { dynamic: 120 } },
   async headers() {
     return [{
       source: "/(.*)",
