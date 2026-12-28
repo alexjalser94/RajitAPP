@@ -199,31 +199,30 @@ function clearDraft(key: string) {
   } catch {}
 }
 
-// Ante cualquier duda (formato, ids que ya no existen, rangos) devuelve null y descarta el borrador.
+// Ante cualquier duda (formato, rangos) devuelve null y descarta el borrador. Si el admin ha quitado a alguien,
+// solo se quitan sus notas y premios: el resto se conserva.
 function loadDraft(key: string, players: Target[], coach: Target | null, badges: Badge[]): Draft | null {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
     const d = JSON.parse(raw) as Draft;
-    const total = players.length + (coach ? 1 : 0);
     const ids = new Set(players.map((p) => p.id));
     const badgeKeys = new Set(badges.map((b) => b.key));
     const valid =
       d?.v === 1 &&
       typeof d.savedAt === "number" && Date.now() - d.savedAt <= DRAFT_MAX_AGE && d.savedAt <= Date.now() + 60000 &&
-      Number.isInteger(d.step) && d.step >= 0 && d.step <= total + 2 &&
+      Number.isInteger(d.step) && d.step >= 0 &&
       typeof d.inList === "boolean" &&
       (d.rival === null || (halfStep(d.rival) && d.rival >= 0 && d.rival <= 10)) &&
       (d.team == null || (halfStep(d.team) && d.team >= 0 && d.team <= 10)) &&
       (d.teamComment === undefined || (typeof d.teamComment === "string" && d.teamComment.length <= 250)) &&
       d.awards && typeof d.awards === "object" &&
-      (Object.keys(d.awards) as string[]).every((k) => k in AWARDS && ids.has((d.awards as Record<string, string>)[k])) &&
+      Object.entries(d.awards).every(([k, id]) => k in AWARDS && typeof id === "string") &&
       d.ratings && typeof d.ratings === "object" &&
       Object.entries(d.ratings).every(([k, r]) => {
         const isCoach = k.startsWith("c:");
         const id = k.slice(2);
         return (
-          (isCoach ? coach?.id === id : ids.has(id)) &&
           r?.target_id === id && r.kind === (isCoach ? "coach" : "player") &&
           halfStep(r.score) && r.score >= -2 && r.score <= 10 &&
           typeof r.comment === "string" && r.comment.length <= 250 &&
@@ -235,7 +234,15 @@ function loadDraft(key: string, players: Target[], coach: Target | null, badges:
       clearDraft(key);
       return null;
     }
-    return d;
+    const total = players.length + (coach ? 1 : 0);
+    const awards = Object.fromEntries(Object.entries(d.awards).filter(([, id]) => ids.has(id)));
+    return {
+      ...d,
+      // Con un premio por reponer, de vuelta a premios; si sobran pasos, a la confirmación.
+      step: Math.min(d.step, Object.keys(awards).length < Object.keys(AWARDS).length ? total : total + 2),
+      ratings: Object.fromEntries(Object.entries(d.ratings).filter(([k, r]) => (k.startsWith("c:") ? coach?.id === r.target_id : ids.has(r.target_id)))),
+      awards,
+    };
   } catch {
     return null;
   }
@@ -319,7 +326,8 @@ function VoteFlowInner({ matchId, voterId, opponent, players, coach, badges, vot
     setInList(false);
   };
 
-  if (step < targets.length && inList)
+  // El paso es relativo al número de puntuables: si ha cambiado, no se avanza con notas o premios sin poner.
+  if (step < targets.length ? inList : done < targets.length)
     return (
       <>
         {progress}

@@ -1,6 +1,6 @@
 // Fuente única del changelog que ve el jugador (perfil > «i»). Al cambiar algo: añade aquí su entrada y sube
 // la versión en package.json (el test lib/changelog.test.mjs exige que cada migración esté referenciada).
-export const APP_VERSION = "1.1.16";
+export const APP_VERSION = "1.1.17";
 
 export type ChangelogItem = {
   /** Título del bloque (hito); solo se muestra cuando cambia respecto al ítem anterior. */
@@ -17,6 +17,15 @@ const h = (heading: string, items: [string, string[]?][]): ChangelogItem[] =>
   items.map(([text, migrations], i) => ({ ...(i === 0 ? { heading } : {}), text, migrations }));
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: "1.1.17",
+    date: "2026-12-28",
+    title: "El voto a medias no se bloquea",
+    summary: "Puedes terminar tu votación aunque cambie la asistencia.",
+    items: [
+      ...h("28 dic · Votaciones", [["Si cambia la asistencia o el DT mientras tienes un voto a medias, se conservan tus notas y solo te pide lo que falta."]]),
+    ],
+  },
   {
     version: "1.1.16",
     date: "2026-12-28",
